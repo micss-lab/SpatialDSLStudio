@@ -87,6 +87,26 @@ router.get(
 );
 
 router.post(
+  '/checkpoints/:checkpointId/fork',
+  requireProjectCapability('checkpoint.fork'),
+  validate([
+    param('checkpointId').isUUID(),
+    body('name').isString().trim().notEmpty(),
+    body('confirmContentHash').isString().matches(/^sha256:[a-f0-9]{64}$/),
+  ]),
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const fork = await projectCheckpointService.fork(
+      req.projectContext!.projectId,
+      req.params.checkpointId,
+      req.body.name,
+      req.body.confirmContentHash,
+      req.user!.userId
+    );
+    res.status(201).json({ success: true, data: fork });
+  })
+);
+
+router.post(
   '/checkpoints/:checkpointId/restore-with-recovery',
   requireProjectCapability('checkpoint.restore'),
   validate([

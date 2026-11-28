@@ -11,7 +11,7 @@ jest.mock('../../config/database', () => {
 
 const describeWithDatabase = process.env.LIFECYCLE_TEST_DATABASE_URL ? describe : describe.skip;
 
-describeWithDatabase('Guided checkpoint restore on PostgreSQL', () => {
+describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
   const owners = [randomUUID(), randomUUID()];
   const projects: string[] = [];
 
@@ -23,6 +23,7 @@ describeWithDatabase('Guided checkpoint restore on PostgreSQL', () => {
 
   afterAll(async () => {
     try {
+      await prisma.metamodel.deleteMany({ where: { projectId: { in: projects } } });
       await prisma.studioProject.deleteMany({ where: { id: { in: projects } } });
       await prisma.user.deleteMany({ where: { id: { in: owners } } });
     } finally {
@@ -39,6 +40,16 @@ describeWithDatabase('Guided checkpoint restore on PostgreSQL', () => {
   function makePackage(projectId: string, name: string) {
     return prisma.ePackage.create({
       data: { name, nsPrefix: 'fixture', nsURI: `urn:fixture:${randomUUID()}`, userId: owners[0], projectId },
+    });
+  }
+
+  async function makeMetamodel(projectId: string) {
+    const ePackage = await makePackage(projectId, 'Core package');
+    return prisma.metamodel.create({
+      data: {
+        name: 'Warehouse DSL', prefix: 'warehouse', uri: 'urn:warehouse', conformsToId: ePackage.id,
+        projectId, userId: owners[0],
+      },
     });
   }
 
@@ -104,5 +115,139 @@ describeWithDatabase('Guided checkpoint restore on PostgreSQL', () => {
     });
     expect((await projectCheckpointService.buildManifest(projectId)).contentHash).toBe(review.diff.fromHash);
     expect(await prisma.projectCheckpoint.count({ where: { projectId } })).toBe(1);
+  });
+
+  it('forks all nine artifact kinds from the saved checkpoint and isolates the new project', async () => {
+    const projectId = await makeProject('Warehouse');
+    await prisma.projectMembership.create({ data: { projectId, userId: owners[1], role: 'MODELER' } });
+    const metamodel = await makeMetamodel(projectId);
+    const bytes = Buffer.from([0, 88, 255, 91]);
+    const file = await prisma.storedFile.create({
+      data: {
+        projectId, userId: owners[1], filename: 'rack.glb', mimetype: 'model/gltf-binary',
+        type: 'model', size: bytes.length, data: bytes,
+      },
+    });
+    const viewpointId = randomUUID();
+    const viewpoint = await prisma.viewpoint.create({
+      data: {
+        id: viewpointId, name: 'Operations', projectId, userId: owners[0], metamodelId: metamodel.id,
+        representationDescriptions: [{
+          id: 'floor-diagram', viewpointId,
+          concreteSyntaxByMetaClassId: { rack: { three_d: { modelFileId: file.id } } },
+        }],
+      },
+    });
+    const model = await prisma.model.create({
+      data: {
+        name: 'Approved floor', projectId, userId: owners[1], metamodelId: metamodel.id, conformsToId: metamodel.id,
+        elements: [{
+          id: 'rack-01', modelElementId: 'rack', references: {},
+          style: { label: file.id },
+          presentation: { appearance: { modelFileId: file.id }, position3D: { x: 1, y: 2, z: 3 } },
+        }],
+      },
+    });
+    const view = await prisma.diagram.create({
+      data: {
+        name: 'Floor plan', projectId, userId: owners[0], modelId: model.id, viewpointId,
+        representationDescriptionId: 'floor-diagram', includedElementIds: ['rack-01'],
+      },
+    });
+    await prisma.transformationRule.create({
+      data: {
+        projectId, userId: owners[1], name: 'Assign dock', diagramId: view.id,
+        lhs: { id: 'lhs', diagramId: view.id, elements: [] }, rhs: { id: 'rhs', elements: [] },
+      },
+    });
+    await prisma.codeGenerationProject.create({
+      data: {
+        projectId, userId: owners[0], name: 'Generate JSON', targetMetamodelId: metamodel.id,
+        templates: [{ id: 'json', targetMetamodelId: metamodel.id, templateContent: model.id }],
+      },
+    });
+    await prisma.testCase.create({
+      data: {
+        projectId, userId: owners[1], name: 'Verify rack', type: 'attribute',
+        targetMetaClassId: 'rack', targetMetaClassName: 'Rack', modelId: model.id,
+      },
+    });
+    await prisma.sharedResource.create({
+      data: {
+        resourceType: 'MODEL', resourceId: model.id, permission: 'VIEWER', ownerId: owners[0], sharedWithId: owners[1],
+      },
+    });
+    const saved = await projectCheckpointService.create(projectId, owners[0]);
+    await prisma.pipelineRun.create({
+      data: { projectId, name: 'Source run', definition: {}, createdById: owners[0], sourceCheckpointId: saved.id },
+    });
+    await prisma.model.update({ where: { id: model.id }, data: { name: 'Uncheckpointed draft' } });
+
+    const fork = await projectCheckpointService.fork(projectId, saved.id, 'Warehouse experiment', saved.contentHash, owners[0]);
+    projects.push(fork.projectId);
+    expect(fork.projectId).not.toBe(projectId);
+    const baseline = await projectCheckpointService.get(fork.projectId, fork.checkpointId);
+    const copied = await projectCheckpointService.buildManifest(fork.projectId);
+    expect(baseline).toMatchObject({ sequence: 1, tag: 'fork-base', contentHash: copied.contentHash });
+    expect(copied.project.name).toBe('Warehouse experiment');
+    expect(copied.artifacts).toHaveLength(9);
+
+    const byType = Object.fromEntries(copied.artifacts.map(artifact => [artifact.type, artifact]));
+    for (const artifact of saved.manifest!.artifacts) {
+      expect(byType[artifact.type].id).not.toBe(artifact.id);
+      expect(byType[artifact.type].data.userId).toBe(owners[0]);
+    }
+    expect(byType.metamodel.data.conformsToId).toBe(byType.epackage.id);
+    expect(byType.viewpoint.data).toMatchObject({
+      metamodelId: byType.metamodel.id,
+      representationDescriptions: [{
+        id: 'floor-diagram', viewpointId: byType.viewpoint.id,
+        concreteSyntaxByMetaClassId: { rack: { three_d: { modelFileId: byType.file.id } } },
+      }],
+    });
+    expect(byType.model.data).toMatchObject({
+      name: 'Approved floor', metamodelId: byType.metamodel.id, conformsToId: byType.metamodel.id,
+      elements: [{
+        id: 'rack-01', style: { label: file.id },
+        presentation: { appearance: { modelFileId: byType.file.id }, position3D: { x: 1, y: 2, z: 3 } },
+      }],
+    });
+    expect(byType.view.data).toMatchObject({
+      modelId: byType.model.id, viewpointId: byType.viewpoint.id, includedElementIds: ['rack-01'],
+      representationDescriptionId: 'floor-diagram',
+    });
+    expect(byType.transformation.data).toMatchObject({ diagramId: byType.view.id, lhs: { diagramId: byType.view.id } });
+    expect(byType.generator.data).toMatchObject({
+      targetMetamodelId: byType.metamodel.id, templates: [{ targetMetamodelId: byType.metamodel.id, templateContent: model.id }],
+    });
+    expect(byType.test.data.modelId).toBe(byType.model.id);
+    expect(byType.file.data.dataBase64).toBe(bytes.toString('base64'));
+    expect(await prisma.projectMembership.findMany({ where: { projectId: fork.projectId } }))
+      .toEqual([expect.objectContaining({ userId: owners[0], role: 'OWNER' })]);
+    expect(await prisma.sharedResource.count({ where: { resourceId: byType.model.id } })).toBe(0);
+    expect(await prisma.pipelineRun.count({ where: { projectId: fork.projectId } })).toBe(0);
+    expect(await prisma.viewpoint.findUnique({ where: { id: viewpoint.id } })).toMatchObject({ projectId });
+    await prisma.model.update({ where: { id: byType.model.id }, data: { name: 'Fork edit' } });
+    expect(await prisma.model.findUnique({ where: { id: model.id } })).toMatchObject({ name: 'Uncheckpointed draft' });
+
+    await expect(projectCheckpointService.fork(
+      fork.projectId, saved.id, 'Foreign checkpoint', saved.contentHash, owners[0]
+    )).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it('rolls back the project when copied artifacts collide under the new owner', async () => {
+    const projectId = await makeProject('Legacy workspace');
+    const metamodel = await makeMetamodel(projectId);
+    await prisma.viewpoint.createMany({
+      data: owners.map(userId => ({ projectId, userId, metamodelId: metamodel.id, name: 'Duplicate viewpoint' })),
+    });
+    const checkpoint = await projectCheckpointService.create(projectId, owners[0]);
+    const name = `Failed fork ${projectId}`;
+
+    await expect(projectCheckpointService.fork(
+      projectId, checkpoint.id, name, checkpoint.contentHash, owners[0]
+    )).rejects.toMatchObject({ code: 'P2002' });
+    expect(await prisma.studioProject.count({ where: { name } })).toBe(0);
+    expect(await prisma.viewpoint.count({ where: { projectId } })).toBe(2);
   });
 });

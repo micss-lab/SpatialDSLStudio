@@ -26,6 +26,7 @@ export type ProjectCapability =
   | 'test.execute'
   | 'checkpoint.create'
   | 'checkpoint.restore'
+  | 'checkpoint.fork'
   | 'metamodel.evolve'
   | 'pipeline.execute';
 

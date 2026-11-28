@@ -8,10 +8,12 @@ import {
   ProjectArtifactType,
   ProjectCheckpoint,
   ProjectCheckpointDiff,
+  ProjectCheckpointForkResult,
   ProjectCheckpointRestorePreview,
   ProjectCheckpointRestoreResult,
 } from '../../../../shared/types';
 import { contentHash } from './canonical';
+import { ArtifactWrite, artifactsForFork } from './checkpoint-fork';
 
 const ARTIFACT_ORDER: ProjectArtifactType[] = [
   'epackage',
@@ -26,6 +28,11 @@ const ARTIFACT_ORDER: ProjectArtifactType[] = [
 ];
 
 const artifactKey = (value: ProjectArtifactRef): string => `${value.type}:${value.id}`;
+const groupArtifacts = (artifacts: ArtifactWrite[]): Map<ProjectArtifactType, ArtifactWrite[]> => {
+  const groups = new Map<ProjectArtifactType, ArtifactWrite[]>(ARTIFACT_ORDER.map(type => [type, []]));
+  artifacts.forEach(artifact => groups.get(artifact.type)?.push(artifact));
+  return groups;
+};
 const nullableJson = (value: unknown): Prisma.InputJsonValue | typeof Prisma.JsonNull => (
   value === null || value === undefined ? Prisma.JsonNull : value as Prisma.InputJsonValue
 );
@@ -446,6 +453,36 @@ class ProjectCheckpointService {
     };
   }
 
+  async fork(
+    projectId: string,
+    checkpointId: string,
+    name: string,
+    confirmContentHash: string,
+    userId: string
+  ): Promise<ProjectCheckpointForkResult> {
+    const targetName = name.trim();
+    if (!targetName) throw new ApiError(400, 'Project name is required');
+    const { checkpoint, manifest } = await this.getVerifiedCheckpoint(projectId, checkpointId, confirmContentHash);
+    const artifacts = groupArtifacts(artifactsForFork(manifest.artifacts, userId));
+
+    return prisma.$transaction(async tx => {
+      const project = await tx.studioProject.create({
+        data: { name: targetName, description: manifest.project.description ?? null, ownerId: userId },
+        select: { id: true },
+      });
+      await tx.projectMembership.create({
+        data: { projectId: project.id, userId, role: 'OWNER' },
+      });
+      await this.writeArtifacts(tx, project.id, artifacts);
+      const initial = await this.buildManifest(project.id, tx);
+      const baseline = await this.saveCheckpoint(tx, initial, userId, {
+        tag: 'fork-base',
+        message: `Forked from checkpoint #${checkpoint.sequence} of ${manifest.project.name}.`,
+      });
+      return { checkpointId: baseline.id, projectId: project.id };
+    }, { timeout: 45000 });
+  }
+
   async restore(
     projectId: string,
     checkpointId: string,
@@ -515,13 +552,9 @@ class ProjectCheckpointService {
 
   private async writeRestoredGraph(tx: Prisma.TransactionClient, manifest: ProjectArtifactManifest): Promise<void> {
     const { projectId } = manifest;
-
-    const byType = new Map<ProjectArtifactType, ProjectArtifactSnapshot[]>();
-    ARTIFACT_ORDER.forEach(type => byType.set(type, []));
-    manifest.artifacts.forEach(artifact => byType.get(artifact.type)?.push(artifact));
-    const idsFor = (type: ProjectArtifactType): string[] => (byType.get(type) || []).map(item => item.id);
+    const byType = groupArtifacts(manifest.artifacts);
     const missingFilter = (type: ProjectArtifactType): Record<string, any> => {
-      const ids = idsFor(type);
+      const ids = (byType.get(type) || []).map(item => item.id);
       return ids.length > 0 ? { projectId, id: { notIn: ids } } : { projectId };
     };
 
@@ -542,7 +575,14 @@ class ProjectCheckpointService {
     await tx.metamodel.deleteMany({ where: missingFilter('metamodel') });
     await tx.ePackage.deleteMany({ where: missingFilter('epackage') });
     await tx.storedFile.deleteMany({ where: missingFilter('file') });
+    await this.writeArtifacts(tx, projectId, byType);
+  }
 
+  private async writeArtifacts(
+    tx: Prisma.TransactionClient,
+    projectId: string,
+    byType: Map<ProjectArtifactType, ArtifactWrite[]>
+  ): Promise<void> {
     for (const artifact of byType.get('epackage') || []) {
       const data = artifact.data;
       const write = {

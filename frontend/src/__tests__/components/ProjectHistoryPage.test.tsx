@@ -20,6 +20,7 @@ jest.mock('../../services/lifecycle.service', () => ({
     listCheckpoints: jest.fn(), createCheckpoint: jest.fn(), diffCheckpoint: jest.fn(), listPipelineRuns: jest.fn(),
     listPipelineInputs: jest.fn(), runPipeline: jest.fn(),
     previewCheckpointRestore: jest.fn(), restoreCheckpointWithRecovery: jest.fn(),
+    forkCheckpoint: jest.fn(),
   },
 }));
 jest.mock('../../services/model', () => ({
@@ -39,7 +40,7 @@ const inputs = {
   transformationRules: [{ id: 'assign-dock', name: 'Assign a dock' }],
 };
 const context: ReturnType<typeof useProject> = {
-  project: { id: projectId } as ReturnType<typeof useProject>['project'],
+  project: { id: projectId, name: 'Warehouse' } as ReturnType<typeof useProject>['project'],
   can: () => true,
   refreshProject: jest.fn(),
   openProject: jest.fn(),
@@ -101,6 +102,7 @@ it('lets a viewer review the recorded pipeline failure without a checkpoint writ
   await waitFor(() => expect(lifecycleService.listCheckpoints).toHaveBeenCalledWith(projectId));
   expect(screen.queryByRole('button', { name: 'Create checkpoint' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Review restore' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Fork checkpoint' })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
   fireEvent.click(await screen.findByRole('button', { name: /Validate warehouse/ }));
@@ -108,6 +110,26 @@ it('lets a viewer review the recorded pipeline failure without a checkpoint writ
   expect(screen.queryByRole('button', { name: 'New pipeline run' })).not.toBeInTheDocument();
   expect(lifecycleService.listPipelineInputs).not.toHaveBeenCalled();
   expect(lifecycleService.listPipelineRuns).toHaveBeenCalledWith(projectId);
+});
+
+it('forks the selected checkpoint and opens the new project at its baseline', async () => {
+  jest.mocked(lifecycleService.forkCheckpoint).mockResolvedValue({
+    projectId: 'fork-project', checkpointId: 'fork-base',
+  });
+
+  render(<ProjectHistoryPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Fork checkpoint' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Fork checkpoint' }));
+  expect(dialog.getByText(/artifacts from Checkpoint #1/)).toBeInTheDocument();
+  const name = dialog.getByRole('textbox', { name: 'New project name' });
+  expect(name).toHaveValue('Warehouse (fork)');
+  fireEvent.change(name, { target: { value: '  Alternate layout  ' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Create fork' }));
+
+  await waitFor(() => expect(context.openProject).toHaveBeenCalledWith('fork-project', 'history?checkpoint=fork-base'));
+  expect(lifecycleService.forkCheckpoint).toHaveBeenCalledWith(
+    projectId, checkpoint.id, 'Alternate layout', checkpoint.contentHash
+  );
 });
 
 it('runs ordered validation, test, and generation steps and opens their retained evidence', async () => {

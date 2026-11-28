@@ -63,6 +63,11 @@ export interface ProjectCheckpointRestoreResult {
   recoveryCheckpoint: ProjectCheckpoint;
 }
 
+export interface ProjectCheckpointForkResult {
+  projectId: string;
+  checkpointId: string;
+}
+
 export type MetamodelEvolutionChangeKind =
   | 'class-added'
   | 'class-removed'

@@ -49,6 +49,7 @@ export type ProjectCapability =
   | 'test.execute'
   | 'checkpoint.create'
   | 'checkpoint.restore'
+  | 'checkpoint.fork'
   | 'metamodel.evolve'
   | 'pipeline.execute';
 
@@ -169,6 +170,11 @@ export interface ProjectCheckpointRestorePreview {
 export interface ProjectCheckpointRestoreResult {
   contentHash: string;
   recoveryCheckpoint: ProjectCheckpoint;
+}
+
+export interface ProjectCheckpointForkResult {
+  projectId: string;
+  checkpointId: string;
 }
 
 export type MetamodelEvolutionChangeKind =
