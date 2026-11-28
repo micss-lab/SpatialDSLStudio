@@ -6,9 +6,10 @@ import {
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useProject } from '../../contexts/ProjectContext';
-import { HeadlessPipelineRun, ProjectCheckpoint, ProjectCheckpointDiff } from '../../models/lifecycle.types';
+import { HeadlessPipelineRun, ProjectCheckpoint, ProjectCheckpointDiff, ProjectCheckpointForkResult } from '../../models/lifecycle.types';
 import { apiClient } from '../../services/core';
 import { lifecycleService } from '../../services/lifecycle.service';
+import { CheckpointForkDialog } from './CheckpointForkDialog';
 import { CheckpointChanges, CheckpointRestoreDialog } from './CheckpointRestoreDialog';
 import { PipelineRunDialog, pipelineStepLabels } from './PipelineRunDialog';
 
@@ -20,14 +21,19 @@ const errorMessage = (error: unknown, fallback: string) => error instanceof Erro
 
 interface CheckpointsProps {
   projectId: string;
+  projectName: string;
   canCreate: boolean;
   canRestore: boolean;
+  canFork: boolean;
   initialCheckpointId: string;
   recoveryId: string;
   onRestored: (checkpointId: string, recoveryId: string) => void;
+  onForked: (result: ProjectCheckpointForkResult) => void;
 }
 
-function Checkpoints({ projectId, canCreate, canRestore, initialCheckpointId, recoveryId, onRestored }: CheckpointsProps) {
+function Checkpoints({
+  projectId, projectName, canCreate, canRestore, canFork, initialCheckpointId, recoveryId, onRestored, onForked,
+}: CheckpointsProps) {
   const [checkpoints, setCheckpoints] = useState<ProjectCheckpoint[] | null>(null);
   const [error, setError] = useState('');
   const [tag, setTag] = useState('');
@@ -39,7 +45,7 @@ function Checkpoints({ projectId, canCreate, canRestore, initialCheckpointId, re
   const [diffLabel, setDiffLabel] = useState('');
   const [comparing, setComparing] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [restoreTarget, setRestoreTarget] = useState<ProjectCheckpoint | null>(null);
+  const [action, setAction] = useState<{ kind: 'restore' | 'fork'; checkpoint: ProjectCheckpoint } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -143,11 +149,17 @@ function Checkpoints({ projectId, canCreate, canRestore, initialCheckpointId, re
                 {comparing ? 'Comparing…' : 'Compare'}
               </Button>
             </Stack>
-            {canRestore && source && (
-              <Button color="error" variant="outlined" sx={{ alignSelf: 'flex-start' }}
-                onClick={() => setRestoreTarget(source)} disabled={comparing || saving}>
-                Review restore
-              </Button>
+            {source && (canFork || canRestore) && (
+              <Stack direction="row" gap={1} flexWrap="wrap">
+                {canFork && (
+                  <Button variant="outlined" onClick={() => setAction({ kind: 'fork', checkpoint: source })}
+                    disabled={comparing || saving}>Fork checkpoint</Button>
+                )}
+                {canRestore && (
+                  <Button color="error" variant="outlined" onClick={() => setAction({ kind: 'restore', checkpoint: source })}
+                    disabled={comparing || saving}>Review restore</Button>
+                )}
+              </Stack>
             )}
             {diff && (
               <Box aria-label="Checkpoint comparison">
@@ -166,9 +178,13 @@ function Checkpoints({ projectId, canCreate, canRestore, initialCheckpointId, re
           <Typography component="code" variant="caption" sx={{ overflowWrap: 'anywhere' }}>{checkpoint.contentHash}</Typography>
         </Paper>
       ))}
-      {canRestore && restoreTarget && (
-        <CheckpointRestoreDialog projectId={projectId} checkpointId={restoreTarget.id} label={checkpointLabel(restoreTarget)}
-          onClose={() => setRestoreTarget(null)} onRestored={id => onRestored(restoreTarget.id, id)} />
+      {canRestore && action?.kind === 'restore' && (
+        <CheckpointRestoreDialog projectId={projectId} checkpointId={action.checkpoint.id} label={checkpointLabel(action.checkpoint)}
+          onClose={() => setAction(null)} onRestored={id => onRestored(action.checkpoint.id, id)} />
+      )}
+      {canFork && action?.kind === 'fork' && (
+        <CheckpointForkDialog projectId={projectId} projectName={projectName} checkpoint={action.checkpoint}
+          label={checkpointLabel(action.checkpoint)} onClose={() => setAction(null)} onForked={onForked} />
       )}
     </Stack>
   );
@@ -274,6 +290,12 @@ export function ProjectHistoryPage() {
     }
   };
 
+  const openFork = ({ projectId, checkpointId }: ProjectCheckpointForkResult) => {
+    if (apiClient.getProjectId() === project.id) {
+      openProject(projectId, `history?checkpoint=${encodeURIComponent(checkpointId)}`);
+    }
+  };
+
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Typography component="h1" variant="h4" gutterBottom>Project History</Typography>
@@ -283,8 +305,9 @@ export function ProjectHistoryPage() {
       </Tabs>
       <Box role="tabpanel" id={`${tab}-panel`} aria-labelledby={`${tab}-tab`}>
         {tab === 'checkpoints'
-          ? <Checkpoints key={`${project.id}:${checkpointId}`} projectId={project.id} canCreate={can('checkpoint.create')}
-            canRestore={can('checkpoint.restore')} initialCheckpointId={checkpointId} recoveryId={recoveryId} onRestored={finishRestore} />
+          ? <Checkpoints key={`${project.id}:${checkpointId}`} projectId={project.id} projectName={project.name}
+            canCreate={can('checkpoint.create')} canRestore={can('checkpoint.restore')} canFork={can('checkpoint.fork')}
+            initialCheckpointId={checkpointId} recoveryId={recoveryId} onRestored={finishRestore} onForked={openFork} />
           : <PipelineRuns key={project.id} projectId={project.id} canRun={can('pipeline.execute')} />}
       </Box>
     </Container>

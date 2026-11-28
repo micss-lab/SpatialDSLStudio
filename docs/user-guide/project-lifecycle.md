@@ -107,6 +107,22 @@ plus a count of the unchanged ones.
 
 Only a project owner (or a platform admin) can restore an active project.
 
+### Forking a checkpoint
+
+1. In **Project History → Checkpoints**, select a saved checkpoint and choose
+   **Fork checkpoint**.
+2. Name the new project and choose **Create fork**. Studio opens its
+   `fork-base` checkpoint in Project History.
+
+Project owners and platform admins can fork checkpoints from active projects.
+The new project contains the modeling artifacts and stored files from the
+checkpoint. Your account owns the project and is its first member. Invite
+collaborators from the new project's settings.
+
+Studio updates built-in artifact references to point to the copies. Review any
+project or artifact IDs hard-coded in template text or custom expressions.
+A missing project artifact reference prevents the fork from being created.
+
 ## Metamodel evolution
 
 Changing a published metamodel is the moment where MDE projects usually break:

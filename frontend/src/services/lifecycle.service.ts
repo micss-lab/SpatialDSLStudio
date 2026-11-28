@@ -10,6 +10,7 @@ import {
   ProjectArtifactManifest,
   ProjectCheckpoint,
   ProjectCheckpointDiff,
+  ProjectCheckpointForkResult,
   ProjectCheckpointRestorePreview,
   ProjectCheckpointRestoreResult,
 } from '../models/lifecycle.types';
@@ -73,6 +74,17 @@ export const lifecycleService = {
       `${projectEndpoint(projectId)}/lifecycle/checkpoints/${checkpointId}/restore-with-recovery`,
       { confirmContentHash, expectedCurrentHash }
     );
+  },
+
+  forkCheckpoint(
+    projectId: string,
+    checkpointId: string,
+    name: string,
+    confirmContentHash: string
+  ): Promise<ProjectCheckpointForkResult> {
+    return apiClient.post(`${projectEndpoint(projectId)}/lifecycle/checkpoints/${checkpointId}/fork`, {
+      name, confirmContentHash,
+    });
   },
 
   listMetamodels(projectId: string): Promise<Metamodel[]> {

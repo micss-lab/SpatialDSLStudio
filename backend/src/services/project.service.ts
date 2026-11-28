@@ -46,6 +46,7 @@ const OWNER_CAPABILITIES: ProjectCapability[] = [
   'project.members.manage',
   'project.archive',
   'checkpoint.restore',
+  'checkpoint.fork',
 ];
 
 export interface ProjectAccess {

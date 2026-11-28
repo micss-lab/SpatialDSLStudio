@@ -416,6 +416,10 @@ Base: `/api/projects/:projectId/lifecycle`
   `confirmContentHash` and `expectedCurrentHash` from the preview. It returns
   `contentHash` and the recovery checkpoint metadata.
 - `POST /checkpoints/:checkpointId/restore` (body: `confirmContentHash`)
+- `POST /checkpoints/:checkpointId/fork` accepts `name` and
+  `confirmContentHash`. It returns `201` with the new `projectId` and baseline
+  `checkpointId`. The new project, its artifacts, and the baseline commit
+  together.
 
 A manifest is deterministic: artifacts are emitted in dependency order and
 hashed with a canonical JSON encoding, so an unchanged project always produces
@@ -446,8 +450,9 @@ Restore semantics:
   older checkpoint is itself reversible.
 - The restored graph's root hash equals the checkpoint hash.
 
-Capabilities: `checkpoint.create` (DSL_DESIGNER and above) and
-`checkpoint.restore` (OWNER only).
+Project DSL designers and owners can create checkpoints. The
+`checkpoint.restore` and `checkpoint.fork` capabilities belong to project owners
+and platform admins.
 
 ## Metamodel evolution endpoints
 

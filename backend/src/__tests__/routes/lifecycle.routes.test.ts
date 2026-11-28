@@ -13,6 +13,7 @@ const projectCheckpointServiceMock = {
   diff: jest.fn(),
   previewRestore: jest.fn(),
   restoreWithRecovery: jest.fn(),
+  fork: jest.fn(),
   restore: jest.fn(),
 };
 jest.mock('../../services', () => ({
@@ -294,5 +295,36 @@ describe('guided checkpoint restore', () => {
     expect(projectCheckpointServiceMock.restoreWithRecovery).toHaveBeenCalledWith(
       projectId, checkpointId, confirmContentHash, expectedCurrentHash, 'user-uuid-1'
     );
+  });
+});
+
+describe('POST /api/projects/:projectId/lifecycle/checkpoints/:checkpointId/fork', () => {
+  const path = `/api/projects/${projectId}/lifecycle/checkpoints/${checkpointId}/fork`;
+  const confirmContentHash = 'sha256:' + 'c'.repeat(64);
+  const body = { name: 'Forked warehouse', confirmContentHash };
+
+  it('creates a fork using the scoped source and authenticated owner', async () => {
+    const result = { projectId: 'fork-project', checkpointId: 'fork-base' };
+    projectCheckpointServiceMock.fork.mockResolvedValue(result);
+
+    const response = await request(buildApp()).post(path)
+      .set('Authorization', `Bearer ${makeToken()}`).send(body);
+
+    expect(response.status).toBe(201);
+    expect(response.body.data).toEqual(result);
+    expect(projectCheckpointServiceMock.fork).toHaveBeenCalledWith(
+      projectId, checkpointId, body.name, confirmContentHash, 'user-uuid-1'
+    );
+  });
+
+  it('rejects non-owners and incomplete confirmation without creating a project', async () => {
+    const unauthorized = await request(buildApp('MODELER')).post(path)
+      .set('Authorization', `Bearer ${makeToken()}`).send(body);
+    const invalid = await request(buildApp()).post(path)
+      .set('Authorization', `Bearer ${makeToken()}`).send({ name: body.name });
+
+    expect(unauthorized.status).toBe(403);
+    expect(invalid.status).toBe(400);
+    expect(projectCheckpointServiceMock.fork).not.toHaveBeenCalled();
   });
 });
