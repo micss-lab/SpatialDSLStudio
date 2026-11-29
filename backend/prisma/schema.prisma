@@ -96,6 +96,7 @@ model User {
   ownedProjects       StudioProject[]      @relation("ProjectOwner")
   projectMemberships  ProjectMembership[]
   projectCheckpoints  ProjectCheckpoint[]
+  checkpointBranches  ProjectCheckpointBranch[]
   metamodelMigrations MetamodelMigration[]
   pipelineRuns        PipelineRun[]
 
@@ -139,6 +140,7 @@ model StudioProject {
   testCases           TestCase[]
   storedFiles         StoredFile[]
   checkpoints         ProjectCheckpoint[]
+  checkpointBranches  ProjectCheckpointBranch[]
   metamodelMigrations MetamodelMigration[]
   pipelineRuns        PipelineRun[]
 
@@ -180,11 +182,35 @@ model ProjectCheckpoint {
 
   migrations   MetamodelMigration[]
   pipelineRuns PipelineRun[]
+  branchBases  ProjectCheckpointBranch[] @relation("CheckpointBranchBase")
+  branchHeads  ProjectCheckpointBranch[] @relation("CheckpointBranchHead")
 
+  @@unique([projectId, id])
   @@unique([projectId, sequence])
   @@unique([projectId, tag])
   @@index([projectId, createdAt])
   @@map("project_checkpoints")
+}
+
+model ProjectCheckpointBranch {
+  id               String @id @default(uuid())
+  projectId        String
+  project          StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name             String
+  baseCheckpointId String
+  baseCheckpoint   ProjectCheckpoint @relation("CheckpointBranchBase", fields: [projectId, baseCheckpointId], references: [projectId, id], onDelete: Cascade)
+  headCheckpointId String
+  headCheckpoint   ProjectCheckpoint @relation("CheckpointBranchHead", fields: [projectId, headCheckpointId], references: [projectId, id], onDelete: Cascade)
+  revision         Int @default(1)
+  createdById      String
+  createdBy        User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([projectId, name])
+  @@index([projectId, baseCheckpointId])
+  @@index([projectId, headCheckpointId])
+  @@map("project_checkpoint_branches")
 }
 
 // Applied language-evolution operations and their impact/migration evidence.

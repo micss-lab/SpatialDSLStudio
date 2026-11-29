@@ -9,6 +9,7 @@ import {
   MetamodelMigrationRule,
   ProjectArtifactManifest,
   ProjectCheckpoint,
+  ProjectCheckpointBranch,
   ProjectCheckpointDiff,
   ProjectCheckpointForkResult,
   ProjectCheckpointRestorePreview,
@@ -84,6 +85,25 @@ export const lifecycleService = {
   ): Promise<ProjectCheckpointForkResult> {
     return apiClient.post(`${projectEndpoint(projectId)}/lifecycle/checkpoints/${checkpointId}/fork`, {
       name, confirmContentHash,
+    });
+  },
+
+  listCheckpointBranches(projectId: string): Promise<ProjectCheckpointBranch[]> {
+    return apiClient.get(`${projectEndpoint(projectId)}/lifecycle/branches`);
+  },
+
+  createCheckpointBranch(projectId: string, name: string, baseCheckpointId: string): Promise<ProjectCheckpointBranch> {
+    return apiClient.post(`${projectEndpoint(projectId)}/lifecycle/branches`, { name, baseCheckpointId });
+  },
+
+  saveBranchCheckpoint(
+    projectId: string,
+    branchId: string,
+    expectedRevision: number,
+    message?: string
+  ): Promise<ProjectCheckpointBranch> {
+    return apiClient.post(`${projectEndpoint(projectId)}/lifecycle/branches/${branchId}/checkpoints`, {
+      expectedRevision, message,
     });
   },
 

@@ -10,7 +10,7 @@ import { modelApiSyncService, modelService } from '../../services/model';
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('../../__mocks__/react-router-dom'),
   useSearchParams: () => {
-    const [params, setParams] = jest.requireActual('react').useState(() => new URLSearchParams());
+    const [params, setParams] = jest.requireActual('react').useState(() => new URLSearchParams(mockInitialSearch));
     return [params, (search: string) => setParams(new URLSearchParams(search))];
   },
 }));
@@ -21,6 +21,7 @@ jest.mock('../../services/lifecycle.service', () => ({
     listPipelineInputs: jest.fn(), runPipeline: jest.fn(),
     previewCheckpointRestore: jest.fn(), restoreCheckpointWithRecovery: jest.fn(),
     forkCheckpoint: jest.fn(),
+    listCheckpointBranches: jest.fn(), createCheckpointBranch: jest.fn(), saveBranchCheckpoint: jest.fn(),
   },
 }));
 jest.mock('../../services/model', () => ({
@@ -29,6 +30,7 @@ jest.mock('../../services/model', () => ({
 }));
 
 const projectId = 'project-1';
+let mockInitialSearch = '';
 const date = '2026-11-25T15:00:00Z';
 const checkpoint = { id: 'checkpoint-1', projectId, sequence: 1, contentHash: 'hash-1', createdById: 'user-1', createdAt: date };
 const inputs = {
@@ -48,6 +50,7 @@ const context: ReturnType<typeof useProject> = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockInitialSearch = '';
   jest.mocked(useProject).mockReturnValue(context);
   jest.mocked(lifecycleService.listCheckpoints).mockResolvedValue([checkpoint]);
   jest.mocked(lifecycleService.listPipelineRuns).mockResolvedValue([]);
@@ -276,3 +279,58 @@ it('requires transformation confirmation and updates the editor for saved steps 
   });
   expect(modelService.useSavedModelContents).toHaveBeenCalledWith(savedModel);
 }, builderInteractionTimeout);
+
+it('creates a named branch, saves the current project to it, and links both comparison points', async () => {
+  const head = { id: 'checkpoint-2', sequence: 2 };
+  const branch = {
+    id: 'branch-1', name: 'Alternate layout', revision: 1, baseCheckpoint: checkpoint, headCheckpoint: checkpoint,
+  };
+  jest.mocked(lifecycleService.listCheckpointBranches).mockResolvedValue([]);
+  jest.mocked(lifecycleService.createCheckpointBranch).mockResolvedValue(branch);
+  jest.mocked(lifecycleService.saveBranchCheckpoint).mockResolvedValue({ ...branch, revision: 2, headCheckpoint: head });
+
+  render(<ProjectHistoryPage />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Branches' }));
+  await screen.findByText('No checkpoint branches yet.');
+  fireEvent.click(screen.getByRole('button', { name: 'New branch' }));
+  const create = within(screen.getByRole('dialog', { name: 'New branch' }));
+  fireEvent.change(create.getByRole('textbox', { name: 'Branch name' }), { target: { value: ' Alternate layout ' } });
+  expect(await create.findByRole('combobox', { name: 'Starting checkpoint' })).toHaveTextContent('Checkpoint #1');
+  fireEvent.click(create.getByRole('button', { name: 'Create branch' }));
+
+  const card = within(await screen.findByRole('region', { name: 'Alternate layout' }));
+  expect(lifecycleService.createCheckpointBranch).toHaveBeenCalledWith(projectId, 'Alternate layout', checkpoint.id);
+  expect(card.getByRole('link', { name: 'View head' })).toHaveAttribute('href', '?checkpoint=checkpoint-1');
+
+  fireEvent.click(card.getByRole('button', { name: 'Save checkpoint' }));
+  const save = within(screen.getByRole('dialog', { name: 'Save to Alternate layout' }));
+  fireEvent.change(save.getByRole('textbox', { name: 'Checkpoint message (optional)' }), { target: { value: 'Adjust racks' } });
+  fireEvent.click(save.getByRole('button', { name: 'Save checkpoint' }));
+  expect(await card.findByText('Head · Checkpoint #2')).toBeInTheDocument();
+  expect(lifecycleService.saveBranchCheckpoint).toHaveBeenCalledWith(projectId, branch.id, 1, 'Adjust racks');
+  expect(card.getByRole('link', { name: 'View head' })).toHaveAttribute('href', '?checkpoint=checkpoint-2');
+  expect(card.getByRole('link', { name: 'Compare with base' })).toHaveAttribute(
+    'href', '?checkpoint=checkpoint-1&against=checkpoint-2'
+  );
+}, builderInteractionTimeout);
+
+it('opens a branch comparison directly and gives viewers read-only branch access', async () => {
+  mockInitialSearch = '?checkpoint=checkpoint-1&against=checkpoint-2';
+  const head = { ...checkpoint, id: 'checkpoint-2', sequence: 2 };
+  jest.mocked(useProject).mockReturnValue({ ...context, can: capability => capability === 'project.read' });
+  jest.mocked(lifecycleService.listCheckpoints).mockResolvedValue([head, checkpoint]);
+  jest.mocked(lifecycleService.diffCheckpoint).mockResolvedValue({
+    fromHash: 'base', toHash: 'head', added: [], changed: [], removed: [], unchanged: 8,
+  });
+  jest.mocked(lifecycleService.listCheckpointBranches).mockResolvedValue([{
+    id: 'branch-1', name: 'Branch evidence', revision: 2, baseCheckpoint: checkpoint, headCheckpoint: head,
+  }]);
+
+  render(<ProjectHistoryPage />);
+  expect(await screen.findByText('8 unchanged')).toBeInTheDocument();
+  expect(lifecycleService.diffCheckpoint).toHaveBeenCalledWith(projectId, checkpoint.id, head.id);
+  fireEvent.click(screen.getByRole('tab', { name: 'Branches' }));
+  expect(await screen.findByText('Branch evidence')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'New branch' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Save checkpoint' })).not.toBeInTheDocument();
+});

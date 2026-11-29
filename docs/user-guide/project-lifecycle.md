@@ -7,7 +7,8 @@ reproducible pipelines on the server.
 Open **Project History** in the project sidebar to browse checkpoints and review
 pipeline runs. The **Checkpoints** tab compares a saved checkpoint with the
 current project or an earlier checkpoint. Project roles with checkpoint creation
-access can also capture a checkpoint from that tab. The **Pipeline runs** tab
+access can also capture a checkpoint from that tab. The **Branches** tab
+tracks named checkpoint branches. The **Pipeline runs** tab
 lets you start runs and shows their status, step results, and recorded output.
 Open **Metamodel Evolution** from a metamodel's actions menu to review or apply
 a migration. Project owners can restore a checkpoint from **Project History**.
@@ -122,6 +123,21 @@ collaborators from the new project's settings.
 Studio updates built-in artifact references to point to the copies. Review any
 project or artifact IDs hard-coded in template text or custom expressions.
 A missing project artifact reference prevents the fork from being created.
+
+### Working with checkpoint branches
+
+1. Open **Project History → Branches → New branch**. Name the branch and select
+   its starting checkpoint. The starting checkpoint becomes its base and head.
+2. Choose **Save checkpoint** on the branch to capture the current saved
+   project and advance its head. Earlier checkpoints remain in **Checkpoints**.
+3. Choose **Compare with base** to review the head's artifact changes, or
+   **View head** to open its checkpoint. A project owner can use **Review restore**
+   on that checkpoint to load its state into the shared workspace.
+
+All project members can review branches. Owners and DSL designers can create
+branches and save new heads in active projects. If a head moves while a save
+is being reviewed, refresh the branch and check the latest head before saving
+again.
 
 ## Metamodel evolution
 

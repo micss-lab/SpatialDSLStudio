@@ -320,10 +320,11 @@ class ProjectCheckpointService {
   async create(
     projectId: string,
     createdById: string,
-    input: { tag?: string; message?: string } = {}
+    input: { tag?: string; message?: string } = {},
+    client: Prisma.TransactionClient = prisma
   ): Promise<ProjectCheckpoint> {
-    const manifest = await this.buildManifest(projectId);
-    const row = await this.saveCheckpoint(prisma, manifest, createdById, input);
+    const manifest = await this.buildManifest(projectId, client);
+    const row = await this.saveCheckpoint(client, manifest, createdById, input);
     return checkpointFromRow(row, true);
   }
 

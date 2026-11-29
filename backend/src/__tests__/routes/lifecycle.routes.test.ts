@@ -16,8 +16,10 @@ const projectCheckpointServiceMock = {
   fork: jest.fn(),
   restore: jest.fn(),
 };
+const projectCheckpointBranchServiceMock = { list: jest.fn(), create: jest.fn(), save: jest.fn() };
 jest.mock('../../services', () => ({
   projectCheckpointService: projectCheckpointServiceMock,
+  projectCheckpointBranchService: projectCheckpointBranchServiceMock,
 }));
 
 import lifecycleRouter from '../../routes/lifecycle.routes';
@@ -38,7 +40,7 @@ const makeToken = (): string => jwt.sign(
  * route contract and its capability guards rather than membership lookup,
  * which `projectScope.test.ts` already covers.
  */
-const buildApp = (role: 'OWNER' | 'MODELER' | 'VIEWER' = 'OWNER') => {
+const buildApp = (role: 'OWNER' | 'DSL_DESIGNER' | 'MODELER' | 'VIEWER' = 'OWNER') => {
   const app = express();
   app.use(express.json());
   app.use((req: any, res: any, next: any) => {
@@ -326,5 +328,54 @@ describe('POST /api/projects/:projectId/lifecycle/checkpoints/:checkpointId/fork
     expect(unauthorized.status).toBe(403);
     expect(invalid.status).toBe(400);
     expect(projectCheckpointServiceMock.fork).not.toHaveBeenCalled();
+  });
+});
+
+describe('checkpoint branch routes', () => {
+  const base = `/api/projects/${projectId}/lifecycle/branches`;
+  const branchId = '78e063f2-be74-47fc-9895-efb50c1f4fed';
+  const checkpoint = { id: checkpointId, sequence: 1 };
+  const branch = { id: branchId, name: 'Layout experiment', revision: 1, baseCheckpoint: checkpoint, headCheckpoint: checkpoint };
+
+  it('lets a viewer list branch heads in the addressed project', async () => {
+    projectCheckpointBranchServiceMock.list.mockResolvedValue([branch]);
+    const res = await request(buildApp('VIEWER')).get(base).set('Authorization', `Bearer ${makeToken()}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([branch]);
+    expect(projectCheckpointBranchServiceMock.list).toHaveBeenCalledWith(projectId);
+  });
+
+  it('lets a DSL designer start a branch from an addressed checkpoint', async () => {
+    projectCheckpointBranchServiceMock.create.mockResolvedValue(branch);
+    const res = await request(buildApp('DSL_DESIGNER')).post(base).set('Authorization', `Bearer ${makeToken()}`)
+      .send({ name: ' Layout experiment ', baseCheckpointId: checkpointId });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data).toEqual(branch);
+    expect(projectCheckpointBranchServiceMock.create).toHaveBeenCalledWith(
+      projectId, checkpointId, 'Layout experiment', 'user-uuid-1'
+    );
+  });
+
+  it('requires checkpoint creation rights and a revision before saving a branch head', async () => {
+    const unauthorized = await request(buildApp('VIEWER')).post(`${base}/${branchId}/checkpoints`)
+      .set('Authorization', `Bearer ${makeToken()}`).send({ expectedRevision: 1 });
+    const invalid = await request(buildApp()).post(`${base}/${branchId}/checkpoints`)
+      .set('Authorization', `Bearer ${makeToken()}`).send({ message: 'Layout update' });
+    expect(unauthorized.status).toBe(403);
+    expect(invalid.status).toBe(400);
+    expect(projectCheckpointBranchServiceMock.save).not.toHaveBeenCalled();
+
+    const updated = { ...branch, revision: 2, headCheckpoint: { id: 'head-id', sequence: 2 } };
+    projectCheckpointBranchServiceMock.save.mockResolvedValue(updated);
+    const res = await request(buildApp()).post(`${base}/${branchId}/checkpoints`)
+      .set('Authorization', `Bearer ${makeToken()}`).send({ expectedRevision: 1, message: 'Layout update' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data).toEqual(updated);
+    expect(projectCheckpointBranchServiceMock.save).toHaveBeenCalledWith(
+      projectId, branchId, 1, 'user-uuid-1', 'Layout update'
+    );
   });
 });

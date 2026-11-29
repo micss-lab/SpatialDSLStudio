@@ -44,6 +44,7 @@ inside the phase plans until run on the required software/hardware.
 | 19 | [Browser pipeline execution](phase-19-browser-pipeline-execution.md) | [x] |
 | 20 | [Guided checkpoint restore](phase-20-guided-checkpoint-restore.md) | [x] |
 | 21 | [Checkpoint forks](phase-21-checkpoint-forks.md) | [x] |
+| 22 | [Named checkpoint branches](phase-22-named-checkpoint-branches.md) | [x] |
 
 ### Project scoping track
 
