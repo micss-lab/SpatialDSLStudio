@@ -5,7 +5,7 @@ import {
   requireProjectCapability,
   validate,
 } from '../middleware';
-import { projectCheckpointService } from '../services';
+import { projectCheckpointBranchService, projectCheckpointService } from '../services';
 
 const router = Router({ mergeParams: true });
 const asyncHandler = (fn: Function) => (
@@ -140,6 +140,45 @@ router.post(
       req.body.confirmContentHash
     );
     res.json({ success: true, data: manifest });
+  })
+);
+
+router.get('/branches', requireProjectCapability('project.read'), asyncHandler(async (
+  req: AuthenticatedRequest,
+  res: Response
+) => {
+  const branches = await projectCheckpointBranchService.list(req.projectContext!.projectId);
+  res.json({ success: true, data: branches });
+}));
+
+router.post(
+  '/branches',
+  requireProjectCapability('checkpoint.create'),
+  validate([
+    body('name').isString().trim().isLength({ min: 1, max: 100 }),
+    body('baseCheckpointId').isUUID(),
+  ]),
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const branch = await projectCheckpointBranchService.create(
+      req.projectContext!.projectId, req.body.baseCheckpointId, req.body.name, req.user!.userId
+    );
+    res.status(201).json({ success: true, data: branch });
+  })
+);
+
+router.post(
+  '/branches/:branchId/checkpoints',
+  requireProjectCapability('checkpoint.create'),
+  validate([
+    param('branchId').isUUID(),
+    body('expectedRevision').isInt({ min: 1, max: 2147483647 }).toInt(),
+    body('message').optional().isString().trim().isLength({ max: 1000 }),
+  ]),
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const branch = await projectCheckpointBranchService.save(
+      req.projectContext!.projectId, req.params.branchId, req.body.expectedRevision, req.user!.userId, req.body.message
+    );
+    res.status(201).json({ success: true, data: branch });
   })
 );
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip,
@@ -10,13 +10,11 @@ import { HeadlessPipelineRun, ProjectCheckpoint, ProjectCheckpointDiff, ProjectC
 import { apiClient } from '../../services/core';
 import { lifecycleService } from '../../services/lifecycle.service';
 import { CheckpointForkDialog } from './CheckpointForkDialog';
+import { CheckpointBranchesPanel, checkpointLabel } from './CheckpointBranchesPanel';
 import { CheckpointChanges, CheckpointRestoreDialog } from './CheckpointRestoreDialog';
 import { PipelineRunDialog, pipelineStepLabels } from './PipelineRunDialog';
 
 const dateLabel = (value: string) => new Date(value).toLocaleString();
-const checkpointLabel = (checkpoint: ProjectCheckpoint) => (
-  checkpoint.tag ? `#${checkpoint.sequence} · ${checkpoint.tag}` : `Checkpoint #${checkpoint.sequence}`
-);
 const errorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
 
 interface CheckpointsProps {
@@ -26,13 +24,14 @@ interface CheckpointsProps {
   canRestore: boolean;
   canFork: boolean;
   initialCheckpointId: string;
+  initialAgainstId: string;
   recoveryId: string;
   onRestored: (checkpointId: string, recoveryId: string) => void;
   onForked: (result: ProjectCheckpointForkResult) => void;
 }
 
 function Checkpoints({
-  projectId, projectName, canCreate, canRestore, canFork, initialCheckpointId, recoveryId, onRestored, onForked,
+  projectId, projectName, canCreate, canRestore, canFork, initialCheckpointId, initialAgainstId, recoveryId, onRestored, onForked,
 }: CheckpointsProps) {
   const [checkpoints, setCheckpoints] = useState<ProjectCheckpoint[] | null>(null);
   const [error, setError] = useState('');
@@ -40,22 +39,43 @@ function Checkpoints({
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [sourceId, setSourceId] = useState(initialCheckpointId);
-  const [againstId, setAgainstId] = useState('');
+  const [againstId, setAgainstId] = useState(initialAgainstId === initialCheckpointId ? '' : initialAgainstId);
   const [diff, setDiff] = useState<ProjectCheckpointDiff | null>(null);
   const [diffLabel, setDiffLabel] = useState('');
   const [comparing, setComparing] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [action, setAction] = useState<{ kind: 'restore' | 'fork'; checkpoint: ProjectCheckpoint } | null>(null);
 
+  const compare = useCallback(async (from: ProjectCheckpoint, against?: ProjectCheckpoint, isCurrent: () => boolean = () => true) => {
+    setComparing(true);
+    setError('');
+    setDiff(null);
+    try {
+      const comparison = await lifecycleService.diffCheckpoint(projectId, from.id, against?.id);
+      if (isCurrent()) {
+        setDiff(comparison);
+        setDiffLabel(`${checkpointLabel(from)} → ${against ? checkpointLabel(against) : 'Current project'}`);
+      }
+    } catch (error) {
+      if (isCurrent()) setError(errorMessage(error, 'Could not compare checkpoints.'));
+    } finally {
+      if (isCurrent()) setComparing(false);
+    }
+  }, [projectId]);
+
   useEffect(() => {
     let active = true;
     lifecycleService.listCheckpoints(projectId).then(items => {
-      if (active) setCheckpoints(items);
+      if (!active) return;
+      setCheckpoints(items);
+      const from = items.find(checkpoint => checkpoint.id === initialCheckpointId);
+      const against = items.find(checkpoint => checkpoint.id === initialAgainstId);
+      if (from && against && from.id !== against.id) void compare(from, against, () => active);
     }).catch(error => {
       if (active) setError(errorMessage(error, 'Could not load checkpoints.'));
     });
     return () => { active = false; };
-  }, [projectId, refresh]);
+  }, [projectId, initialCheckpointId, initialAgainstId, compare, refresh]);
 
   const source = sourceId ? checkpoints?.find(item => item.id === sourceId) : checkpoints?.[0];
   const target = checkpoints?.find(item => item.id === againstId);
@@ -78,21 +98,6 @@ function Checkpoints({
       setError(errorMessage(error, 'Could not create checkpoint.'));
     } finally {
       setSaving(false);
-    }
-  };
-
-  const compare = async () => {
-    if (!source) return;
-    setComparing(true);
-    setError('');
-    setDiff(null);
-    try {
-      setDiff(await lifecycleService.diffCheckpoint(projectId, source.id, target?.id));
-      setDiffLabel(`${checkpointLabel(source)} → ${target ? checkpointLabel(target) : 'Current project'}`);
-    } catch (error) {
-      setError(errorMessage(error, 'Could not compare checkpoints.'));
-    } finally {
-      setComparing(false);
     }
   };
 
@@ -138,14 +143,14 @@ function Checkpoints({
                 }} sx={{ flex: 1 }}>
                 {checkpoints.map(item => <MenuItem key={item.id} value={item.id}>{checkpointLabel(item)}</MenuItem>)}
               </TextField>
-              <TextField select size="small" label="Compare with" value={againstId} disabled={comparing}
+              <TextField select size="small" label="Compare with" value={target?.id ?? ''} disabled={comparing}
                 onChange={event => { setAgainstId(event.target.value); setDiff(null); }} sx={{ flex: 1 }}>
                 <MenuItem value="">Current project</MenuItem>
                 {checkpoints.filter(item => item.id !== source?.id).map(item => (
                   <MenuItem key={item.id} value={item.id}>{checkpointLabel(item)}</MenuItem>
                 ))}
               </TextField>
-              <Button variant="outlined" onClick={compare} disabled={!source || comparing || saving}>
+              <Button variant="outlined" onClick={() => { if (source) void compare(source, target); }} disabled={!source || comparing || saving}>
                 {comparing ? 'Comparing…' : 'Compare'}
               </Button>
             </Stack>
@@ -281,7 +286,9 @@ export function ProjectHistoryPage() {
   const { project, can, openProject } = useProject();
   const [params, setParams] = useSearchParams();
   const checkpointId = params.get('checkpoint') || '';
-  const tab = params.get('tab') === 'runs' ? 'runs' : 'checkpoints';
+  const againstId = params.get('against') || '';
+  const requestedTab = params.get('tab');
+  const tab = requestedTab === 'runs' || requestedTab === 'branches' ? requestedTab : 'checkpoints';
   const recoveryId = params.get('recovery') || '';
 
   const finishRestore = (checkpoint: string, recovery: string) => {
@@ -299,16 +306,21 @@ export function ProjectHistoryPage() {
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <Typography component="h1" variant="h4" gutterBottom>Project History</Typography>
-      <Tabs value={tab} onChange={(_, value) => setParams(value === 'runs' ? 'tab=runs' : '')} aria-label="Project history" sx={{ mb: 2 }}>
+      <Tabs value={tab} onChange={(_, value) => setParams(value === 'checkpoints' ? '' : `tab=${value}`)}
+        aria-label="Project history" sx={{ mb: 2 }}>
         <Tab value="checkpoints" label="Checkpoints" id="checkpoints-tab" aria-controls="checkpoints-panel" />
+        <Tab value="branches" label="Branches" id="branches-tab" aria-controls="branches-panel" />
         <Tab value="runs" label="Pipeline runs" id="runs-tab" aria-controls="runs-panel" />
       </Tabs>
       <Box role="tabpanel" id={`${tab}-panel`} aria-labelledby={`${tab}-tab`}>
-        {tab === 'checkpoints'
-          ? <Checkpoints key={`${project.id}:${checkpointId}`} projectId={project.id} projectName={project.name}
+        {tab === 'checkpoints' && (
+          <Checkpoints key={`${project.id}:${checkpointId}:${againstId}`} projectId={project.id} projectName={project.name}
             canCreate={can('checkpoint.create')} canRestore={can('checkpoint.restore')} canFork={can('checkpoint.fork')}
-            initialCheckpointId={checkpointId} recoveryId={recoveryId} onRestored={finishRestore} onForked={openFork} />
-          : <PipelineRuns key={project.id} projectId={project.id} canRun={can('pipeline.execute')} />}
+            initialCheckpointId={checkpointId} initialAgainstId={againstId} recoveryId={recoveryId}
+            onRestored={finishRestore} onForked={openFork} />
+        )}
+        {tab === 'branches' && <CheckpointBranchesPanel key={project.id} projectId={project.id} canSave={can('checkpoint.create')} />}
+        {tab === 'runs' && <PipelineRuns key={project.id} projectId={project.id} canRun={can('pipeline.execute')} />}
       </Box>
     </Container>
   );

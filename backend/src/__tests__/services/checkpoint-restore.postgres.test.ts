@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import prisma from '../../config/database';
+import { projectCheckpointBranchService } from '../../services/lifecycle/project-checkpoint-branch.service';
 import { projectCheckpointService } from '../../services/lifecycle/project-checkpoint.service';
 
 // The regular Jest configuration maps database imports to a mock. This suite
@@ -249,5 +250,56 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
     )).rejects.toMatchObject({ code: 'P2002' });
     expect(await prisma.studioProject.count({ where: { name } })).toBe(0);
     expect(await prisma.viewpoint.count({ where: { projectId } })).toBe(2);
+  });
+
+  it('commits a single new checkpoint when concurrent saves address the same branch revision', async () => {
+    const projectId = await makeProject('Branch workspace');
+    const pkg = await makePackage(projectId, 'Approved design');
+    const base = await projectCheckpointService.create(projectId, owners[0], { tag: 'approved' });
+    const branch = await projectCheckpointBranchService.create(projectId, base.id, 'Experiment', owners[0]);
+    expect(branch).toMatchObject({
+      baseCheckpoint: { id: base.id, sequence: 1, tag: 'approved' },
+      headCheckpoint: { id: base.id, sequence: 1 },
+      revision: 1,
+    });
+    await prisma.ePackage.update({ where: { id: pkg.id }, data: { name: 'Experiment design' } });
+
+    const results = await Promise.allSettled([
+      projectCheckpointBranchService.save(projectId, branch.id, branch.revision, owners[0], 'First experiment'),
+      projectCheckpointBranchService.save(projectId, branch.id, branch.revision, owners[0], 'Second experiment'),
+    ]);
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter(result => result.status === 'rejected')).toMatchObject([{ reason: { statusCode: 409 } }]);
+    const [current] = await projectCheckpointBranchService.list(projectId);
+    expect(current).toMatchObject({ id: branch.id, revision: 2, baseCheckpoint: { id: base.id }, headCheckpoint: { sequence: 2 } });
+    const checkpoints = await projectCheckpointService.list(projectId);
+    expect(checkpoints.map(checkpoint => checkpoint.id)).toEqual([current.headCheckpoint.id, base.id]);
+    const comparison = await projectCheckpointService.diff(projectId, base.id, current.headCheckpoint.id);
+    expect(comparison.changed).toEqual([{ type: 'epackage', id: pkg.id, name: 'Experiment design' }]);
+  });
+
+  it('isolates branch names per project and prevents cross-project heads at the database boundary', async () => {
+    const project = await makeProject('Local branch project');
+    const other = await makeProject('Other branch project');
+    const local = await projectCheckpointService.create(project, owners[0]);
+    const foreign = await projectCheckpointService.create(other, owners[0]);
+    const branch = await projectCheckpointBranchService.create(project, local.id, 'Testing', owners[0]);
+
+    await expect(projectCheckpointBranchService.create(
+      project, local.id, 'Testing', owners[0]
+    )).rejects.toMatchObject({ statusCode: 409 });
+    await expect(projectCheckpointBranchService.create(
+      project, foreign.id, 'Foreign base', owners[0]
+    )).rejects.toMatchObject({ statusCode: 404 });
+    await expect(projectCheckpointBranchService.save(
+      other, branch.id, branch.revision, owners[0]
+    )).rejects.toMatchObject({ statusCode: 404 });
+    await expect(prisma.projectCheckpointBranch.update({
+      where: { id: branch.id }, data: { headCheckpointId: foreign.id },
+    })).rejects.toMatchObject({ code: 'P2003' });
+    await expect(projectCheckpointBranchService.create(
+      other, foreign.id, 'Testing', owners[0]
+    )).resolves.toMatchObject({ name: 'Testing', headCheckpoint: { id: foreign.id } });
+    expect(await projectCheckpointBranchService.list(project)).toEqual([branch]);
   });
 });

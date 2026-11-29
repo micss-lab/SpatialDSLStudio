@@ -420,6 +420,13 @@ Base: `/api/projects/:projectId/lifecycle`
   `confirmContentHash`. It returns `201` with the new `projectId` and baseline
   `checkpointId`. The new project, its artifacts, and the baseline commit
   together.
+- `GET /branches` lists each branch's name, base checkpoint, head checkpoint,
+  and revision for project readers.
+- `POST /branches` accepts `name` and `baseCheckpointId` and starts a branch
+  at that checkpoint.
+- `POST /branches/:branchId/checkpoints` accepts `expectedRevision` and an
+  optional `message`. It captures the current saved project and advances the
+  head in one transaction. If the revision changed, it returns `409`.
 
 A manifest is deterministic: artifacts are emitted in dependency order and
 hashed with a canonical JSON encoding, so an unchanged project always produces
@@ -450,7 +457,8 @@ Restore semantics:
   older checkpoint is itself reversible.
 - The restored graph's root hash equals the checkpoint hash.
 
-Project DSL designers and owners can create checkpoints. The
+Project DSL designers and owners can create checkpoints, start branches, and
+save branch checkpoints. The
 `checkpoint.restore` and `checkpoint.fork` capabilities belong to project owners
 and platform admins.
 

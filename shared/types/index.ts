@@ -177,6 +177,14 @@ export interface ProjectCheckpointForkResult {
   checkpointId: string;
 }
 
+export interface ProjectCheckpointBranch {
+  id: string;
+  name: string;
+  baseCheckpoint: Pick<ProjectCheckpoint, 'id' | 'sequence' | 'tag'>;
+  headCheckpoint: Pick<ProjectCheckpoint, 'id' | 'sequence' | 'tag'>;
+  revision: number;
+}
+
 export type MetamodelEvolutionChangeKind =
   | 'class-added'
   | 'class-removed'

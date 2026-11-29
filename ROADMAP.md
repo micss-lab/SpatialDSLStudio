@@ -111,7 +111,7 @@ and a runnable simulation, from one web tool.
 | Advanced tool operations | Native create/delete/reconnect tools and safe create-time attribute assignment now run. Custom direct-edit behavior and full Sirius action trees are still needed for richer DSL workflows. | Keep expression/service execution constrained and explicit. |
 | `.odesign` advanced features | Reused mappings, style customizations, Java services, and complex Sirius expressions remain common in real specs. | Conditional styles, common filters, and additional layers now round-trip; remaining constructs are reported, never silently imported. |
 | Higher-fidelity Ecore/XMI | Opposites, containment nuances, multi-resource sessions, and sidecar representation resources widen interoperability. | |
-| Branching and merge | Owners can fork a checkpoint into a separate project. Named branches and three-way merge remain future work. | Each fork starts with its own baseline checkpoint. |
+| Branching and merge | Workspace branches retain a named base and head, and owners can fork a checkpoint into a separate project. Three-way merge remains future work. | Project History compares branch heads with their base. |
 | Cross-project artifact reuse | Every artifact belongs to exactly one project, so a shared library metamodel must be copied rather than referenced. | Deliberate: the one-project invariant is what makes scoping and restore predictable. |
 
 ### Spatial simulation
@@ -147,6 +147,9 @@ and a runnable simulation, from one web tool.
 21. **[Checkpoint forks](plans/phase-21-checkpoint-forks.md).**
     Create a separate project from a saved checkpoint and start from a new
     baseline.
+22. **[Named checkpoint branches](plans/phase-22-named-checkpoint-branches.md).**
+    Start a branch from a checkpoint, save advances atomically, and compare its
+    head with the starting point.
 
 ## Suggested sequencing
 
@@ -261,8 +264,8 @@ incomplete code.
 - External release gates still require machines with Eclipse Sirius Desktop,
   NVIDIA Isaac Sim, and Visual Components/WarehouseMAS.
 - The project workspace supports checkpoint creation, comparison, and restore,
-  checkpoint forks, metamodel evolution, and pipeline execution.
-  Named branches, merge, and cross-project artifact libraries remain open.
+  checkpoint branches and forks, metamodel evolution, and pipeline execution.
+  Three-way merge and cross-project artifact libraries remain open.
 - The interop guide (`docs/reference/sirius-desktop-interop.md`) is the way to
   smoke-test the bundle against real Eclipse Sirius Desktop; the Brev walkthrough
   validates the spatial output against real Isaac Sim.
