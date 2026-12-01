@@ -70,6 +70,7 @@ Importable Smart Warehouse examples are available under `examples/codegen-projec
 
 - `smart-warehouse-omniverse-project.json`: generates an Omniverse/OpenUSD scene script.
 - `smart-warehouse-visual-components-project.json`: generates Visual Components setup, OPC UA, MAS config, and position files.
+- `smart-warehouse-ar-project.json`: generates the warehouse as AR files for iPhone (`.usdz`) and Android (`.glb`); see [View the Warehouse in AR](view-in-ar.md).
 
 ## Manage templates in a project
 
@@ -80,9 +81,30 @@ Template fields:
 - template name
 - content type (Java, Python, JSON, XML, or Plain Text)
 - output filename pattern (example: `{{name}}.java`)
+- settings: named text values the template reads as `{{settings.<name>}}`,
+  for example a `scale` of `0.01`
+- packed files: also write a `.usdz` and/or a `.glb` from this template's
+  output, which must be a `.usda` layer
 - template content
 
 Multiple template tabs let you generate multi-file outputs from one run.
+
+### Packed files
+
+A template whose output is an OpenUSD `.usda` layer can also write packed files
+next to it:
+
+- **`.usdz`** packs the layer with every file it refers to, directly or through
+  other layers: the files generated in the same run first, then Studio's 3D
+  model library (paths under `omniverse-assets/`). The layer comes first in the
+  package, and every file is stored uncompressed on a 64-byte boundary.
+- **`.glb`** converts the same scene to binary glTF. It reads boxes, spheres,
+  cylinders and cones, display colours and `UsdPreviewSurface` materials, and
+  stops with an error naming the part for any other shape.
+
+Generation stops with a message naming the template and the file when a layer
+refers to a file that neither the run nor the library provides. Browser
+generation and pipeline runs use the same packer.
 
 ## Use example templates and projects
 
@@ -141,9 +163,11 @@ available there.
 Generated Files tab provides:
 
 - file list
-- file content preview
+- file content preview; for a packed file, the files it was built from
 - single-file download
 - bulk ZIP download
+
+Packed files download as their original bytes, alone or inside the ZIP.
 
 ## Edit, delete, and share projects
 

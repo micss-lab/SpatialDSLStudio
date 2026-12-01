@@ -106,6 +106,49 @@ describe('HeadlessPipelineService', () => {
     }));
   });
 
+  it('generates packed AR files from Studio\'s 3D model library in a generate step', async () => {
+    prismaMock.codeGenerationProject.findFirst.mockResolvedValue({
+      id: 'generator-1',
+      projectId,
+      name: 'Fleet AR',
+      targetMetamodelId: metamodelRow.id,
+      templates: [{
+        id: 'template-1',
+        name: 'Fleet scene',
+        language: 'plaintext',
+        targetMetamodelId: metamodelRow.id,
+        outputPattern: 'fleet.usda',
+        settings: { scale: '0.01' },
+        packages: ['usdz', 'glb'],
+        templateContent: [
+          '#usda 1.0',
+          '(\n    defaultPrim = "World"\n    metersPerUnit = 1\n    upAxis = "Z"\n)',
+          'def Xform "World"\n{',
+          '    double3 xformOp:scale = ({{settings.scale}}, {{settings.scale}}, {{settings.scale}})',
+          '    uniform token[] xformOpOrder = ["xformOp:scale"]',
+          '{{#each Robot}}    def Xform "{{usdIdentifier name}}" (\n        prepend references = @omniverse-assets/warehouse-kit/dock.usda@\n    )\n    {\n    }\n{{/each}}',
+          '}',
+        ].join('\n'),
+      }],
+    } as any);
+    const definition = {
+      name: 'Fleet AR',
+      steps: [{ id: 'ar', kind: 'generate' as const, modelId: validModelRow.id, codegenProjectId: 'generator-1' }],
+    };
+
+    const run = await headlessPipelineService.run(projectId, definition, userId);
+    const files = run.results[0].output!.files;
+
+    expect(run.status).toBe('SUCCEEDED');
+    expect(files.map((file: any) => [file.filename, file.kind])).toEqual([
+      ['fleet.usda', undefined],
+      ['fleet.usdz', 'packed'],
+      ['fleet.glb', 'packed'],
+    ]);
+    expect(files[1].entries).toEqual(['fleet.usda', 'omniverse-assets/warehouse-kit/dock.usda']);
+    expect((await headlessPipelineService.run(projectId, definition, userId)).contentHash).toBe(run.contentHash);
+  });
+
   it('stops at a failed validation and retains its issues', async () => {
     prismaMock.model.findFirst.mockResolvedValue({
       ...validModelRow,

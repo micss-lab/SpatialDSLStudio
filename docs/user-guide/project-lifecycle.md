@@ -294,6 +294,9 @@ optional `maxIterations`.
 - Each run gets a content hash. Identical source checkpoint hashes, normalized
   definitions, and step results produce the same run hash.
 - Retained runs are listable and individually readable, including step output.
+- A generation step lists its files with a **Download** button. Packed files,
+  such as the AR files of the Smart Warehouse AR configuration, download as
+  their original bytes.
 
 ### Running from CI
 

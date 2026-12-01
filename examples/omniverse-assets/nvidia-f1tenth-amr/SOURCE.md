@@ -18,6 +18,8 @@ chassis, four wheels, suspension envelope, sensor mast, lidar, camera, and
 Ackermann wheel layout using standard USD primitives. No opaque upstream mesh
 payload is copied. The NVIDIA design/source attribution and MIT notice are
 retained because the local asset was produced from that licensed reference.
+`layers/visual.usda` also carries the notice in its `customLayerData`, so the
+copies Studio packs into AR files (`.usdz`, and the `.glb` copyright field) keep it.
 
 ## Normalization contract
 

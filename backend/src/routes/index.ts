@@ -15,6 +15,7 @@ import adminRoutes from './admin.routes';
 import roleRequestRoutes from './roleRequest.routes';
 import interoperabilityRoutes from './interoperability.routes';
 import projectRoutes from './project.routes';
+import modelLibraryRoutes from './model-library.routes';
 
 const router = Router();
 
@@ -44,6 +45,7 @@ router.use('/share', authenticate, shareRoutes);
 router.use('/admin', authenticate, adminRoutes);
 router.use('/role-requests', authenticate, roleRequestRoutes);
 router.use('/interoperability', authenticate, interoperabilityRoutes);
+router.use('/model-library', authenticate, modelLibraryRoutes);
 router.use('/projects', projectRoutes);
 
 export default router;

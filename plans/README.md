@@ -49,6 +49,12 @@ inside the phase plans until run on the required software/hardware.
 | 24 | [Save clean branch merges and handover](phase-24-branch-merge-handover.md) | [x] |
 | 25 | [Merge conflict resolution](phase-25-merge-conflict-resolution.md) | [x] |
 
+### AR and game-engine track
+
+| Phase | Plan | Status |
+| --- | --- | --- |
+| 26 | [AR package](phase-26-ar-package.md) | [x] |
+
 ### Project scoping track
 
 | Plan | Status |

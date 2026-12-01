@@ -11,7 +11,8 @@ import {
   MenuItem,
   Button,
   SelectChangeEvent,
-  ListSubheader
+  ListSubheader,
+  CircularProgress
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
@@ -27,6 +28,7 @@ interface ProjectSelectorProps {
   onGenerate: () => void;
   canCreate: boolean;
   canGenerate: boolean;
+  generating?: boolean;
 }
 
 /**
@@ -41,7 +43,8 @@ export const ProjectSelector: React.FC<ProjectSelectorProps> = ({
   onNewProject,
   onGenerate,
   canCreate,
-  canGenerate
+  canGenerate,
+  generating = false
 }) => {
   return (
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
@@ -80,11 +83,11 @@ export const ProjectSelector: React.FC<ProjectSelectorProps> = ({
         <Button
           variant="contained"
           color="primary"
-          startIcon={<PlayArrowIcon />}
+          startIcon={generating ? <CircularProgress size={18} color="inherit" /> : <PlayArrowIcon />}
           onClick={onGenerate}
-          disabled={!selectedProject || !canGenerate}
+          disabled={!selectedProject || !canGenerate || generating}
         >
-          Generate Code
+          {generating ? 'Generating...' : 'Generate Code'}
         </Button>
       </Box>
 

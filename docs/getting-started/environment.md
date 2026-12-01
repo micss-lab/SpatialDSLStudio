@@ -35,6 +35,7 @@ Defined and consumed by backend configuration.
 | `MAX_FILE_SIZE` | `52428800` | 50 MB upload/body limit |
 | `LOG_LEVEL` | `debug` | Logging verbosity |
 | `JWT_EXPIRES_IN` | `7d` | Token expiration |
+| `MODEL_LIBRARY_DIR` | `../examples/omniverse-assets` | Folder of 3D model kits that generated OpenUSD layers refer to; relative to the backend's working folder. The Docker image copies the kits to `/app/examples/omniverse-assets`. |
 
 ## Frontend variables
 

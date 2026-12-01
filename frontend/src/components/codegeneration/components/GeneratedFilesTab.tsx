@@ -23,9 +23,36 @@ interface GeneratedFilesTabProps {
   files: CodeGenerationResult[];
   selectedIndex: number | null;
   onSelectFile: (index: number) => void;
-  onDownloadFile: (content: string, filename: string) => void;
+  onDownloadFile: (file: CodeGenerationResult) => void;
   onDownloadAll: (files: CodeGenerationResult[]) => void;
 }
+
+const PACKED_DESCRIPTIONS: Record<string, string> = {
+  usdz: 'AR package for iPhone and iPad. Open it on the device to place the scene with AR Quick Look.',
+  glb: 'Binary glTF scene for Android phones and web viewers.',
+};
+
+const PackedFileSummary: React.FC<{ file: CodeGenerationResult }> = ({ file }) => {
+  const extension = file.filename.slice(file.filename.lastIndexOf('.') + 1);
+  const kib = Math.round((file.content.length * 3) / 4 / 102.4) / 10;
+  return (
+    <Box sx={{ p: 2, color: '#d4d4d4' }}>
+      <Typography variant="body2" gutterBottom>
+        {PACKED_DESCRIPTIONS[extension] || 'Packed file.'} {kib} KiB.
+      </Typography>
+      {file.entries && file.entries.length > 0 && (
+        <>
+          <Typography variant="body2" sx={{ mt: 2 }}>
+            Built from {file.entries.length} files:
+          </Typography>
+          <Box component="ul" sx={{ m: 0, pl: 3, fontFamily: 'monospace', fontSize: 13 }}>
+            {file.entries.map(entry => <li key={entry}>{entry}</li>)}
+          </Box>
+        </>
+      )}
+    </Box>
+  );
+};
 
 /**
  * GeneratedFilesTab displays generated code files with a sidebar list and code preview
@@ -64,7 +91,7 @@ export const GeneratedFilesTab: React.FC<GeneratedFilesTabProps> = ({
               key={index}
               disablePadding
               secondaryAction={
-                <IconButton edge="end" onClick={() => onDownloadFile(file.content, file.filename)}>
+                <IconButton edge="end" aria-label={`Download ${file.filename}`} onClick={() => onDownloadFile(file)}>
                   <DownloadIcon />
                 </IconButton>
               }
@@ -98,10 +125,7 @@ export const GeneratedFilesTab: React.FC<GeneratedFilesTabProps> = ({
                   variant="outlined"
                   size="small"
                   startIcon={<DownloadIcon />}
-                  onClick={() => onDownloadFile(
-                    files[selectedIndex].content,
-                    files[selectedIndex].filename
-                  )}
+                  onClick={() => onDownloadFile(files[selectedIndex])}
                   sx={{ color: 'white', borderColor: 'rgba(255,255,255,0.3)' }}
                 >
                   Download
@@ -114,12 +138,16 @@ export const GeneratedFilesTab: React.FC<GeneratedFilesTabProps> = ({
                 borderBottomRightRadius: '4px',
                 overflow: 'auto'
               }}>
-                <CodeMirror
-                  value={files[selectedIndex].content}
-                  height="calc(100% - 60px)"
-                  extensions={[javascript(), okaidia]}
-                  theme="dark"
-                />
+                {files[selectedIndex].kind === 'packed' ? (
+                  <PackedFileSummary file={files[selectedIndex]} />
+                ) : (
+                  <CodeMirror
+                    value={files[selectedIndex].content}
+                    height="calc(100% - 60px)"
+                    extensions={[javascript(), okaidia]}
+                    theme="dark"
+                  />
+                )}
               </Box>
             </>
           )}

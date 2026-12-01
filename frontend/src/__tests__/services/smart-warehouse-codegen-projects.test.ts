@@ -366,6 +366,7 @@ describe('Smart Warehouse code generation project fixtures', () => {
     const projects = [
       loadProject('smart-warehouse-visual-components-project.json'),
       loadProject('smart-warehouse-omniverse-project.json'),
+      loadProject('smart-warehouse-ar-project.json'),
     ];
 
     projects.forEach(project => {

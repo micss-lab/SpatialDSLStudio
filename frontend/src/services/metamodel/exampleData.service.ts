@@ -6,6 +6,7 @@ import smartWarehouseViewsData from '../../examples/data/smart-warehouse-views.j
 import smartWarehouseViewpointsData from '../../examples/data/smart-warehouse-viewpoints.json';
 import smartWarehouseProjectData from '../../examples/data/smart-warehouse-project.json';
 import smartWarehouseOmniverseProjectData from '../../examples/data/smart-warehouse-omniverse-project.json';
+import smartWarehouseArProjectData from '../../examples/data/smart-warehouse-ar-project.json';
 import activityDiagramMetamodelData from '../../examples/data/activity-diagram-metamodel.json';
 import activityDiagramModelData from '../../examples/data/activity-diagram-model.json';
 import activityDiagramViewsData from '../../examples/data/activity-diagram-views.json';
@@ -104,6 +105,7 @@ class ExampleDataService {
         projects: [
           smartWarehouseProjectData,
           smartWarehouseOmniverseProjectData,
+          smartWarehouseArProjectData,
           smartHomeProjectData,
         ].map((project: any) => ({
           ...project,
@@ -244,6 +246,7 @@ class ExampleDataService {
   isExampleProject(projectId: string): boolean {
     return projectId === smartWarehouseProjectData.id
       || projectId === smartWarehouseOmniverseProjectData.id
+      || projectId === smartWarehouseArProjectData.id
       || projectId === smartHomeProjectData.id;
   }
 }

@@ -1,4 +1,4 @@
-import { Diagram, CodeGenerationResult } from '../../models/types';
+import { Diagram, CodeGenerationResult, CodeGenerationTemplate } from '../../models/types';
 import Handlebars from 'handlebars';
 import { metamodelService } from '../metamodel';
 import { modelService } from '../model';
@@ -6,6 +6,9 @@ import { codegenContextBuilderService } from './codegen-context-builder.service'
 import { codegenInheritanceUtilsService } from './codegen-inheritance-utils.service';
 import { codegenProjectCrudService } from './codegen-project-crud.service';
 import { codegenTemplateCrudService } from './codegen-template-crud.service';
+import { readModelLibraryFile } from './model-library.service';
+import { base64Encode } from './packaging/bytes';
+import { ReadModelLibraryFile, packScene } from './packaging/ar-package';
 
 /**
  * Service for generating code from models (without diagrams)
@@ -47,7 +50,7 @@ export class CodegenModelGenerationService {
     const filenameTemplate = Handlebars.compile(template.outputPattern, { noEscape: true });
     
     // Build context for model-based generation
-    const context = this.buildModelContext(model, metamodel);
+    const context = { ...this.buildModelContext(model, metamodel), settings: template.settings || {} };
     
     // Generate code
     try {
@@ -66,9 +69,15 @@ export class CodegenModelGenerationService {
   }
 
   /**
-   * Generate code for a project from a model (no diagram required)
+   * Generate code for a project from a model (no diagram required). Templates
+   * that list packed formats also yield those files, built from the rendered
+   * layer, the other files of this run, and Studio's 3D model library.
    */
-  generateProjectCodeFromModel(modelId: string, projectId: string): CodeGenerationResult[] {
+  async generateProjectCodeFromModel(
+    modelId: string,
+    projectId: string,
+    readLibraryFile: ReadModelLibraryFile = readModelLibraryFile
+  ): Promise<CodeGenerationResult[]> {
     const project = codegenProjectCrudService.getProjectById(projectId);
     if (!project) {
       throw new Error(`Project with ID ${projectId} not found`);
@@ -79,18 +88,38 @@ export class CodegenModelGenerationService {
       throw new Error(`Model with ID ${modelId} not found`);
     }
     
-    let results: CodeGenerationResult[] = [];
-    
-    // Generate code for each template in the project
+    const rendered: Array<{ template: CodeGenerationTemplate; files: CodeGenerationResult[] }> = [];
     for (const template of project.templates) {
       try {
-        const templateResults = this.generateCodeFromModel(modelId, template.id);
-        results = [...results, ...templateResults];
+        rendered.push({ template, files: this.generateCodeFromModel(modelId, template.id) });
       } catch (error) {
         console.error(`Error generating code for template ${template.name}:`, error);
       }
     }
-    
+
+    const textFiles = Object.fromEntries(rendered.flatMap(({ files }) => files.map(file => [file.filename, file.content])));
+    const results: CodeGenerationResult[] = [];
+    for (const { template, files } of rendered) {
+      results.push(...files);
+      if (!template.packages?.length) continue;
+      try {
+        const packed = await packScene({
+          rootFilename: files[0].filename,
+          rootText: files[0].content,
+          formats: template.packages,
+          generatedFiles: textFiles,
+          readModelLibraryFile: readLibraryFile,
+        });
+        results.push(...packed.map(file => ({
+          filename: file.filename,
+          content: base64Encode(file.bytes),
+          kind: 'packed' as const,
+          entries: file.entries,
+        })));
+      } catch (error) {
+        throw new Error(`Template ${template.name}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
     return results;
   }
 

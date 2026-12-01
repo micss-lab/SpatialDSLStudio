@@ -8,7 +8,10 @@ import {
   ModelElement,
 } from '../../../../shared/types';
 import { ApiError } from '../../middleware';
+import { base64Encode } from '../../../../shared/packaging/bytes';
+import { ReadModelLibraryFile, packScene } from '../../../../shared/packaging/ar-package';
 import { contentHash } from '../lifecycle/canonical';
+import { modelLibraryService } from '../model-library.service';
 
 export interface GeneratedFile extends CodeGenerationResult {
   contentHash: string;
@@ -154,25 +157,62 @@ export class CodeGenerationEngine {
     };
   }
 
-  generate(
+  async generate(
     model: Model,
     metamodel: Metamodel,
     templates: CodeGenerationTemplate[]
-  ): GeneratedFile[] {
+  ): Promise<GeneratedFile[]> {
     const engine = this.createHandlebars();
     const context = this.buildContext(model, metamodel);
     const filenames = new Set<string>();
-    return templates.map(template => {
+    const claim = (filename: string): string => {
+      if (filenames.has(filename)) throw new ApiError(409, `Multiple templates generate ${filename}`);
+      filenames.add(filename);
+      return filename;
+    };
+    const rendered = templates.map(template => {
       if (template.targetMetamodelId && template.targetMetamodelId !== metamodel.id) {
         throw new ApiError(409, `Template ${template.name} targets a different metamodel`);
       }
-      const content = engine.compile(template.templateContent, { noEscape: true })(context);
-      const filename = safeFilename(engine.compile(template.outputPattern, { noEscape: true })(context));
-      if (filenames.has(filename)) throw new ApiError(409, `Multiple templates generate ${filename}`);
-      filenames.add(filename);
-      return { filename, content, contentHash: contentHash({ filename, content }) };
+      const templateContext = { ...context, settings: template.settings || {} };
+      const content = engine.compile(template.templateContent, { noEscape: true })(templateContext);
+      const filename = claim(safeFilename(engine.compile(template.outputPattern, { noEscape: true })(templateContext)));
+      return { template, filename, content };
     });
+    const textFiles = Object.fromEntries(rendered.map(({ filename, content }) => [filename, content]));
+    const files: GeneratedFile[] = [];
+    for (const { template, filename, content } of rendered) {
+      files.push({ filename, content, contentHash: contentHash({ filename, content }) });
+      if (!template.packages?.length) continue;
+      let packed;
+      try {
+        packed = await packScene({
+          rootFilename: filename,
+          rootText: content,
+          formats: template.packages,
+          generatedFiles: textFiles,
+          readModelLibraryFile: this.readModelLibraryFile,
+        });
+      } catch (error) {
+        throw new ApiError(422, `Template ${template.name}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      packed.forEach(file => {
+        const packedContent = base64Encode(file.bytes);
+        files.push({
+          filename: claim(file.filename),
+          content: packedContent,
+          kind: 'packed',
+          entries: file.entries,
+          contentHash: contentHash({ filename: file.filename, content: packedContent }),
+        });
+      });
+    }
+    return files;
   }
+
+  private readonly readModelLibraryFile: ReadModelLibraryFile = async relativePath => (
+    (await modelLibraryService.read(relativePath))?.data
+  );
 }
 
 export const codeGenerationEngine = new CodeGenerationEngine();

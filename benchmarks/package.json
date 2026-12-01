@@ -1,11 +1,12 @@
 {
   "name": "spatialdsl-benchmarks",
   "private": true,
-  "description": "Unattended evaluation scripts for SpatialDSL Studio (scalability, generation fidelity, and the twin loop).",
+  "description": "Unattended evaluation scripts for SpatialDSL Studio (scalability, generation fidelity, the twin loop, and the AR package).",
   "scripts": {
     "scalability": "../backend/node_modules/.bin/ts-node --transpile-only --project ../backend/tsconfig.json scalability.ts",
     "fidelity:generate": "../backend/node_modules/.bin/ts-node --transpile-only --project ../backend/tsconfig.json fidelity-generate.ts",
     "fidelity": ".venv/bin/python fidelity.py",
-    "twin-loop": "../backend/node_modules/.bin/ts-node --transpile-only --project ../backend/tsconfig.json twin-loop.ts"
+    "twin-loop": "../backend/node_modules/.bin/ts-node --transpile-only --project ../backend/tsconfig.json twin-loop.ts",
+    "ar-package": "../backend/node_modules/.bin/ts-node --transpile-only --project ../backend/tsconfig.json ar-package.ts"
   }
 }

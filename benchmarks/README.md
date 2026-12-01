@@ -1,6 +1,6 @@
 # Evaluation scripts
 
-Three unattended scripts measure SpatialDSL Studio without a browser, an HTTP
+Four unattended scripts measure SpatialDSL Studio without a browser, an HTTP
 server, or a database. All call the backend engines in-process and write their
 results to `benchmarks/results/` (git-ignored).
 
@@ -132,3 +132,24 @@ Warehouse starter. In **Simulation Results**, import and save
 to review the violation at 20 seconds and compare designed and observed poses.
 Click **Locate in 3D** on **Storage Rack #2** to select and center the rack in a
 view of the project model.
+
+## AR package
+
+```bash
+cd benchmarks && npm run ar-package
+```
+
+Generates the Smart Warehouse AR configuration
+(`examples/codegen-projects/smart-warehouse-ar-project.json`) for the bundled
+model, then checks `warehouse_ar.usdz` with Pixar's `usdchecker --arkit
+--strict` and by loading it with Apple's RealityKit (the framework behind AR
+Quick Look; `lib/realitykit-check.swift`, compiled with `swiftc`), and
+`warehouse_ar.glb` with the Khronos glTF validator from the backend's
+development dependencies. A missing `usdchecker` or `swiftc` is reported as
+skipped; any failed check makes the script exit non-zero. RealityKit should
+report 154 model parts and a scene of about 0.80 × 0.06 × 0.60 m at the default
+1:100 scale.
+
+Outputs: `results/ar-package.json`, `results/ar-package.md`, and the generated
+files in `results/ar-package/`. Expected runtime: about 5 seconds on an M2 Mac,
+most of it compiling the RealityKit check.

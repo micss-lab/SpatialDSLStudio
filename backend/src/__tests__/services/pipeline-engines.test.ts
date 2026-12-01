@@ -164,7 +164,7 @@ describe('headless pipeline engines', () => {
     expect(modelValidationEngine.validate(fleet, withRules)).toEqual({ valid: true, issues: [] });
   });
 
-  it('generates deterministic files with model/spatial context and helper support', () => {
+  it('generates deterministic files with model/spatial context and helper support', async () => {
     const templates = [{
       id: 'template-1',
       name: 'Robots JSON',
@@ -174,8 +174,8 @@ describe('headless pipeline engines', () => {
       templateContent: 'count={{countByClassName "Robot"}};z={{#each Robot}}{{#if @first}}{{meters Z}}{{/if}}{{/each}}',
     }];
 
-    const first = codeGenerationEngine.generate(model(), metamodel, templates);
-    const second = codeGenerationEngine.generate(model(), metamodel, templates);
+    const first = await codeGenerationEngine.generate(model(), metamodel, templates);
+    const second = await codeGenerationEngine.generate(model(), metamodel, templates);
 
     expect(first).toEqual(second);
     expect(first[0]).toEqual(expect.objectContaining({
@@ -185,7 +185,7 @@ describe('headless pipeline engines', () => {
     expect(first[0].contentHash).toMatch(/^sha256:/);
   });
 
-  it('validates and generates the Smart Home example with room names and elevations', () => {
+  it('validates and generates the Smart Home example with room names and elevations', async () => {
     const homeMetamodel = readRepoJson('frontend/src/examples/data/smart-home-metamodel.json') as Metamodel;
     const homeModel = readRepoJson('frontend/src/examples/data/smart-home-model.json') as Model;
     const homeProject = readRepoJson('examples/codegen-projects/smart-home-device-configuration-project.json') as {
@@ -193,7 +193,7 @@ describe('headless pipeline engines', () => {
     };
     expect(modelValidationEngine.validate(homeModel, homeMetamodel)).toEqual({ valid: true, issues: [] });
 
-    const [file] = codeGenerationEngine.generate(
+    const [file] = await codeGenerationEngine.generate(
       homeModel,
       homeMetamodel,
       homeProject.templates
@@ -217,20 +217,20 @@ describe('headless pipeline engines', () => {
     const named = (name: string) => awkwardModel.elements.find(candidate => candidate.style.name === name)!;
     named('SD-LIV').style.deviceId = 'SD "LIV" \\ 1\nB';
     named('Living room').style.name = 'Living "room"';
-    const [awkwardFile] = codeGenerationEngine.generate(awkwardModel, homeMetamodel, homeProject.templates);
+    const [awkwardFile] = await codeGenerationEngine.generate(awkwardModel, homeMetamodel, homeProject.templates);
     expect(JSON.parse(awkwardFile.content).devices.find((device: any) => device.deviceId === 'SD "LIV" \\ 1\nB'))
       .toEqual(expect.objectContaining({ room: 'Living "room"' }));
   });
 
-  it('rejects generated path traversal', () => {
-    expect(() => codeGenerationEngine.generate(model(), metamodel, [{
+  it('rejects generated path traversal', async () => {
+    await expect(codeGenerationEngine.generate(model(), metamodel, [{
       id: 'template-1',
       name: 'Unsafe',
       language: 'plaintext',
       targetMetamodelId: metamodel.id,
       outputPattern: '../../secrets.txt',
       templateContent: 'no',
-    }])).toThrow('Generated output path is unsafe');
+    }])).rejects.toThrow('Generated output path is unsafe');
   });
 
   it('runs persisted attribute tests with expected-validity semantics', async () => {

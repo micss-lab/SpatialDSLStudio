@@ -1,4 +1,5 @@
-import { downloadFile, downloadAllFilesAsZip } from '../../components/codegeneration/utils/fileDownload';
+import { downloadFile, downloadAllFilesAsZip, downloadGeneratedFile } from '../../components/codegeneration/utils/fileDownload';
+import { base64Encode } from '../../services/codegeneration/packaging/bytes';
 
 // Mock JSZip — all new JSZip() calls return the same shared instance
 jest.mock('jszip', () => {
@@ -99,11 +100,43 @@ describe('downloadAllFilesAsZip', () => {
     expect((window.URL as any).revokeObjectURL).toHaveBeenCalled();
   });
 
+  it('stores packed files in the zip as their bytes', async () => {
+    const JSZip = (require('jszip') as any).default;
+
+    await downloadAllFilesAsZip([
+      { filename: 'warehouse_ar.usda', content: '#usda 1.0' },
+      { filename: 'warehouse_ar.usdz', content: base64Encode(Uint8Array.of(9, 8, 7)), kind: 'packed' },
+    ]);
+
+    expect(JSZip._instance.file).toHaveBeenCalledWith('warehouse_ar.usda', '#usda 1.0');
+    expect(JSZip._instance.file).toHaveBeenCalledWith('warehouse_ar.usdz', Uint8Array.of(9, 8, 7));
+  });
+
   it('uses default filename when not specified', async () => {
     await downloadAllFilesAsZip([
       { filename: 'file1.ts', content: 'content' },
     ]);
 
     expect(mockLink.download).toBe('generated-artifacts.zip');
+  });
+});
+
+describe('downloadGeneratedFile', () => {
+  it('saves a packed file as its decoded bytes with its media type', () => {
+    downloadGeneratedFile({ filename: 'warehouse_ar.glb', content: base64Encode(Uint8Array.of(1, 2, 3)), kind: 'packed' });
+
+    const blob = (window.URL.createObjectURL as jest.Mock).mock.calls[0][0] as Blob;
+    expect(blob.type).toBe('model/gltf-binary');
+    expect(blob.size).toBe(3);
+    expect(mockLink.download).toBe('warehouse_ar.glb');
+    expect(mockLink.click).toHaveBeenCalled();
+  });
+
+  it('saves a text file as text', () => {
+    downloadGeneratedFile({ filename: 'warehouse_ar.usda', content: '#usda 1.0' });
+
+    const blob = (window.URL.createObjectURL as jest.Mock).mock.calls[0][0] as Blob;
+    expect(blob.type).toBe('text/plain');
+    expect(blob.size).toBe(9);
   });
 });

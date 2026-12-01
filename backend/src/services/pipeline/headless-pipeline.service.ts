@@ -148,7 +148,7 @@ export class HeadlessPipelineService {
       if (generator.targetMetamodelId && generator.targetMetamodelId !== metamodel.id) {
         throw new ApiError(409, 'Code-generation project targets a different metamodel');
       }
-      const files = codeGenerationEngine.generate(
+      const files = await codeGenerationEngine.generate(
         model,
         metamodel,
         Array.isArray(generator.templates) ? generator.templates as unknown as CodeGenerationTemplate[] : []
