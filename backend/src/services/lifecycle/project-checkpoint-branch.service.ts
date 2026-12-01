@@ -76,16 +76,20 @@ class ProjectCheckpointBranchService {
         await this.requireActiveProject(tx, projectId);
         const branch = await tx.projectCheckpointBranch.findUnique({
           where: { id: branchId, projectId },
-          select: { name: true, revision: true, headCheckpointId: true },
+          select: { name: true, revision: true, headCheckpointId: true, headCheckpoint: { select: { sequence: true } } },
         });
         if (!branch) throw new ApiError(404, 'Branch not found');
         if (branch.revision !== expectedRevision) {
           throw new ApiError(409, 'The branch head changed. Refresh branches and review it before saving.');
         }
+        if (!(await projectCheckpointService.workspaceLineage(tx, projectId)).has(branch.headCheckpointId)) {
+          const head = `checkpoint #${branch.headCheckpoint.sequence}`;
+          throw new ApiError(409, `The workspace does not include the ${branch.name} head (${head}), so saving would drop its changes. Restore ${head} before saving to this branch.`);
+        }
 
         const checkpoint = await projectCheckpointService.create(projectId, userId, {
           message: message?.trim() || `Saved to branch ${branch.name}`,
-        }, tx, [branch.headCheckpointId]);
+        }, tx);
         return tx.projectCheckpointBranch.update({
           where: { id: branchId, projectId, revision: expectedRevision },
           data: { headCheckpointId: checkpoint.id, revision: { increment: 1 } },

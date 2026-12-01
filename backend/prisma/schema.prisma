@@ -141,6 +141,7 @@ model StudioProject {
   storedFiles         StoredFile[]
   checkpoints         ProjectCheckpoint[]
   checkpointBranches  ProjectCheckpointBranch[]
+  workspace           ProjectWorkspace?
   metamodelMigrations MetamodelMigration[]
   pipelineRuns        PipelineRun[]
 
@@ -186,6 +187,7 @@ model ProjectCheckpoint {
   branchHeads  ProjectCheckpointBranch[] @relation("CheckpointBranchHead")
   parents      ProjectCheckpointParent[] @relation("CheckpointParents")
   children     ProjectCheckpointParent[] @relation("CheckpointChildren")
+  workspaces   ProjectWorkspace[]
 
   @@unique([projectId, id])
   @@unique([projectId, sequence])
@@ -204,6 +206,16 @@ model ProjectCheckpointParent {
   @@id([projectId, checkpointId, parentCheckpointId])
   @@index([projectId, parentCheckpointId])
   @@map("project_checkpoint_parents")
+}
+
+// The checkpoint the shared workspace was last restored from or saved as.
+model ProjectWorkspace {
+  projectId    String            @id
+  project      StudioProject     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  checkpointId String
+  checkpoint   ProjectCheckpoint @relation(fields: [projectId, checkpointId], references: [projectId, id], onDelete: Cascade)
+
+  @@map("project_workspaces")
 }
 
 model ProjectCheckpointBranch {

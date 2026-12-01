@@ -227,6 +227,8 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
       .toEqual([expect.objectContaining({ userId: owners[0], role: 'OWNER' })]);
     expect(await prisma.sharedResource.count({ where: { resourceId: byType.model.id } })).toBe(0);
     expect(await prisma.pipelineRun.count({ where: { projectId: fork.projectId } })).toBe(0);
+    expect(await prisma.projectWorkspace.findUnique({ where: { projectId: fork.projectId } }))
+      .toMatchObject({ checkpointId: fork.checkpointId });
     expect(await prisma.viewpoint.findUnique({ where: { id: viewpoint.id } })).toMatchObject({ projectId });
     await prisma.model.update({ where: { id: byType.model.id }, data: { name: 'Fork edit' } });
     expect(await prisma.model.findUnique({ where: { id: model.id } })).toMatchObject({ name: 'Uncheckpointed draft' });
@@ -345,7 +347,7 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
     const target = await projectCheckpointBranchService.create(projectId, base.id, 'Review', owners[0]);
     await prisma.ePackage.update({ where: { id: rack.id }, data: { name: 'Revised rack' } });
     const incoming = await projectCheckpointBranchService.save(projectId, source.id, source.revision, owners[0]);
-    await prisma.ePackage.update({ where: { id: rack.id }, data: { name: rack.name } });
+    await projectCheckpointService.restore(projectId, base.id, base.contentHash);
     await prisma.ePackage.update({ where: { id: dock.id }, data: { name: 'Revised dock' } });
     const destination = await projectCheckpointBranchService.save(projectId, target.id, target.revision, owners[0]);
     const preview = await projectCheckpointService.previewMerge(
@@ -379,12 +381,46 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
       .rejects.toMatchObject({ statusCode: 409 });
     const repeated = await projectCheckpointService.previewMerge(projectId, base.id, incoming.headCheckpoint.id, checkpoint.id);
     expect(repeated.merge?.blocker).toMatch(/already includes/);
+    await expect(projectCheckpointBranchService.save(projectId, target.id, merged.revision, owners[0]))
+      .rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining(`Restore checkpoint #${checkpoint.sequence}`) });
 
     await projectCheckpointService.restore(projectId, checkpoint.id, checkpoint.contentHash);
     expect((await projectCheckpointService.buildManifest(projectId)).contentHash).toBe(checkpoint.contentHash);
+    await expect(projectCheckpointBranchService.save(projectId, target.id, merged.revision, owners[0]))
+      .resolves.toMatchObject({ revision: merged.revision + 1 });
+    const sourceHead = await projectCheckpointService.get(projectId, incoming.headCheckpoint.id);
+    await projectCheckpointService.restore(projectId, sourceHead.id, sourceHead.contentHash);
     await prisma.ePackage.update({ where: { id: rack.id }, data: { name: 'Reverted rack' } });
     const next = await projectCheckpointBranchService.save(projectId, source.id, incoming.revision, owners[0]);
     const later = await projectCheckpointService.previewMerge(projectId, base.id, next.headCheckpoint.id, checkpoint.id);
     expect(later.merge?.recommendedBase?.id).toBe(incoming.headCheckpoint.id);
+  });
+
+  it('saves to a branch only when the workspace includes the branch head', async () => {
+    const projectId = await makeProject('Workspace lineage');
+    const rack = await makePackage(projectId, 'Rack');
+    const base = await projectCheckpointService.create(projectId, owners[0]);
+    const branch = await projectCheckpointBranchService.create(projectId, base.id, 'Layout', owners[0]);
+    await prisma.ePackage.update({ where: { id: rack.id }, data: { name: 'Wide rack' } });
+    const snapshot = await projectCheckpointService.create(projectId, owners[0], { message: 'Side snapshot' });
+    const saved = await projectCheckpointBranchService.save(projectId, branch.id, branch.revision, owners[0]);
+    expect(await prisma.projectCheckpointParent.findMany({
+      where: { projectId }, select: { checkpointId: true, parentCheckpointId: true },
+    })).toEqual(expect.arrayContaining([
+      { checkpointId: snapshot.id, parentCheckpointId: base.id },
+      { checkpointId: saved.headCheckpoint.id, parentCheckpointId: snapshot.id },
+    ]));
+
+    const refused = { statusCode: 409, message: expect.stringContaining(`Restore checkpoint #${saved.headCheckpoint.sequence}`) };
+    await projectCheckpointService.restore(projectId, base.id, base.contentHash);
+    await expect(projectCheckpointBranchService.save(projectId, branch.id, saved.revision, owners[0])).rejects.toMatchObject(refused);
+    await prisma.projectWorkspace.delete({ where: { projectId } });
+    await expect(projectCheckpointBranchService.save(projectId, branch.id, saved.revision, owners[0])).rejects.toMatchObject(refused);
+    expect(await prisma.projectCheckpoint.count({ where: { projectId } })).toBe(3);
+
+    const head = await projectCheckpointService.get(projectId, saved.headCheckpoint.id);
+    await projectCheckpointService.restore(projectId, head.id, head.contentHash);
+    await expect(projectCheckpointBranchService.save(projectId, branch.id, saved.revision, owners[0]))
+      .resolves.toMatchObject({ revision: saved.revision + 1 });
   });
 });

@@ -130,6 +130,10 @@ A missing project artifact reference prevents the fork from being created.
    its starting checkpoint. The starting checkpoint becomes its base and head.
 2. Choose **Save checkpoint** on the branch to capture the current saved
    project and advance its head. Earlier checkpoints remain in **Checkpoints**.
+   Studio saves to a branch only when the workspace includes the branch head:
+   the workspace was restored from that head or saved from it, directly or
+   through later checkpoints. Otherwise, restore the head first so its changes
+   are not dropped.
 3. Choose **Compare with base** to review the head's artifact changes, or
    **View head** to open its checkpoint. A project owner can use **Review restore**
    on that checkpoint to load its state into the shared workspace.
@@ -155,8 +159,9 @@ Owners and DSL designers can choose **Save merge checkpoint** for a clean
 preview with one recorded common ancestor. If Studio recommends a newer common
 checkpoint, select it and preview again. Saving advances the target branch and
 records both parents. If either head moved, refresh the branches and preview
-again. Use **View head → Review restore** to load the merged state into the
-shared workspace.
+again. Saving a merge does not change the shared workspace. Use **View head →
+Review restore** to load the merged state before saving more work to the
+target branch.
 
 ## Metamodel evolution
 

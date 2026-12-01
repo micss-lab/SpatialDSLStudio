@@ -95,7 +95,9 @@ describe('ProjectCheckpointService', () => {
       .rejects.toThrow('references epackage:other-package outside this project');
   });
 
-  it('creates a sequential immutable checkpoint and can diff it', async () => {
+  it('creates a sequential immutable checkpoint from the workspace and can diff it', async () => {
+    (prismaMock.$transaction as any).mockImplementation(async (operation: Function) => operation(prismaMock));
+    prismaMock.projectWorkspace.findUnique.mockResolvedValue({ checkpointId: 'checkpoint-3' } as any);
     prismaMock.projectCheckpoint.findFirst.mockResolvedValue({ sequence: 3 } as any);
     (prismaMock.projectCheckpoint.create as any).mockImplementation(async ({ data }: any) => ({
       id: 'checkpoint-4',
@@ -118,6 +120,12 @@ describe('ProjectCheckpointService', () => {
         createdById: userId,
       }),
     });
+    expect(prismaMock.projectCheckpointParent.createMany).toHaveBeenCalledWith({
+      data: [{ projectId, checkpointId: 'checkpoint-4', parentCheckpointId: 'checkpoint-3' }],
+    });
+    expect(prismaMock.projectWorkspace.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { projectId }, update: { checkpointId: 'checkpoint-4' },
+    }));
 
     const changed = {
       ...created.manifest!,

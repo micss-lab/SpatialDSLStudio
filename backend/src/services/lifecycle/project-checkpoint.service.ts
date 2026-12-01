@@ -15,7 +15,9 @@ import {
 } from '../../../../shared/types';
 import { contentHash } from './canonical';
 import { ArtifactWrite, artifactsForFork } from './checkpoint-fork';
-import { compareCheckpointManifests, findMergeBase, mergeArtifactCollision } from './checkpoint-merge-preview';
+import {
+  checkpointAncestors, compareCheckpointManifests, findMergeBase, mergeArtifactCollision,
+} from './checkpoint-merge-preview';
 
 const ARTIFACT_ORDER: ProjectArtifactType[] = [
   'epackage',
@@ -322,12 +324,51 @@ class ProjectCheckpointService {
     projectId: string,
     createdById: string,
     input: { tag?: string; message?: string } = {},
-    client: Prisma.TransactionClient = prisma,
-    parentIds: string[] = []
+    client?: Prisma.TransactionClient
   ): Promise<ProjectCheckpoint> {
+    if (!client) {
+      try {
+        return await prisma.$transaction(
+          tx => this.create(projectId, createdById, input, tx),
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 45000 }
+        );
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+          throw new ApiError(409, 'Project history changed while saving the checkpoint. Try again.');
+        }
+        throw error;
+      }
+    }
     const manifest = await this.buildManifest(projectId, client);
-    const row = await this.saveCheckpoint(client, manifest, createdById, input, parentIds);
-    return checkpointFromRow(row, true);
+    return checkpointFromRow(await this.captureWorkspace(client, manifest, createdById, input), true);
+  }
+
+  async workspaceLineage(client: Prisma.TransactionClient, projectId: string): Promise<Set<string>> {
+    const workspace = await client.projectWorkspace.findUnique({ where: { projectId }, select: { checkpointId: true } });
+    if (!workspace) return new Set();
+    const edges = await client.projectCheckpointParent.findMany({
+      where: { projectId }, select: { checkpointId: true, parentCheckpointId: true },
+    });
+    return checkpointAncestors(edges, workspace.checkpointId);
+  }
+
+  private async captureWorkspace(
+    client: Prisma.TransactionClient,
+    manifest: ProjectArtifactManifest,
+    createdById: string,
+    input: { tag?: string; message?: string }
+  ) {
+    const { projectId } = manifest;
+    const workspace = await client.projectWorkspace.findUnique({ where: { projectId }, select: { checkpointId: true } });
+    const row = await this.saveCheckpoint(client, manifest, createdById, input, workspace ? [workspace.checkpointId] : []);
+    await this.setWorkspaceCheckpoint(client, projectId, row.id);
+    return row;
+  }
+
+  private async setWorkspaceCheckpoint(client: Prisma.TransactionClient, projectId: string, checkpointId: string) {
+    await client.projectWorkspace.upsert({
+      where: { projectId }, create: { projectId, checkpointId }, update: { checkpointId },
+    });
   }
 
   async saveCheckpoint(
@@ -547,7 +588,7 @@ class ProjectCheckpointService {
       });
       await this.writeArtifacts(tx, project.id, artifacts);
       const initial = await this.buildManifest(project.id, tx);
-      const baseline = await this.saveCheckpoint(tx, initial, userId, {
+      const baseline = await this.captureWorkspace(tx, initial, userId, {
         tag: 'fork-base',
         message: `Forked from checkpoint #${checkpoint.sequence} of ${manifest.project.name}.`,
       });
@@ -596,7 +637,7 @@ class ProjectCheckpointService {
           if (current.contentHash === manifest.contentHash) {
             throw new ApiError(409, 'The project already matches this checkpoint.');
           }
-          const saved = await this.saveCheckpoint(tx, current, recovery.userId, {
+          const saved = await this.captureWorkspace(tx, current, recovery.userId, {
             message: `Recovery before restoring checkpoint #${checkpoint.sequence}`,
           });
           recoveryCheckpoint = checkpointFromRow(saved);
@@ -607,6 +648,7 @@ class ProjectCheckpointService {
         if (restored.contentHash !== checkpoint.contentHash) {
           throw new ApiError(409, 'The restored graph did not match the checkpoint. The restore was rolled back.');
         }
+        await this.setWorkspaceCheckpoint(tx, projectId, checkpoint.id);
         return { manifest: restored, recoveryCheckpoint };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 45000 });
     } catch (error) {

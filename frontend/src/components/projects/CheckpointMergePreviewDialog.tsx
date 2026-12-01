@@ -217,7 +217,7 @@ export function CheckpointMergePreviewDialog({ projectId, branches, canSave, onC
             {report && <MergeReport report={report} />}
             {canSave && report?.merge?.contentHash && (
               <Typography variant="body2">
-                Save the combined changes as a new checkpoint on {target?.name}. Open it through guided restore to load that state into the workspace.
+                Save the combined changes as a new checkpoint on {target?.name}. The workspace keeps its current state, so restore the new checkpoint before saving more work to {target?.name}.
               </Typography>
             )}
           </Stack>
