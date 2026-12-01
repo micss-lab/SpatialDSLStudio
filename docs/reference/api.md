@@ -413,7 +413,9 @@ Base: `/api/projects/:projectId/lifecycle`
 - `GET /checkpoints/merge-preview` accepts checkpoint IDs in `base`, `source`,
   and `target`. It verifies the three stored snapshots and reports artifact
   edits, project setting changes, competing edits, and missing dependencies.
-  Project readers can request a preview.
+  Project readers can request a preview. `merge.contentHash` confirms a
+  saveable result. `merge.blocker` explains a blocked result and can include
+  `merge.recommendedBase` for a new preview.
 - `GET /checkpoints/:checkpointId/restore-preview` returns the diff from the
   current project to the checkpoint, plus the current and target project settings.
 - `POST /checkpoints/:checkpointId/restore-with-recovery` accepts
@@ -431,6 +433,11 @@ Base: `/api/projects/:projectId/lifecycle`
 - `POST /branches/:branchId/checkpoints` accepts `expectedRevision` and an
   optional `message`. It captures the current saved project and advances the
   head in one transaction. If the revision changed, it returns `409`.
+- `POST /branches/:branchId/merge` accepts `sourceBranchId`,
+  `baseCheckpointId`, `sourceCheckpointId`, `targetCheckpointId`, and
+  `confirmContentHash` from the reviewed preview. It requires checkpoint creation
+  access and returns the updated target branch. Blocked or stale previews return
+  `409`.
 
 A manifest is deterministic: artifacts are emitted in dependency order and
 hashed with a canonical JSON encoding, so an unchanged project always produces

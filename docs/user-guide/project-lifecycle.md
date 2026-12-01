@@ -149,7 +149,14 @@ Studio suggests a base when they started from the same checkpoint. Choose
 The report identifies independent edits, identical changes, and competing
 edits at the artifact level. It also compares the project name and description
 and flags recorded dependencies that would be missing if independent changes
-were combined. The preview is read-only.
+were combined.
+
+Owners and DSL designers can choose **Save merge checkpoint** for a clean
+preview with one recorded common ancestor. If Studio recommends a newer common
+checkpoint, select it and preview again. Saving advances the target branch and
+records both parents. If either head moved, refresh the branches and preview
+again. Use **View head → Review restore** to load the merged state into the
+shared workspace.
 
 ## Metamodel evolution
 

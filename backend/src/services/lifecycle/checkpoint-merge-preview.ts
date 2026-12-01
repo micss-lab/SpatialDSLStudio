@@ -29,7 +29,7 @@ export function compareCheckpointManifests(
   base: ProjectArtifactManifest,
   source: ProjectArtifactManifest,
   target: ProjectArtifactManifest
-): Pick<CheckpointMergePreview, 'changes' | 'projectChanges' | 'missingDependencies'> {
+): Pick<CheckpointMergePreview, 'changes' | 'projectChanges' | 'missingDependencies'> & { artifacts: ProjectArtifactSnapshot[] } {
   const baseArtifacts = artifactMap(base);
   const sourceArtifacts = artifactMap(source);
   const targetArtifacts = artifactMap(target);
@@ -81,5 +81,51 @@ export function compareCheckpointManifests(
     }
   }
 
-  return { changes, projectChanges, missingDependencies };
+  return { changes, projectChanges, missingDependencies, artifacts: [...resolved.values()] };
+}
+
+export function findMergeBase(
+  edges: Array<{ checkpointId: string; parentCheckpointId: string }>,
+  sourceId: string,
+  targetId: string
+): string | undefined {
+  const parents = new Map<string, string[]>();
+  for (const { checkpointId, parentCheckpointId } of edges) {
+    const existing = parents.get(checkpointId);
+    if (existing) existing.push(parentCheckpointId);
+    else parents.set(checkpointId, [parentCheckpointId]);
+  }
+  const ancestors = (id: string) => {
+    const seen = new Set<string>();
+    const pending = [id];
+    while (pending.length) {
+      const next = pending.pop()!;
+      if (seen.has(next)) continue;
+      seen.add(next);
+      for (const parent of parents.get(next) ?? []) pending.push(parent);
+    }
+    return seen;
+  };
+
+  const target = ancestors(targetId);
+  const common = [...ancestors(sourceId)].filter(id => target.has(id));
+  // Common checkpoints include all their parents. A unique base is the only
+  // common checkpoint with no child in the common set.
+  const older = new Set(common.flatMap(id => parents.get(id) ?? []));
+  const bases = common.filter(id => !older.has(id));
+  return bases.length === 1 ? bases[0] : undefined;
+}
+
+export function mergeArtifactCollision(artifacts: ProjectArtifactSnapshot[]): string | undefined {
+  const keys = new Set<string>();
+  for (const artifact of artifacts) {
+    const { data } = artifact;
+    const key = artifact.type === 'epackage' ? JSON.stringify(['epackage', data.nsURI])
+      : artifact.type === 'viewpoint' ? JSON.stringify(['viewpoint', data.metamodelId, data.name, data.userId])
+      : undefined;
+    if (!key) continue;
+    if (keys.has(key)) return `Combining these changes creates a duplicate ${artifact.type} entry for ${artifact.name}.`;
+    keys.add(key);
+  }
+  return undefined;
 }

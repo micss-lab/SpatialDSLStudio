@@ -198,4 +198,23 @@ router.post(
   })
 );
 
+router.post(
+  '/branches/:branchId/merge',
+  requireProjectCapability('checkpoint.create'),
+  validate([
+    param('branchId').isUUID(),
+    body('sourceBranchId').isString().isUUID(),
+    body('baseCheckpointId').isString().isUUID(),
+    body('sourceCheckpointId').isString().isUUID(),
+    body('targetCheckpointId').isString().isUUID(),
+    body('confirmContentHash').isString().matches(/^sha256:[a-f0-9]{64}$/),
+  ]),
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const branch = await projectCheckpointBranchService.applyMerge(
+      req.projectContext!.projectId, req.params.branchId, req.body, req.user!.userId
+    );
+    res.status(201).json({ success: true, data: branch });
+  })
+);
+
 export default router;

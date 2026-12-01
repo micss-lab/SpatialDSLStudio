@@ -15,7 +15,7 @@ import {
 } from '../../../../shared/types';
 import { contentHash } from './canonical';
 import { ArtifactWrite, artifactsForFork } from './checkpoint-fork';
-import { compareCheckpointManifests } from './checkpoint-merge-preview';
+import { compareCheckpointManifests, findMergeBase, mergeArtifactCollision } from './checkpoint-merge-preview';
 
 const ARTIFACT_ORDER: ProjectArtifactType[] = [
   'epackage',
@@ -45,6 +45,17 @@ const nonEmptyArray = (value: unknown): unknown[] | undefined => (
 const sortRefs = <T extends ProjectArtifactRef>(values: T[]): T[] => (
   [...values].sort((left, right) => artifactKey(left).localeCompare(artifactKey(right)))
 );
+
+function assembleManifest(
+  projectId: string, project: ProjectArtifactManifest['project'], artifacts: ProjectArtifactSnapshot[]
+): ProjectArtifactManifest {
+  const ordered = [...artifacts].sort((left, right) => {
+    const typeDelta = ARTIFACT_ORDER.indexOf(left.type) - ARTIFACT_ORDER.indexOf(right.type);
+    return typeDelta || left.id.localeCompare(right.id);
+  });
+  const base = { schemaVersion: 1 as const, projectId, project, artifacts: ordered };
+  return { ...base, contentHash: contentHash(base) };
+}
 
 const fileReferences = (value: unknown, knownFileIds: Set<string>): ProjectArtifactRef[] => {
   const found = new Set<string>();
@@ -301,40 +312,30 @@ class ProjectCheckpointService {
       userId: row.userId,
     }));
 
-    const artifacts = inputs
-      .map(input => ({ ...input, contentHash: contentHash(input) }))
-      .sort((left, right) => {
-        const typeDelta = ARTIFACT_ORDER.indexOf(left.type) - ARTIFACT_ORDER.indexOf(right.type);
-        return typeDelta || left.id.localeCompare(right.id);
-      });
-    const base = {
-      schemaVersion: 1 as const,
-      projectId,
-      project: {
-        name: project.name,
-        ...(project.description ? { description: project.description } : {}),
-      },
-      artifacts,
-    };
-    return { ...base, contentHash: contentHash(base) };
+    const artifacts = inputs.map(input => ({ ...input, contentHash: contentHash(input) }));
+    return assembleManifest(projectId, {
+      name: project.name, ...(project.description ? { description: project.description } : {}),
+    }, artifacts);
   }
 
   async create(
     projectId: string,
     createdById: string,
     input: { tag?: string; message?: string } = {},
-    client: Prisma.TransactionClient = prisma
+    client: Prisma.TransactionClient = prisma,
+    parentIds: string[] = []
   ): Promise<ProjectCheckpoint> {
     const manifest = await this.buildManifest(projectId, client);
-    const row = await this.saveCheckpoint(client, manifest, createdById, input);
+    const row = await this.saveCheckpoint(client, manifest, createdById, input, parentIds);
     return checkpointFromRow(row, true);
   }
 
-  private async saveCheckpoint(
+  async saveCheckpoint(
     client: Prisma.TransactionClient,
     manifest: ProjectArtifactManifest,
     createdById: string,
-    input: { tag?: string; message?: string }
+    input: { tag?: string; message?: string },
+    parentIds: string[] = []
   ) {
     const { projectId } = manifest;
     const latest = await client.projectCheckpoint.findFirst({
@@ -342,7 +343,7 @@ class ProjectCheckpointService {
       orderBy: { sequence: 'desc' },
       select: { sequence: true },
     });
-    return client.projectCheckpoint.create({
+    const row = await client.projectCheckpoint.create({
       data: {
         projectId,
         sequence: (latest?.sequence || 0) + 1,
@@ -353,6 +354,12 @@ class ProjectCheckpointService {
         createdById,
       },
     });
+    if (parentIds.length) {
+      await client.projectCheckpointParent.createMany({
+        data: parentIds.map(parentCheckpointId => ({ projectId, checkpointId: row.id, parentCheckpointId })),
+      });
+    }
+    return row;
   }
 
   async list(projectId: string): Promise<ProjectCheckpoint[]> {
@@ -367,8 +374,8 @@ class ProjectCheckpointService {
     return rows.map(row => checkpointFromRow(row));
   }
 
-  async get(projectId: string, checkpointId: string): Promise<ProjectCheckpoint> {
-    const row = await prisma.projectCheckpoint.findFirst({
+  async get(projectId: string, checkpointId: string, client: Prisma.TransactionClient = prisma): Promise<ProjectCheckpoint> {
+    const row = await client.projectCheckpoint.findFirst({
       where: { id: checkpointId, projectId },
     });
     if (!row) throw new ApiError(404, 'Checkpoint not found');
@@ -432,8 +439,10 @@ class ProjectCheckpointService {
     }
   }
 
-  private async getVerifiedCheckpoint(projectId: string, checkpointId: string, confirmContentHash?: string) {
-    const checkpoint = await this.get(projectId, checkpointId);
+  private async getVerifiedCheckpoint(
+    projectId: string, checkpointId: string, confirmContentHash?: string, client: Prisma.TransactionClient = prisma
+  ) {
+    const checkpoint = await this.get(projectId, checkpointId, client);
     if (confirmContentHash !== undefined && confirmContentHash !== checkpoint.contentHash) {
       throw new ApiError(400, 'confirmContentHash must match the checkpoint content hash');
     }
@@ -444,20 +453,63 @@ class ProjectCheckpointService {
   }
 
   async previewMerge(projectId: string, baseId: string, sourceId: string, targetId: string): Promise<CheckpointMergePreview> {
+    return (await this.prepareMerge(prisma, projectId, baseId, sourceId, targetId)).preview;
+  }
+
+  async prepareMerge(
+    client: Prisma.TransactionClient, projectId: string, baseId: string, sourceId: string, targetId: string
+  ): Promise<{ preview: CheckpointMergePreview; manifest?: ProjectArtifactManifest }> {
     const verified = new Map(Array.from(new Set([baseId, sourceId, targetId])).map(id => [
-      id, this.getVerifiedCheckpoint(projectId, id),
+      id, this.getVerifiedCheckpoint(projectId, id, undefined, client),
     ]));
     const [base, source, target] = await Promise.all([verified.get(baseId)!, verified.get(sourceId)!, verified.get(targetId)!]);
     if (base.checkpoint.sequence > Math.min(source.checkpoint.sequence, target.checkpoint.sequence)) {
       throw new ApiError(400, 'The base checkpoint must be at or before both branch heads.');
     }
     const ref = ({ id, sequence, tag }: ProjectCheckpoint) => ({ id, sequence, tag });
-    return {
+    const { artifacts, ...report } = compareCheckpointManifests(base.manifest, source.manifest, target.manifest);
+    const preview: CheckpointMergePreview = {
       base: ref(base.checkpoint),
       source: ref(source.checkpoint),
       target: ref(target.checkpoint),
-      ...compareCheckpointManifests(base.manifest, source.manifest, target.manifest),
+      ...report,
     };
+    const edges = await client.projectCheckpointParent.findMany({
+      where: { projectId }, select: { checkpointId: true, parentCheckpointId: true },
+    });
+    const commonBase = findMergeBase(edges, sourceId, targetId);
+    if (!commonBase) {
+      preview.merge = { blocker: 'The recorded checkpoint history does not establish one common base for these heads.' };
+      return { preview };
+    }
+    if (commonBase === sourceId) {
+      preview.merge = { blocker: 'The target branch already includes the source checkpoint.' };
+      return { preview };
+    }
+    if (commonBase !== baseId) {
+      const recommended = await client.projectCheckpoint.findFirst({
+        where: { projectId, id: commonBase }, select: { id: true, sequence: true },
+      });
+      preview.merge = { blocker: 'Preview using the common checkpoint recorded for these heads.', recommendedBase: recommended ?? undefined };
+      return { preview };
+    }
+    const conflict = [...report.changes, ...report.projectChanges].some(change => change.disposition === 'conflict');
+    const blocker = conflict ? 'Conflicting edits prevent saving this merge.'
+      : report.missingDependencies.length ? 'Missing dependencies prevent saving this merge.'
+        : mergeArtifactCollision(artifacts);
+    if (blocker) {
+      preview.merge = { blocker };
+      return { preview };
+    }
+
+    const project = { ...target.manifest.project };
+    for (const change of report.projectChanges.filter(item => item.disposition === 'source')) {
+      if (change.source !== null) project[change.field] = change.source;
+      else if (change.field === 'description') delete project.description;
+    }
+    const manifest = assembleManifest(projectId, project, artifacts);
+    preview.merge = { contentHash: manifest.contentHash };
+    return { preview, manifest };
   }
 
   async previewRestore(projectId: string, checkpointId: string): Promise<ProjectCheckpointRestorePreview> {

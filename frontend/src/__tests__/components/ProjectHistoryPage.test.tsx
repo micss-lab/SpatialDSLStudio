@@ -23,6 +23,7 @@ jest.mock('../../services/lifecycle.service', () => ({
     forkCheckpoint: jest.fn(),
     listCheckpointBranches: jest.fn(), createCheckpointBranch: jest.fn(), saveBranchCheckpoint: jest.fn(),
     previewCheckpointMerge: jest.fn(),
+    applyCheckpointMerge: jest.fn(),
   },
 }));
 jest.mock('../../services/model', () => ({
@@ -393,4 +394,35 @@ it('requires an explicit common checkpoint when the selected branches have diffe
   expect(screen.queryByRole('option', { name: 'Checkpoint #2' })).not.toBeInTheDocument();
   fireEvent.click(await screen.findByRole('option', { name: 'Checkpoint #1' }));
   expect(preview).toBeEnabled();
+});
+
+it('saves a reviewed clean merge as the new target branch head', async () => {
+  const sourceHead = { ...checkpoint, id: 'checkpoint-2', sequence: 2 };
+  const targetHead = { ...checkpoint, id: 'checkpoint-3', sequence: 3 };
+  const mergedHead = { ...checkpoint, id: 'checkpoint-4', sequence: 4 };
+  const source = { id: 'source', name: 'Experiment', revision: 2, baseCheckpoint: checkpoint, headCheckpoint: sourceHead };
+  const target = { id: 'target', name: 'Review', revision: 2, baseCheckpoint: checkpoint, headCheckpoint: targetHead };
+  mockInitialSearch = '?tab=branches';
+  jest.mocked(lifecycleService.listCheckpoints).mockResolvedValue([targetHead, sourceHead, checkpoint]);
+  jest.mocked(lifecycleService.listCheckpointBranches).mockResolvedValue([source, target]);
+  jest.mocked(lifecycleService.previewCheckpointMerge).mockResolvedValue({
+    base: checkpoint, source: sourceHead, target: targetHead,
+    changes: [], projectChanges: [], missingDependencies: [], merge: { contentHash: 'combined' },
+  });
+  jest.mocked(lifecycleService.applyCheckpointMerge).mockResolvedValue({ ...target, revision: 3, headCheckpoint: mergedHead });
+
+  render(<ProjectHistoryPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Preview merge' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Preview branch merge' }));
+  await dialog.findByRole('combobox', { name: 'Base checkpoint' });
+  expect(dialog.queryByRole('button', { name: 'Save merge checkpoint' })).not.toBeInTheDocument();
+  fireEvent.click(dialog.getByRole('button', { name: 'Preview merge' }));
+  fireEvent.click(await dialog.findByRole('button', { name: 'Save merge checkpoint' }));
+
+  const branch = within(await screen.findByRole('region', { name: 'Review' }));
+  expect(await branch.findByText('Head · Checkpoint #4')).toBeInTheDocument();
+  expect(lifecycleService.applyCheckpointMerge).toHaveBeenCalledWith(projectId, target.id, {
+    sourceBranchId: source.id, baseCheckpointId: checkpoint.id, sourceCheckpointId: sourceHead.id,
+    targetCheckpointId: targetHead.id, confirmContentHash: 'combined',
+  });
 });

@@ -17,7 +17,7 @@ const projectCheckpointServiceMock = {
   fork: jest.fn(),
   restore: jest.fn(),
 };
-const projectCheckpointBranchServiceMock = { list: jest.fn(), create: jest.fn(), save: jest.fn() };
+const projectCheckpointBranchServiceMock = { list: jest.fn(), create: jest.fn(), save: jest.fn(), applyMerge: jest.fn() };
 jest.mock('../../services', () => ({
   projectCheckpointService: projectCheckpointServiceMock,
   projectCheckpointBranchService: projectCheckpointBranchServiceMock,
@@ -408,4 +408,25 @@ describe('GET /api/projects/:projectId/lifecycle/checkpoints/merge-preview', () 
     expect(repeated.status).toBe(400);
     expect(projectCheckpointServiceMock.previewMerge).not.toHaveBeenCalled();
   });
+});
+
+it('requires checkpoint creation access and submits the reviewed checkpoint IDs and hash to the branch service', async () => {
+  const targetId = '78e063f2-be74-47fc-9895-efb50c1f4fed';
+  const path = `/api/projects/${projectId}/lifecycle/branches/${targetId}/merge`;
+  const body = {
+    sourceBranchId: '7b260fc4-1f63-430f-bf95-34da097418f8',
+    baseCheckpointId: checkpointId,
+    sourceCheckpointId: '6df42649-db72-4e03-8cfb-4418b7b391e6',
+    targetCheckpointId: 'cf5bd3af-8bf4-4969-9da9-19292cf6dd13',
+    confirmContentHash: 'sha256:' + 'a'.repeat(64),
+  };
+  const token = `Bearer ${makeToken()}`;
+  const denied = await request(buildApp('VIEWER')).post(path).set('Authorization', token).send(body);
+  expect(denied.status).toBe(403);
+  expect(projectCheckpointBranchServiceMock.applyMerge).not.toHaveBeenCalled();
+
+  projectCheckpointBranchServiceMock.applyMerge.mockResolvedValue({ id: targetId, revision: 2 });
+  const saved = await request(buildApp('DSL_DESIGNER')).post(path).set('Authorization', token).send(body);
+  expect(saved.status).toBe(201);
+  expect(projectCheckpointBranchServiceMock.applyMerge).toHaveBeenCalledWith(projectId, targetId, body, 'user-uuid-1');
 });
