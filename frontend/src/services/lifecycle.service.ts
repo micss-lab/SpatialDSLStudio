@@ -1,6 +1,7 @@
 import { Metamodel, Model } from '../models/types';
 import {
   ApplyMetamodelEvolutionRequest,
+  CheckpointMergePreview,
   HeadlessPipelineDefinition,
   HeadlessPipelineInputs,
   HeadlessPipelineRun,
@@ -48,6 +49,11 @@ export const lifecycleService = {
     return apiClient.get(
       `${projectEndpoint(projectId)}/lifecycle/checkpoints/${checkpointId}/diff${query}`
     );
+  },
+
+  previewCheckpointMerge(projectId: string, base: string, source: string, target: string): Promise<CheckpointMergePreview> {
+    const query = new URLSearchParams({ base, source, target });
+    return apiClient.get(`${projectEndpoint(projectId)}/lifecycle/checkpoints/merge-preview?${query}`);
   },
 
   restoreCheckpoint(

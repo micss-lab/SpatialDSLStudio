@@ -76,6 +76,33 @@ export interface ProjectCheckpointBranch {
   revision: number;
 }
 
+export type CheckpointMergeDisposition = 'source' | 'target' | 'both' | 'conflict';
+
+export interface CheckpointMergeArtifactChange extends ProjectArtifactRef {
+  name: string;
+  disposition: CheckpointMergeDisposition;
+  source?: { kind: 'added' | 'changed' | 'removed'; name: string };
+  target?: { kind: 'added' | 'changed' | 'removed'; name: string };
+}
+
+export interface CheckpointMergePreview {
+  base: Pick<ProjectCheckpoint, 'id' | 'sequence' | 'tag'>;
+  source: Pick<ProjectCheckpoint, 'id' | 'sequence' | 'tag'>;
+  target: Pick<ProjectCheckpoint, 'id' | 'sequence' | 'tag'>;
+  changes: CheckpointMergeArtifactChange[];
+  projectChanges: Array<{
+    field: 'name' | 'description';
+    disposition: CheckpointMergeDisposition;
+    base: string | null;
+    source: string | null;
+    target: string | null;
+  }>;
+  missingDependencies: Array<{
+    artifact: ProjectArtifactRef & { name: string };
+    dependency: ProjectArtifactRef & { name: string };
+  }>;
+}
+
 export type MetamodelEvolutionChangeKind =
   | 'class-added'
   | 'class-removed'

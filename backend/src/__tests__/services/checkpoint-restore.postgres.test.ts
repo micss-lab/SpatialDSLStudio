@@ -302,4 +302,37 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
     )).resolves.toMatchObject({ name: 'Testing', headCheckpoint: { id: foreign.id } });
     expect(await projectCheckpointBranchService.list(project)).toEqual([branch]);
   });
+
+  it('previews the immutable heads against an explicit base, even after the live project changes', async () => {
+    const projectId = await makeProject('Merge review');
+    const rack = await makePackage(projectId, 'Rack');
+    const dock = await makePackage(projectId, 'Dock');
+    const base = await projectCheckpointService.create(projectId, owners[0]);
+    await prisma.ePackage.update({ where: { id: rack.id }, data: { name: 'Revised rack' } });
+    const source = await projectCheckpointService.create(projectId, owners[0]);
+    await prisma.ePackage.update({ where: { id: rack.id }, data: { name: rack.name } });
+    await prisma.ePackage.update({ where: { id: dock.id }, data: { name: 'Revised dock' } });
+    const target = await projectCheckpointService.create(projectId, owners[0]);
+    await prisma.ePackage.update({ where: { id: dock.id }, data: { name: 'Unsaved to History' } });
+
+    const result = await projectCheckpointService.previewMerge(projectId, base.id, source.id, target.id);
+    expect(result).toMatchObject({
+      base: { id: base.id }, source: { id: source.id }, target: { id: target.id },
+      projectChanges: [], missingDependencies: [],
+    });
+    expect(result.changes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: rack.id, name: expect.any(String), disposition: 'source', source: { kind: 'changed', name: 'Revised rack' } }),
+      expect.objectContaining({ id: dock.id, name: 'Revised dock', disposition: 'target' }),
+    ]));
+    expect(await projectCheckpointService.list(projectId)).toHaveLength(3);
+    expect(await prisma.ePackage.findUnique({ where: { id: dock.id } })).toMatchObject({ name: 'Unsaved to History' });
+    await expect(projectCheckpointService.previewMerge(
+      projectId, target.id, source.id, target.id
+    )).rejects.toMatchObject({ statusCode: 400 });
+    const other = await makeProject('Other merge project');
+    const foreign = await projectCheckpointService.create(other, owners[0]);
+    await expect(projectCheckpointService.previewMerge(
+      projectId, base.id, source.id, foreign.id
+    )).rejects.toMatchObject({ statusCode: 404 });
+  });
 });

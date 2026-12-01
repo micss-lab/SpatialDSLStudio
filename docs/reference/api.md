@@ -410,6 +410,10 @@ Base: `/api/projects/:projectId/lifecycle`
 - `POST /checkpoints` (body: optional `tag`, optional `message`)
 - `GET /checkpoints/:checkpointId`: one checkpoint including its manifest
 - `GET /checkpoints/:checkpointId/diff` (optional query: `against`)
+- `GET /checkpoints/merge-preview` accepts checkpoint IDs in `base`, `source`,
+  and `target`. It verifies the three stored snapshots and reports artifact
+  edits, project setting changes, competing edits, and missing dependencies.
+  Project readers can request a preview.
 - `GET /checkpoints/:checkpointId/restore-preview` returns the diff from the
   current project to the checkpoint, plus the current and target project settings.
 - `POST /checkpoints/:checkpointId/restore-with-recovery` accepts
