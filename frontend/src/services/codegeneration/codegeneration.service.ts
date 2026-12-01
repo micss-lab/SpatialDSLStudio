@@ -141,14 +141,16 @@ class CodeGenerationService {
     name: string,
     language: 'java' | 'python' | 'json' | 'xml' | 'plaintext',
     templateContent: string,
-    outputPattern: string
+    outputPattern: string,
+    options: Pick<CodeGenerationTemplate, 'settings' | 'packages'> = {}
   ): CodeGenerationTemplate | null {
     return codegenProjectCrudService.addTemplateToProject(
       projectId,
       name,
       language,
       templateContent,
-      outputPattern
+      outputPattern,
+      options
     );
   }
 
@@ -176,7 +178,7 @@ class CodeGenerationService {
     return codegenModelGenerationService.generateCodeFromModel(modelId, templateId);
   }
 
-  generateProjectCodeFromModel(modelId: string, projectId: string): CodeGenerationResult[] {
+  generateProjectCodeFromModel(modelId: string, projectId: string): Promise<CodeGenerationResult[]> {
     return codegenModelGenerationService.generateProjectCodeFromModel(modelId, projectId);
   }
 

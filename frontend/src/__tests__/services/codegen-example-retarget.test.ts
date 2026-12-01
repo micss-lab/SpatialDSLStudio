@@ -34,7 +34,11 @@ describe('codegenExampleDataService.loadExampleProjects', () => {
     const loaded = codegenProjectCrudService.getAllProjects();
     expect(loaded).toHaveLength(exampleDataService.getExampleProjects().length);
     const warehouseProjects = loaded.filter(project => project.name.startsWith('Smart Warehouse'));
-    expect(warehouseProjects).toHaveLength(2);
+    expect(warehouseProjects.map(project => project.name).sort()).toEqual([
+      'Smart Warehouse AR',
+      'Smart Warehouse Omniverse USD',
+      'Smart Warehouse Visual Components (Example)',
+    ]);
     warehouseProjects.forEach(project => {
       expect(project.targetMetamodelId).toBe('account-mm-id');
       project.templates.forEach(template => {

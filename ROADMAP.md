@@ -100,6 +100,9 @@ and a runnable simulation, from one web tool.
 - Model-driven Visual Components controller, task, and product configuration
   using the same stable OPC UA node contract as the Isaac Sim target.
 - An end-to-end walkthrough for running the sample on an NVIDIA Brev cloud GPU.
+- AR files of the warehouse at desk size: a `.usdz` for iPhone and iPad and a
+  `.glb` for Android, generated in the browser or in a pipeline from the same
+  layers and the 3D model library that ships with Studio.
 
 ## What is missing, and why it matters
 
@@ -159,6 +162,9 @@ and a runnable simulation, from one web tool.
 25. **[Merge conflict resolution](plans/phase-25-merge-conflict-resolution.md).**
     Choose the source or target version of each competing edit, preview the
     combined result, and save it with the reviewed choices.
+26. **[AR package](plans/phase-26-ar-package.md).** Generate the warehouse as
+    a `.usdz` for iPhone and iPad and a `.glb` for Android, at desk size, from
+    the browser or a pipeline.
 
 ## Suggested sequencing
 
@@ -221,6 +227,22 @@ MDE lifecycle track (builds on project-scoped workspaces):
     against a captured checkpoint, with retained step evidence, a deterministic
     run hash, and a CLI that fails a CI job on a failing run.
 
+AR and game-engine track (decided December 1, 2026). Omniverse (Isaac Sim)
+stays the full simulation; Unity, then Unreal, run a simpler one on a Mac; phones
+only view, from a QR code, on Android and iPhone:
+
+26. **AR package, completed December 1, 2026.** The Smart Warehouse AR
+    configuration writes a `.usdz` and a `.glb` at desk size, packed with the
+    3D model files Studio now serves.
+27. **View on phone.** A 3D preview on the laptop and a QR code that opens an
+    expiring share link to a small phone viewer page.
+28. **AR replay.** A recorded run replayed on the phone as animated `.usdz` and
+    `.glb` files.
+29. **Unity simulation.** A Unity project that builds the scene from the layout
+    file, is driven by the same robot controller over OPC UA, and writes the
+    same run recording.
+30. **Unreal simulation.** The same in Unreal Engine.
+
 ## Phase plans
 
 Each sequencing item above has a per-phase plan under [`plans/`](plans/README.md),
@@ -261,6 +283,11 @@ MDE lifecycle track:
     (implementation and automated QA completed August 3, 2026)
 13. [x] [Reproducible headless MDE pipelines](plans/phase-13-headless-mde-pipelines.md)
     (implementation and automated QA completed August 3, 2026)
+
+AR and game-engine track:
+
+26. [x] [AR package](plans/phase-26-ar-package.md)
+    (completed December 1, 2026)
 
 Roadmap phases 1 to 13 and their repository-verifiable checks are complete.
 Unchecked Eclipse Sirius, Isaac Sim, and Visual Components

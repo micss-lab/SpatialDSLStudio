@@ -15,3 +15,4 @@ export { projectCheckpointService } from './lifecycle/project-checkpoint.service
 export { projectCheckpointBranchService } from './lifecycle/project-checkpoint-branch.service';
 export { metamodelEvolutionService } from './lifecycle/metamodel-evolution.service';
 export { headlessPipelineService } from './pipeline/headless-pipeline.service';
+export { modelLibraryService } from './model-library.service';

@@ -362,6 +362,17 @@ Base: `/api/tests`
 - `DELETE /model/:modelId`
 - `POST /model/:modelId/reset`
 
+## 3D model library endpoint
+
+- `GET /api/model-library/<kit>/<path>` (signed in)
+
+Serves the robot and prop 3D model files that generated OpenUSD layers refer to
+under `omniverse-assets/`. `<kit>` is `warehouse-kit`, `nvidia-f1tenth-amr` or
+`cc0-mini-vehicle-kit`; only `.usda`, `.usd`, `.usdc`, `.png`, `.jpg` and `.jpeg`
+files are served. Anything else answers `404`. The server reads the files from
+`MODEL_LIBRARY_DIR` (default `../examples/omniverse-assets`, relative to the
+backend's working folder).
+
 ## File storage endpoints
 
 Base: `/api/files`

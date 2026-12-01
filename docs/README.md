@@ -21,6 +21,7 @@ Use this page to find the right documentation based on your goal.
 - [Code Generation](user-guide/code-generation.md)
 - [Visual Components Code Generation](user-guide/visual-components-code-generation.md)
 - [Omniverse Code Generation](user-guide/omniverse-code-generation.md)
+- [View the Warehouse in AR](user-guide/view-in-ar.md)
 - [End-to-End: Smart Warehouse to Isaac Sim on NVIDIA Brev](user-guide/end-to-end-omniverse.md)
 - [Project Lifecycle: checkpoints, evolution, and pipelines](user-guide/project-lifecycle.md)
 - [Roles and Sharing](user-guide/roles-and-sharing.md)
@@ -56,7 +57,8 @@ Recommended reading path for first-time onboarding:
 9. user-guide/visual-components-code-generation.md
 10. user-guide/omniverse-code-generation.md
 11. user-guide/end-to-end-omniverse.md
-12. user-guide/project-lifecycle.md
-13. reference/sirius-compatibility.md
-14. reference/sirius-file-compatibility.md
-15. reference/architecture.md
+12. user-guide/view-in-ar.md
+13. user-guide/project-lifecycle.md
+14. reference/sirius-compatibility.md
+15. reference/sirius-file-compatibility.md
+16. reference/architecture.md

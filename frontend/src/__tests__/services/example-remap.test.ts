@@ -158,6 +158,7 @@ describe('example bundle id remapping', () => {
     expect(projects.map(project => project.name)).toEqual(expect.arrayContaining([
       'Smart Warehouse Visual Components (Example)',
       'Smart Warehouse Omniverse USD',
+      'Smart Warehouse AR',
     ]));
     for (const project of projects) {
       expect(metamodelIds.has(project.targetMetamodelId)).toBe(true);
@@ -174,7 +175,11 @@ describe('example bundle id remapping', () => {
 
     expect(starter.metamodels).toHaveLength(1);
     expect(starter.models).toHaveLength(1);
-    expect(starter.projects).toHaveLength(2);
+    expect(starter.projects.map(project => project.name).sort()).toEqual([
+      'Smart Warehouse AR',
+      'Smart Warehouse Omniverse USD',
+      'Smart Warehouse Visual Components (Example)',
+    ]);
     starter.viewpoints.forEach(viewpoint => expect(viewpoint.metamodelId).toBe(metamodelId));
     starter.views.forEach(view => expect(modelIds.has(view.modelId)).toBe(true));
     starter.projects.forEach(project => expect(project.targetMetamodelId).toBe(metamodelId));

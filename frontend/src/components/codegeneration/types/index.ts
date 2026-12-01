@@ -2,7 +2,7 @@
  * Local types for code generation components
  */
 
-import { Diagram, Metamodel, Model } from '../../../models/types';
+import { CodeGenerationPackedFormat, Diagram, Metamodel, Model } from '../../../models/types';
 
 /**
  * Props for the main CodeGenerator component
@@ -41,5 +41,7 @@ export interface ProjectTemplate {
   language: 'java' | 'python' | 'json' | 'xml' | 'plaintext';
   content: string;
   outputPattern: string;
+  settings?: Record<string, string>;
+  packages?: CodeGenerationPackedFormat[];
   isNew?: boolean;
 }

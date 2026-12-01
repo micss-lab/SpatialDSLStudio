@@ -19,6 +19,8 @@ interface Config {
   resendApiKey: string;
   resendFromEmail: string;
   appUrl: string;
+  /** Folder holding the 3D model kits that generated USD layers reference. */
+  modelLibraryDir: string;
 }
 
 const config: Config = {
@@ -35,6 +37,7 @@ const config: Config = {
   resendApiKey: process.env.RESEND_API_KEY || '',
   resendFromEmail: process.env.RESEND_FROM_EMAIL || 'noreply@example.com',
   appUrl: process.env.APP_URL || 'http://localhost:3000',
+  modelLibraryDir: process.env.MODEL_LIBRARY_DIR || path.resolve(process.cwd(), '../examples/omniverse-assets'),
 };
 
 // Validate required configuration

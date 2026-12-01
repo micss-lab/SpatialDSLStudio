@@ -4,13 +4,16 @@ import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip,
   CircularProgress, Container, MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography,
 } from '@mui/material';
+import DownloadIcon from '@mui/icons-material/Download';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useProject } from '../../contexts/ProjectContext';
 import { HeadlessPipelineRun, ProjectCheckpoint, ProjectCheckpointDiff, ProjectCheckpointForkResult } from '../../models/lifecycle.types';
+import { CodeGenerationResult } from '../../models/types';
 import { apiClient } from '../../services/core';
 import { lifecycleService } from '../../services/lifecycle.service';
 import { CheckpointForkDialog } from './CheckpointForkDialog';
 import { CheckpointBranchesPanel } from './CheckpointBranchesPanel';
+import { downloadGeneratedFile } from '../codegeneration/utils/fileDownload';
 import { checkpointLabel } from './checkpoint-label';
 import { CheckpointChanges, CheckpointRestoreDialog } from './CheckpointRestoreDialog';
 import { PipelineRunDialog, pipelineStepLabels } from './PipelineRunDialog';
@@ -256,6 +259,17 @@ function PipelineRuns({ projectId, canRun }: { projectId: string; canRun: boolea
                   <Paper variant="outlined" key={step.stepId} sx={{ p: 1.5 }}>
                     <Typography variant="subtitle2">{step.stepId} · {pipelineStepLabels[step.kind] ?? step.kind} · {step.status}</Typography>
                     {step.error && <Typography color="error" variant="body2">{step.error}</Typography>}
+                    {step.kind === 'generate' && Array.isArray(step.output?.files) && (
+                      <Stack spacing={0.5} sx={{ my: 1 }}>
+                        {(step.output!.files as CodeGenerationResult[]).map(file => (
+                          <Stack key={file.filename} direction="row" alignItems="center" gap={1}>
+                            <Typography component="code" variant="body2" sx={{ flex: 1, overflowWrap: 'anywhere' }}>{file.filename}</Typography>
+                            <Button size="small" startIcon={<DownloadIcon />} aria-label={`Download ${file.filename}`}
+                              onClick={() => downloadGeneratedFile(file)}>Download</Button>
+                          </Stack>
+                        ))}
+                      </Stack>
+                    )}
                     {step.output && (
                       <details>
                         <summary>Step output</summary>

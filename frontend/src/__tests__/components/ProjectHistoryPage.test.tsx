@@ -6,6 +6,8 @@ import { HeadlessPipelineDefinition, HeadlessPipelineRun } from '../../models/li
 import { apiClient } from '../../services/core';
 import { lifecycleService } from '../../services/lifecycle.service';
 import { modelApiSyncService, modelService } from '../../services/model';
+import { base64Encode, utf8Encode } from '../../services/codegeneration/packaging/bytes';
+import { writeUsdz } from '../../services/codegeneration/packaging/usdz';
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('../../__mocks__/react-router-dom'),
@@ -115,6 +117,41 @@ it('lets a viewer review the recorded pipeline failure without a checkpoint writ
   expect(screen.queryByRole('button', { name: 'New pipeline run' })).not.toBeInTheDocument();
   expect(lifecycleService.listPipelineInputs).not.toHaveBeenCalled();
   expect(lifecycleService.listPipelineRuns).toHaveBeenCalledWith(projectId);
+});
+
+it('downloads the packed AR file a pipeline run generated', async () => {
+  const usdz = writeUsdz([{ path: 'warehouse_ar.usda', data: utf8Encode('#usda 1.0\n') }]);
+  jest.mocked(lifecycleService.listPipelineRuns).mockResolvedValue([{
+    id: 'run-2', projectId, name: 'Warehouse AR', status: 'SUCCEEDED',
+    definition: { name: 'Warehouse AR', steps: [{ id: 'ar', kind: 'generate', modelId: 'warehouse', codegenProjectId: 'warehouse-ar' }] },
+    results: [{
+      stepId: 'ar', kind: 'generate', status: 'SUCCEEDED', output: {
+        files: [
+          { filename: 'warehouse_ar.usda', content: '#usda 1.0\n', contentHash: 'sha256:root' },
+          { filename: 'warehouse_ar.usdz', content: base64Encode(usdz), kind: 'packed', entries: ['warehouse_ar.usda'], contentHash: 'sha256:usdz' },
+        ],
+      },
+    }],
+    createdById: 'user-1', createdAt: date, startedAt: date, completedAt: date,
+  }]);
+  const saved: Blob[] = [];
+  jest.mocked(URL.createObjectURL).mockImplementation(blob => {
+    saved.push(blob as Blob);
+    return 'blob:warehouse-ar';
+  });
+  const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+  render(<ProjectHistoryPage />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Warehouse AR/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Download warehouse_ar.usdz' }));
+
+  expect(click).toHaveBeenCalledTimes(1);
+  expect(saved).toHaveLength(1);
+  expect(saved[0].type).toBe('model/vnd.usdz+zip');
+  expect(saved[0].size).toBe(usdz.length);
+  expect(new Uint8Array(await new Response(saved[0]).arrayBuffer())).toEqual(usdz);
+  click.mockRestore();
 });
 
 it('forks the selected checkpoint and opens the new project at its baseline', async () => {

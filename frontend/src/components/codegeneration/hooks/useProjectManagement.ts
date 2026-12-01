@@ -85,7 +85,8 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
           template.name,
           template.language,
           template.content,
-          template.outputPattern
+          template.outputPattern,
+          { settings: template.settings, packages: template.packages }
         );
       });
       
@@ -138,7 +139,8 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
           template.name,
           template.language,
           template.content,
-          template.outputPattern
+          template.outputPattern,
+          { settings: template.settings, packages: template.packages }
         );
       });
     }
@@ -195,7 +197,9 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
       name: t.name,
       language: t.language,
       content: t.templateContent,
-      outputPattern: t.outputPattern
+      outputPattern: t.outputPattern,
+      settings: t.settings,
+      packages: t.packages
     }));
     
     const finalTemplates = templates.length > 0 ? templates : [{

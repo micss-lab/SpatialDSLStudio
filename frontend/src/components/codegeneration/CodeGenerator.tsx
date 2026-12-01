@@ -10,13 +10,14 @@ import { apiClient } from '../../services/core';
 import { ShareDialog } from '../common';
 import { useProject } from '../../contexts/ProjectContext';
 import { CodeGeneratorProps } from './types';
-import { downloadFile, downloadAllFilesAsZip } from './utils/fileDownload';
+import { downloadGeneratedFile, downloadAllFilesAsZip } from './utils/fileDownload';
 import { TabPanel } from './components/TabPanel';
 import { TemplateEditor } from './components/TemplateEditor';
 import { ProjectSelector } from './components/ProjectSelector';
 import { ProjectsTab } from './components/ProjectsTab';
 import { ExampleTemplatesTab } from './components/ExampleTemplatesTab';
 import { GeneratedFilesTab } from './components/GeneratedFilesTab';
+import { TemplateOutputOptions } from './components/TemplateOutputOptions';
 import { useProjectManagement } from './hooks/useProjectManagement';
 import { useTemplateManagement } from './hooks/useTemplateManagement';
 
@@ -40,6 +41,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
   const [generatedCode, setGeneratedCode] = useState<CodeGenerationResult[]>([]);
   const [activeTab, setActiveTab] = useState(0);
   const [selectedFileIndex, setSelectedFileIndex] = useState<number | null>(null);
+  const [generating, setGenerating] = useState(false);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [selectedProjectForSharing, setSelectedProjectForSharing] = useState<CodeGenerationProject | null>(null);
   
@@ -122,7 +124,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modelId]);
 
-  const handleGenerateCode = () => {
+  const handleGenerateCode = async () => {
     if (!canGenerate) {
       alert('Your project role does not allow code generation');
       return;
@@ -176,7 +178,8 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
       // Views are read-projections of the model and may be partial subsets, so
       // running code-gen against a view would yield non-deterministic output
       // depending on which view happened to be found first.
-      const results = codeGenerationService.generateProjectCodeFromModel(
+      setGenerating(true);
+      const results = await codeGenerationService.generateProjectCodeFromModel(
         selectedModel.id,
         projectManagement.selectedProject
       );
@@ -187,6 +190,8 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
     } catch (error) {
       console.error('Error generating code:', error);
       alert(`Error generating code: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -246,6 +251,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
           onGenerate={handleGenerateCode}
           canCreate={canCreate}
           canGenerate={canGenerate}
+          generating={generating}
         />
       </Paper>
       
@@ -307,7 +313,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
             files={generatedCode}
             selectedIndex={selectedFileIndex}
             onSelectFile={setSelectedFileIndex}
-            onDownloadFile={downloadFile}
+            onDownloadFile={downloadGeneratedFile}
             onDownloadAll={downloadAllFilesAsZip}
           />
         </TabPanel>
@@ -452,6 +458,11 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
                   value={template.outputPattern}
                   onChange={(e) => templateManagement.updateTemplateTab(index, { outputPattern: e.target.value })}
                   helperText="Use Handlebars syntax, e.g. {{name}}.java"
+                />
+
+                <TemplateOutputOptions
+                  template={template}
+                  onChange={(updates) => templateManagement.updateTemplateTab(index, updates)}
                 />
                 
                 <Typography variant="subtitle2" gutterBottom>

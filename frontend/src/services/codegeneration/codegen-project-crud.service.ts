@@ -2,6 +2,9 @@ import { CodeGenerationProject, CodeGenerationTemplate } from '../../models/type
 import { v4 as uuidv4 } from 'uuid';
 import { apiClient, API_ENDPOINTS } from '../core';
 import { codegenApiSyncService } from './codegen-api-sync.service';
+import { PACKED_FORMATS } from './packaging/ar-package';
+
+export const TEMPLATE_SETTING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
  * Service for managing code generation projects
@@ -90,7 +93,8 @@ export class CodegenProjectCrudService {
     name: string,
     language: 'java' | 'python' | 'json' | 'xml' | 'plaintext',
     templateContent: string,
-    outputPattern: string
+    outputPattern: string,
+    options: Pick<CodeGenerationTemplate, 'settings' | 'packages'> = {}
   ): CodeGenerationTemplate | null {
     const project = this.projects.find(p => p.id === projectId);
     if (!project) return null;
@@ -101,7 +105,9 @@ export class CodegenProjectCrudService {
       language,
       templateContent,
       targetMetamodelId: project.targetMetamodelId,
-      outputPattern
+      outputPattern,
+      ...(options.settings && Object.keys(options.settings).length > 0 ? { settings: options.settings } : {}),
+      ...(options.packages && options.packages.length > 0 ? { packages: options.packages } : {}),
     };
     
     project.templates.push(newTemplate);
@@ -196,6 +202,19 @@ export class CodegenProjectCrudService {
       if (!template.outputPattern || typeof template.outputPattern !== 'string') {
         throw new Error(`Template "${template.name}" is missing a valid outputPattern`);
       }
+      const settings = template.settings;
+      if (settings !== undefined && (
+        !settings || typeof settings !== 'object' || Array.isArray(settings)
+        || Object.entries(settings).some(([key, value]) => !TEMPLATE_SETTING_NAME.test(key) || typeof value !== 'string')
+      )) {
+        throw new Error(`Template "${template.name}" settings must map names (letters, digits, _) to text values`);
+      }
+      const packages = template.packages;
+      if (packages !== undefined && (
+        !Array.isArray(packages) || packages.some(format => !PACKED_FORMATS.includes(format))
+      )) {
+        throw new Error(`Template "${template.name}" packages must list ${PACKED_FORMATS.join(' or ')}`);
+      }
 
       const shouldKeepTemplateId = (
         !!template.id &&
@@ -211,7 +230,9 @@ export class CodegenProjectCrudService {
         language: template.language,
         templateContent: template.templateContent,
         targetMetamodelId: template.targetMetamodelId || project.targetMetamodelId!,
-        outputPattern: template.outputPattern
+        outputPattern: template.outputPattern,
+        ...(settings && Object.keys(settings).length > 0 ? { settings } : {}),
+        ...(packages && packages.length > 0 ? { packages } : {}),
       };
     });
 

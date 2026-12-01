@@ -912,6 +912,8 @@ export interface TransformationExecution {
 
 // ============ Code Generation Types ============
 
+export type CodeGenerationPackedFormat = 'usdz' | 'glb';
+
 export interface CodeGenerationTemplate {
   id: string;
   name: string;
@@ -919,6 +921,13 @@ export interface CodeGenerationTemplate {
   templateContent: string;
   targetMetamodelId: string;
   outputPattern: string;
+  /** Named values the template reads as {{settings.<name>}}. */
+  settings?: Record<string, string>;
+  /**
+   * Also pack the rendered .usda layer, with every file it refers to, into
+   * these formats; each becomes an extra output beside the layer.
+   */
+  packages?: CodeGenerationPackedFormat[];
 }
 
 export interface CodeGenerationProject {
@@ -935,7 +944,11 @@ export interface CodeGenerationProject {
 
 export interface CodeGenerationResult {
   filename: string;
+  /** The generated text, or for a packed file its bytes in base64. */
   content: string;
+  kind?: 'text' | 'packed';
+  /** For a packed file, the files it was built from, root layer first. */
+  entries?: string[];
 }
 
 // ============ Test Types ============

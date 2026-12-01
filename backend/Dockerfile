@@ -15,6 +15,9 @@ COPY backend/tsconfig.json ./backend/tsconfig.json
 COPY backend/src ./backend/src
 COPY backend/prisma ./backend/prisma
 COPY shared ./shared
+COPY examples/omniverse-assets/warehouse-kit ./examples/omniverse-assets/warehouse-kit
+COPY examples/omniverse-assets/nvidia-f1tenth-amr ./examples/omniverse-assets/nvidia-f1tenth-amr
+COPY examples/omniverse-assets/cc0-mini-vehicle-kit ./examples/omniverse-assets/cc0-mini-vehicle-kit
 
 WORKDIR /app/backend
 RUN npx prisma generate
