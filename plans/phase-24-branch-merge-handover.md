@@ -14,7 +14,8 @@ workspace.
    **Save merge checkpoint**. Competing edits, missing recorded dependencies,
    duplicate storage keys, and ambiguous ancestry block saving.
 3. Open **View head** on the target branch to inspect the result. Owners can use
-   **Review restore** to load it into the workspace.
+   **Review restore** to load it into the workspace. Studio refuses further saves
+   to the target branch until the workspace includes the merged head.
 
 ## Implementation and operational checks
 
@@ -23,7 +24,10 @@ workspace.
   The checkpoint, two parent links, and target head update commit together in a
   serializable transaction. [Checkpoint service](../backend/src/services/lifecycle/project-checkpoint.service.ts) · [Branch service](../backend/src/services/lifecycle/project-checkpoint-branch.service.ts)
 - The ancestry migration records the known start-to-head links for legacy
-  branches. Subsequent saves record the previous head. Legacy intermediate
+  branches. Each later checkpoint that captures the workspace records the
+  checkpoint the workspace was last restored from or saved as. A branch save
+  requires the branch head among those recorded ancestors, so a save cannot
+  drop a merge the workspace never loaded. Legacy intermediate
   checkpoints may have incomplete ancestry, so a merge requires enough
   recorded history to establish one common base. [Ancestry migration](../backend/prisma/migrations/20261130000000_add_checkpoint_parents/migration.sql)
 - Merge checks cover the stored artifact graph, recorded dependencies,

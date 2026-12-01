@@ -84,31 +84,38 @@ export function compareCheckpointManifests(
   return { changes, projectChanges, missingDependencies, artifacts: [...resolved.values()] };
 }
 
-export function findMergeBase(
-  edges: Array<{ checkpointId: string; parentCheckpointId: string }>,
-  sourceId: string,
-  targetId: string
-): string | undefined {
+export type CheckpointEdge = { checkpointId: string; parentCheckpointId: string };
+
+function parentMap(edges: CheckpointEdge[]): Map<string, string[]> {
   const parents = new Map<string, string[]>();
   for (const { checkpointId, parentCheckpointId } of edges) {
     const existing = parents.get(checkpointId);
     if (existing) existing.push(parentCheckpointId);
     else parents.set(checkpointId, [parentCheckpointId]);
   }
-  const ancestors = (id: string) => {
-    const seen = new Set<string>();
-    const pending = [id];
-    while (pending.length) {
-      const next = pending.pop()!;
-      if (seen.has(next)) continue;
-      seen.add(next);
-      for (const parent of parents.get(next) ?? []) pending.push(parent);
-    }
-    return seen;
-  };
+  return parents;
+}
 
-  const target = ancestors(targetId);
-  const common = [...ancestors(sourceId)].filter(id => target.has(id));
+function ancestorsIn(parents: Map<string, string[]>, id: string): Set<string> {
+  const seen = new Set<string>();
+  const pending = [id];
+  while (pending.length) {
+    const next = pending.pop()!;
+    if (seen.has(next)) continue;
+    seen.add(next);
+    for (const parent of parents.get(next) ?? []) pending.push(parent);
+  }
+  return seen;
+}
+
+export function checkpointAncestors(edges: CheckpointEdge[], id: string): Set<string> {
+  return ancestorsIn(parentMap(edges), id);
+}
+
+export function findMergeBase(edges: CheckpointEdge[], sourceId: string, targetId: string): string | undefined {
+  const parents = parentMap(edges);
+  const target = ancestorsIn(parents, targetId);
+  const common = [...ancestorsIn(parents, sourceId)].filter(id => target.has(id));
   // Common checkpoints include all their parents. A unique base is the only
   // common checkpoint with no child in the common set.
   const older = new Set(common.flatMap(id => parents.get(id) ?? []));

@@ -432,7 +432,9 @@ Base: `/api/projects/:projectId/lifecycle`
   at that checkpoint.
 - `POST /branches/:branchId/checkpoints` accepts `expectedRevision` and an
   optional `message`. It captures the current saved project and advances the
-  head in one transaction. If the revision changed, it returns `409`.
+  head in one transaction. If the revision changed, it returns `409`. It also
+  returns `409` when the workspace does not include the branch head, for
+  example after a merge advanced the head. Restoring the head clears this.
 - `POST /branches/:branchId/merge` accepts `sourceBranchId`,
   `baseCheckpointId`, `sourceCheckpointId`, `targetCheckpointId`, and
   `confirmContentHash` from the reviewed preview. It requires checkpoint creation
@@ -443,6 +445,11 @@ A manifest is deterministic: artifacts are emitted in dependency order and
 hashed with a canonical JSON encoding, so an unchanged project always produces
 the same `contentHash`. Building a manifest fails if an artifact depends on
 something outside the project.
+
+Studio records which checkpoint the shared workspace was last restored from or
+saved as. Every checkpoint that captures the workspace, including branch saves,
+recovery checkpoints, and pipeline and evolution checkpoints, lists that
+checkpoint as its parent. A merge checkpoint lists both branch heads.
 
 `diff` compares the checkpoint with another checkpoint when `against` is a
 checkpoint ID, and with the live project state when `against` is `current` or is
