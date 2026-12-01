@@ -48,6 +48,22 @@ router.post(
 );
 
 router.get(
+  '/checkpoints/merge-preview',
+  requireProjectCapability('project.read'),
+  validate([
+    query('base').isString().bail().isUUID(),
+    query('source').isString().bail().isUUID(),
+    query('target').isString().bail().isUUID(),
+  ]),
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const preview = await projectCheckpointService.previewMerge(
+      req.projectContext!.projectId, req.query.base as string, req.query.source as string, req.query.target as string
+    );
+    res.json({ success: true, data: preview });
+  })
+);
+
+router.get(
   '/checkpoints/:checkpointId',
   requireProjectCapability('project.read'),
   validate([param('checkpointId').isUUID(), query('against').optional().isString()]),

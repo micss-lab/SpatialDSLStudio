@@ -10,7 +10,8 @@ import { HeadlessPipelineRun, ProjectCheckpoint, ProjectCheckpointDiff, ProjectC
 import { apiClient } from '../../services/core';
 import { lifecycleService } from '../../services/lifecycle.service';
 import { CheckpointForkDialog } from './CheckpointForkDialog';
-import { CheckpointBranchesPanel, checkpointLabel } from './CheckpointBranchesPanel';
+import { CheckpointBranchesPanel } from './CheckpointBranchesPanel';
+import { checkpointLabel } from './checkpoint-label';
 import { CheckpointChanges, CheckpointRestoreDialog } from './CheckpointRestoreDialog';
 import { PipelineRunDialog, pipelineStepLabels } from './PipelineRunDialog';
 

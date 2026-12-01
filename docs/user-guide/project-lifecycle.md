@@ -139,6 +139,18 @@ branches and save new heads in active projects. If a head moves while a save
 is being reviewed, refresh the branch and check the latest head before saving
 again.
 
+### Previewing a branch merge
+
+Open **Project History → Branches → Preview merge** and select a source and
+target branch. Select the last checkpoint that both lines of work share.
+Studio suggests a base when they started from the same checkpoint. Choose
+**Preview merge** to inspect the changes and open the three input checkpoints.
+
+The report identifies independent edits, identical changes, and competing
+edits at the artifact level. It also compares the project name and description
+and flags recorded dependencies that would be missing if independent changes
+were combined. The preview is read-only.
+
 ## Metamodel evolution
 
 Changing a published metamodel is the moment where MDE projects usually break:

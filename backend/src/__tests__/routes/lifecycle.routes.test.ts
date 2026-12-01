@@ -11,6 +11,7 @@ const projectCheckpointServiceMock = {
   create: jest.fn(),
   get: jest.fn(),
   diff: jest.fn(),
+  previewMerge: jest.fn(),
   previewRestore: jest.fn(),
   restoreWithRecovery: jest.fn(),
   fork: jest.fn(),
@@ -377,5 +378,34 @@ describe('checkpoint branch routes', () => {
     expect(projectCheckpointBranchServiceMock.save).toHaveBeenCalledWith(
       projectId, branchId, 1, 'user-uuid-1', 'Layout update'
     );
+  });
+});
+
+describe('GET /api/projects/:projectId/lifecycle/checkpoints/merge-preview', () => {
+  const path = `/api/projects/${projectId}/lifecycle/checkpoints/merge-preview`;
+  const source = '6df42649-db72-4e03-8cfb-4418b7b391e6';
+  const target = '7b260fc4-1f63-430f-bf95-34da097418f8';
+  const query = { base: checkpointId, source, target };
+
+  it('lets a project viewer preview the three scoped checkpoints', async () => {
+    const preview = { base: { id: checkpointId }, source: { id: source }, target: { id: target }, changes: [] };
+    projectCheckpointServiceMock.previewMerge.mockResolvedValue(preview);
+    const res = await request(buildApp('VIEWER')).get(path)
+      .set('Authorization', `Bearer ${makeToken()}`).query(query);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual(preview);
+    expect(projectCheckpointServiceMock.previewMerge).toHaveBeenCalledWith(projectId, checkpointId, source, target);
+  });
+
+  it('rejects a missing or repeated checkpoint parameter', async () => {
+    const app = buildApp('VIEWER');
+    const token = `Bearer ${makeToken()}`;
+    const missing = await request(app).get(path).set('Authorization', token).query({ source, target });
+    const repeated = await request(app).get(path).set('Authorization', token).query({ base: [checkpointId, source], source, target });
+
+    expect(missing.status).toBe(400);
+    expect(repeated.status).toBe(400);
+    expect(projectCheckpointServiceMock.previewMerge).not.toHaveBeenCalled();
   });
 });

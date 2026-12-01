@@ -6,10 +6,8 @@ import {
 } from '@mui/material';
 import { ProjectCheckpoint, ProjectCheckpointBranch } from '../../models/lifecycle.types';
 import { lifecycleService } from '../../services/lifecycle.service';
-
-export const checkpointLabel = ({ sequence, tag }: Pick<ProjectCheckpoint, 'sequence' | 'tag'>) => (
-  tag ? `#${sequence} · ${tag}` : `Checkpoint #${sequence}`
-);
+import { checkpointLabel } from './checkpoint-label';
+import { CheckpointMergePreviewDialog } from './CheckpointMergePreviewDialog';
 
 const checkpointLink = (checkpoint: string, against?: string) => (
   `?${new URLSearchParams(against ? { checkpoint, against } : { checkpoint })}`
@@ -120,6 +118,7 @@ export function CheckpointBranchesPanel({ projectId, canSave }: { projectId: str
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [action, setAction] = useState<'create' | ProjectCheckpointBranch | null>(null);
+  const [showMergePreview, setShowMergePreview] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -143,6 +142,9 @@ export function CheckpointBranchesPanel({ projectId, canSave }: { projectId: str
     <Stack spacing={2}>
       <Stack direction="row" gap={1} flexWrap="wrap">
         {canSave && <Button variant="contained" disabled={loading} onClick={() => setAction('create')}>New branch</Button>}
+        {branches && branches.length >= 2 && (
+          <Button variant="outlined" onClick={() => setShowMergePreview(true)}>Preview merge</Button>
+        )}
         <Button variant="outlined" disabled={loading} onClick={refreshBranches}>Refresh branches</Button>
       </Stack>
       {loading && <CircularProgress size={24} aria-label="Loading branches" />}
@@ -175,6 +177,9 @@ export function CheckpointBranchesPanel({ projectId, canSave }: { projectId: str
               .sort((left, right) => left.name.localeCompare(right.name)));
             setAction(null);
           }} />
+      )}
+      {showMergePreview && branches && (
+        <CheckpointMergePreviewDialog projectId={projectId} branches={branches} onClose={() => setShowMergePreview(false)} />
       )}
     </Stack>
   );

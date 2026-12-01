@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import prisma from '../../config/database';
 import { ApiError } from '../../middleware';
 import {
+  CheckpointMergePreview,
   ProjectArtifactManifest,
   ProjectArtifactRef,
   ProjectArtifactSnapshot,
@@ -14,6 +15,7 @@ import {
 } from '../../../../shared/types';
 import { contentHash } from './canonical';
 import { ArtifactWrite, artifactsForFork } from './checkpoint-fork';
+import { compareCheckpointManifests } from './checkpoint-merge-preview';
 
 const ARTIFACT_ORDER: ProjectArtifactType[] = [
   'epackage',
@@ -439,6 +441,23 @@ class ProjectCheckpointService {
     if (manifest.projectId !== projectId) throw new ApiError(409, 'Checkpoint belongs to a different project');
     this.verifyManifest(manifest, checkpoint.contentHash);
     return { checkpoint, manifest };
+  }
+
+  async previewMerge(projectId: string, baseId: string, sourceId: string, targetId: string): Promise<CheckpointMergePreview> {
+    const verified = new Map(Array.from(new Set([baseId, sourceId, targetId])).map(id => [
+      id, this.getVerifiedCheckpoint(projectId, id),
+    ]));
+    const [base, source, target] = await Promise.all([verified.get(baseId)!, verified.get(sourceId)!, verified.get(targetId)!]);
+    if (base.checkpoint.sequence > Math.min(source.checkpoint.sequence, target.checkpoint.sequence)) {
+      throw new ApiError(400, 'The base checkpoint must be at or before both branch heads.');
+    }
+    const ref = ({ id, sequence, tag }: ProjectCheckpoint) => ({ id, sequence, tag });
+    return {
+      base: ref(base.checkpoint),
+      source: ref(source.checkpoint),
+      target: ref(target.checkpoint),
+      ...compareCheckpointManifests(base.manifest, source.manifest, target.manifest),
+    };
   }
 
   async previewRestore(projectId: string, checkpointId: string): Promise<ProjectCheckpointRestorePreview> {

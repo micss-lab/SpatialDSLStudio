@@ -45,6 +45,7 @@ inside the phase plans until run on the required software/hardware.
 | 20 | [Guided checkpoint restore](phase-20-guided-checkpoint-restore.md) | [x] |
 | 21 | [Checkpoint forks](phase-21-checkpoint-forks.md) | [x] |
 | 22 | [Named checkpoint branches](phase-22-named-checkpoint-branches.md) | [x] |
+| 23 | [Three-way merge previews](phase-23-merge-previews.md) | [x] |
 
 ### Project scoping track
 

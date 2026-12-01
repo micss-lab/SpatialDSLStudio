@@ -22,6 +22,7 @@ jest.mock('../../services/lifecycle.service', () => ({
     previewCheckpointRestore: jest.fn(), restoreCheckpointWithRecovery: jest.fn(),
     forkCheckpoint: jest.fn(),
     listCheckpointBranches: jest.fn(), createCheckpointBranch: jest.fn(), saveBranchCheckpoint: jest.fn(),
+    previewCheckpointMerge: jest.fn(),
   },
 }));
 jest.mock('../../services/model', () => ({
@@ -333,4 +334,63 @@ it('opens a branch comparison directly and gives viewers read-only branch access
   expect(await screen.findByText('Branch evidence')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'New branch' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Save checkpoint' })).not.toBeInTheDocument();
+});
+
+it('previews conflicting branch edits against their common starting checkpoint', async () => {
+  const sourceHead = { ...checkpoint, id: 'checkpoint-2', sequence: 2 };
+  const targetHead = { ...checkpoint, id: 'checkpoint-3', sequence: 3 };
+  mockInitialSearch = '?tab=branches';
+  jest.mocked(useProject).mockReturnValue({ ...context, can: capability => capability === 'project.read' });
+  jest.mocked(lifecycleService.listCheckpoints).mockResolvedValue([targetHead, sourceHead, checkpoint]);
+  jest.mocked(lifecycleService.listCheckpointBranches).mockResolvedValue([
+    { id: 'source', name: 'Experiment', revision: 2, baseCheckpoint: checkpoint, headCheckpoint: sourceHead },
+    { id: 'target', name: 'Review', revision: 2, baseCheckpoint: checkpoint, headCheckpoint: targetHead },
+  ]);
+  jest.mocked(lifecycleService.previewCheckpointMerge).mockResolvedValue({
+    base: checkpoint, source: sourceHead, target: targetHead,
+    changes: [{
+      id: 'rack', name: 'Adjusted rack', type: 'model', disposition: 'conflict',
+      source: { kind: 'removed', name: 'Rack' }, target: { kind: 'changed', name: 'Adjusted rack' },
+    }],
+    projectChanges: [],
+    missingDependencies: [{
+      artifact: { id: 'view', name: 'Floor plan', type: 'view' },
+      dependency: { id: 'model', name: 'Warehouse model', type: 'model' },
+    }],
+  });
+
+  render(<ProjectHistoryPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Preview merge' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Preview branch merge' }));
+  expect(await dialog.findByRole('combobox', { name: 'Base checkpoint' })).toHaveTextContent('Checkpoint #1');
+  fireEvent.click(dialog.getByRole('button', { name: 'Preview merge' }));
+
+  expect(await dialog.findByText('Conflicts · 1')).toBeInTheDocument();
+  expect(dialog.getByText('Source · removed · Rack')).toBeInTheDocument();
+  expect(dialog.getByText('Target · changed')).toBeInTheDocument();
+  expect(dialog.getByText('Floor plan (view) depends on Warehouse model (model).')).toBeInTheDocument();
+  expect(dialog.getByRole('link', { name: 'Target · Checkpoint #3' })).toHaveAttribute('href', '?checkpoint=checkpoint-3');
+  expect(lifecycleService.previewCheckpointMerge).toHaveBeenCalledWith(projectId, checkpoint.id, sourceHead.id, targetHead.id);
+});
+
+it('requires an explicit common checkpoint when the selected branches have different starting points', async () => {
+  const head = { ...checkpoint, id: 'checkpoint-2', sequence: 2 };
+  const later = { ...checkpoint, id: 'checkpoint-3', sequence: 3 };
+  mockInitialSearch = '?tab=branches';
+  jest.mocked(lifecycleService.listCheckpoints).mockResolvedValue([later, head, checkpoint]);
+  jest.mocked(lifecycleService.listCheckpointBranches).mockResolvedValue([
+    { id: 'source', name: 'Original line', revision: 1, baseCheckpoint: checkpoint, headCheckpoint: checkpoint },
+    { id: 'target', name: 'Later line', revision: 1, baseCheckpoint: head, headCheckpoint: head },
+  ]);
+
+  render(<ProjectHistoryPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Preview merge' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Preview branch merge' }));
+  const base = await dialog.findByRole('combobox', { name: 'Base checkpoint' });
+  const preview = dialog.getByRole('button', { name: 'Preview merge' });
+  expect(preview).toBeDisabled();
+  fireEvent.mouseDown(base);
+  expect(screen.queryByRole('option', { name: 'Checkpoint #2' })).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('option', { name: 'Checkpoint #1' }));
+  expect(preview).toBeEnabled();
 });
