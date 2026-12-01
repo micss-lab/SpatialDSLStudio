@@ -2,10 +2,14 @@ import {
   CheckpointMergeArtifactChange,
   CheckpointMergeDisposition,
   CheckpointMergePreview,
+  CheckpointMergeResolutions,
+  CheckpointMergeSide,
   ProjectArtifactManifest,
   ProjectArtifactRef,
   ProjectArtifactSnapshot,
 } from '../../../../shared/types';
+import { artifactDependencies, dependencyTargets } from './artifact-dependencies';
+import { contentHash } from './canonical';
 
 const keyFor = ({ type, id }: ProjectArtifactRef): string => `${type}:${id}`;
 const artifactMap = (manifest: ProjectArtifactManifest) => new Map(manifest.artifacts.map(artifact => [keyFor(artifact), artifact]));
@@ -25,11 +29,33 @@ function edit(base?: ProjectArtifactSnapshot, current?: ProjectArtifactSnapshot)
 
 const named = ({ type, id }: ProjectArtifactRef, name = id) => ({ type, id, name });
 
+export interface ComposedMerge extends Pick<CheckpointMergePreview, 'changes' | 'projectChanges' | 'missingDependencies'> {
+  artifacts: ProjectArtifactSnapshot[];
+  project: ProjectArtifactManifest['project'];
+  invalidResolutions: string[];
+}
+
 export function compareCheckpointManifests(
   base: ProjectArtifactManifest,
   source: ProjectArtifactManifest,
-  target: ProjectArtifactManifest
-): Pick<CheckpointMergePreview, 'changes' | 'projectChanges' | 'missingDependencies'> & { artifacts: ProjectArtifactSnapshot[] } {
+  target: ProjectArtifactManifest,
+  resolutions: CheckpointMergeResolutions = {}
+): ComposedMerge {
+  const choices = new Map<string, CheckpointMergeSide>();
+  const invalid = new Set<string>();
+  const choose = (key: string, keep: CheckpointMergeSide) => {
+    if (choices.has(key)) invalid.add(key);
+    else choices.set(key, keep);
+  };
+  resolutions.artifacts?.forEach(choice => choose(keyFor(choice), choice.keep));
+  resolutions.project?.forEach(choice => choose(`project:${choice.field}`, choice.keep));
+  const applied = new Set<string>();
+  const resolve = (key: string, outcome?: CheckpointMergeDisposition) => {
+    const resolution = outcome === 'conflict' ? choices.get(key) : undefined;
+    if (resolution) applied.add(key);
+    return resolution;
+  };
+
   const baseArtifacts = artifactMap(base);
   const sourceArtifacts = artifactMap(source);
   const targetArtifacts = artifactMap(target);
@@ -43,6 +69,7 @@ export function compareCheckpointManifests(
     const incoming = sourceArtifacts.get(key);
     const destination = targetArtifacts.get(key);
     const outcome = disposition(original?.contentHash, incoming?.contentHash, destination?.contentHash);
+    const resolution = resolve(key, outcome);
     if (outcome) {
       const artifact = destination ?? incoming ?? original!;
       changes.push({
@@ -50,12 +77,13 @@ export function compareCheckpointManifests(
         disposition: outcome,
         source: edit(original, incoming),
         target: edit(original, destination),
+        ...(resolution && { resolution }),
       });
     }
-    if (outcome === 'conflict') {
+    if (outcome === 'conflict' && !resolution) {
       conflicts.add(key);
     } else {
-      const artifact = outcome === 'source' ? incoming : destination;
+      const artifact = (resolution ?? outcome) === 'source' ? incoming : destination;
       if (artifact) resolved.set(key, artifact);
     }
   }
@@ -71,17 +99,43 @@ export function compareCheckpointManifests(
   }
 
   const projectChanges: CheckpointMergePreview['projectChanges'] = [];
+  const project = { ...target.project };
   for (const field of ['name', 'description'] as const) {
     const original = base.project[field] ?? null;
     const incoming = source.project[field] ?? null;
     const destination = target.project[field] ?? null;
     const outcome = disposition(original, incoming, destination);
+    const resolution = resolve(`project:${field}`, outcome);
     if (outcome) {
-      projectChanges.push({ field, disposition: outcome, base: original, source: incoming, target: destination });
+      projectChanges.push({
+        field, disposition: outcome, base: original, source: incoming, target: destination, ...(resolution && { resolution }),
+      });
+    }
+    if ((resolution ?? outcome) === 'source') {
+      if (incoming !== null) project[field] = incoming;
+      else delete project.description;
     }
   }
 
-  return { changes, projectChanges, missingDependencies, artifacts: [...resolved.values()] };
+  [...choices.keys()].filter(key => !applied.has(key)).forEach(key => invalid.add(key));
+  return {
+    changes, projectChanges, missingDependencies, project,
+    artifacts: withMergedDependencies(resolved.values()),
+    invalidResolutions: [...invalid].sort(),
+  };
+}
+
+// Soft references (test targets, file IDs in data) are recorded only when the
+// target exists, so a kept version can gain a dependency from the other side.
+function withMergedDependencies(artifacts: Iterable<ProjectArtifactSnapshot>): ProjectArtifactSnapshot[] {
+  const kept = [...artifacts];
+  const targets = dependencyTargets(kept);
+  return kept.map(artifact => {
+    const dependencies = artifactDependencies(artifact.type, artifact.data, targets);
+    if (dependencies.map(keyFor).join() === artifact.dependencies.map(keyFor).join()) return artifact;
+    const { contentHash: _recorded, ...input } = { ...artifact, dependencies };
+    return { ...input, contentHash: contentHash(input) };
+  });
 }
 
 export type CheckpointEdge = { checkpointId: string; parentCheckpointId: string };

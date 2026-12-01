@@ -111,7 +111,7 @@ and a runnable simulation, from one web tool.
 | Advanced tool operations | Native create/delete/reconnect tools and safe create-time attribute assignment now run. Custom direct-edit behavior and full Sirius action trees are still needed for richer DSL workflows. | Keep expression/service execution constrained and explicit. |
 | `.odesign` advanced features | Reused mappings, style customizations, Java services, and complex Sirius expressions remain common in real specs. | Conditional styles, common filters, and additional layers now round-trip; remaining constructs are reported, never silently imported. |
 | Higher-fidelity Ecore/XMI | Opposites, containment nuances, multi-resource sessions, and sidecar representation resources widen interoperability. | |
-| Branching and merge | Workspace branches retain a named base and head. Three-way previews show conflicts and dependency gaps, and clean merges can advance the target branch. | Interactive conflict resolution remains open. |
+| Branching and merge | Workspace branches retain a named base and head. Three-way previews show conflicts and dependency gaps. Users choose a version for each conflict, and the reviewed merge advances the target branch. | Conflicts resolve per artifact; merging edits inside one artifact remains open. |
 | Cross-project artifact reuse | Every artifact belongs to exactly one project, so a shared library metamodel must be copied rather than referenced. | Deliberate: the one-project invariant is what makes scoping and restore predictable. |
 
 ### Spatial simulation
@@ -156,6 +156,9 @@ and a runnable simulation, from one web tool.
 24. **[Save clean branch merges](plans/phase-24-branch-merge-handover.md).**
     Verify the common ancestor and reviewed heads, then save the merge as a new
     target branch checkpoint with both parents.
+25. **[Merge conflict resolution](plans/phase-25-merge-conflict-resolution.md).**
+    Choose the source or target version of each competing edit, preview the
+    combined result, and save it with the reviewed choices.
 
 ## Suggested sequencing
 
@@ -271,7 +274,8 @@ incomplete code.
   NVIDIA Isaac Sim, and Visual Components/WarehouseMAS.
 - The project workspace supports checkpoint creation, comparison, and restore,
   checkpoint branches and forks, metamodel evolution, and pipeline execution.
-  Resolving merge conflicts and cross-project artifact libraries remain open.
+  Merges resolve conflicts per artifact. Merging edits inside one artifact and
+  cross-project artifact libraries remain open.
 - The interop guide (`docs/reference/sirius-desktop-interop.md`) is the way to
   smoke-test the bundle against real Eclipse Sirius Desktop; the Brev walkthrough
   validates the spatial output against real Isaac Sim.

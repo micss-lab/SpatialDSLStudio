@@ -155,8 +155,18 @@ edits at the artifact level. It also compares the project name and description
 and flags recorded dependencies that would be missing if independent changes
 were combined.
 
-Owners and DSL designers can choose **Save merge checkpoint** for a clean
-preview with one recorded common ancestor. If Studio recommends a newer common
+Each competing edit, including a removal on one branch and an edit on the
+other, offers **Keep source** and **Keep target**. After choosing a version for
+every conflict, choose **Preview merge** again. Studio then checks the combined
+result for missing dependencies and duplicate entries, such as two packages
+with the same namespace URI. A choice can create a missing dependency, for
+example keeping the removal of a model that a view on the other branch still
+uses. Change that choice and preview again.
+
+Owners and DSL designers can choose **Save merge checkpoint** once the preview
+has no conflicts without a chosen version, no missing dependencies, and one
+recorded common ancestor. Saving uses exactly the previewed choices. The
+checkpoint message records how many conflicts kept each side. If Studio recommends a newer common
 checkpoint, select it and preview again. Saving advances the target branch and
 records both parents. If either head moved, refresh the branches and preview
 again. Saving a merge does not change the shared workspace. Use **View head →

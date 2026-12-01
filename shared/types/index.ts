@@ -186,12 +186,19 @@ export interface ProjectCheckpointBranch {
 }
 
 export type CheckpointMergeDisposition = 'source' | 'target' | 'both' | 'conflict';
+export type CheckpointMergeSide = 'source' | 'target';
 
 export interface CheckpointMergeArtifactChange extends ProjectArtifactRef {
   name: string;
   disposition: CheckpointMergeDisposition;
   source?: { kind: 'added' | 'changed' | 'removed'; name: string };
   target?: { kind: 'added' | 'changed' | 'removed'; name: string };
+  resolution?: CheckpointMergeSide;
+}
+
+export interface CheckpointMergeResolutions {
+  artifacts?: Array<ProjectArtifactRef & { keep: CheckpointMergeSide }>;
+  project?: Array<{ field: 'name' | 'description'; keep: CheckpointMergeSide }>;
 }
 
 export interface CheckpointMergePreview {
@@ -210,6 +217,7 @@ export interface CheckpointMergePreview {
     base: string | null;
     source: string | null;
     target: string | null;
+    resolution?: CheckpointMergeSide;
   }>;
   missingDependencies: Array<{
     artifact: ProjectArtifactRef & { name: string };
@@ -217,11 +225,15 @@ export interface CheckpointMergePreview {
   }>;
 }
 
-export interface ApplyCheckpointMergeRequest {
-  sourceBranchId: string;
+export interface CheckpointMergePreviewRequest {
   baseCheckpointId: string;
   sourceCheckpointId: string;
   targetCheckpointId: string;
+  resolutions?: CheckpointMergeResolutions;
+}
+
+export interface ApplyCheckpointMergeRequest extends CheckpointMergePreviewRequest {
+  sourceBranchId: string;
   confirmContentHash: string;
 }
 

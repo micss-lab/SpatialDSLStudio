@@ -1,4 +1,5 @@
 import { ProjectArtifactManifest, ProjectArtifactRef, ProjectArtifactSnapshot } from '../../../../shared/types';
+import { contentHash } from '../../services/lifecycle/canonical';
 import { compareCheckpointManifests, findMergeBase, mergeArtifactCollision } from '../../services/lifecycle/checkpoint-merge-preview';
 
 const snapshot = (type: ProjectArtifactRef['type'], id: string, version = 'base', dependencies: ProjectArtifactRef[] = []): ProjectArtifactSnapshot => ({
@@ -80,4 +81,76 @@ it('detects a storage key collision even when two artifact IDs have independent 
   const result = compareCheckpointManifests(manifest([]), manifest([first]), manifest([second]));
   expect(result.changes.map(change => change.disposition)).toEqual(['source', 'target']);
   expect(mergeArtifactCollision(result.artifacts)).toMatch(/duplicate epackage/);
+});
+
+it('applies the chosen side of a removal versus an edit and of a project setting conflict', () => {
+  const base = manifest([snapshot('epackage', 'layout')]);
+  const source = manifest([], { name: 'Forward layout' });
+  const target = manifest([{ ...snapshot('epackage', 'layout', 'modified'), name: 'Modified layout' }], { name: 'Reverse layout' });
+  const layout = { type: 'epackage' as const, id: 'layout' };
+
+  const removal = compareCheckpointManifests(base, source, target, {
+    artifacts: [{ ...layout, keep: 'source' }], project: [{ field: 'name', keep: 'target' }],
+  });
+  expect(removal.changes).toMatchObject([{ id: 'layout', disposition: 'conflict', resolution: 'source' }]);
+  expect(removal.projectChanges).toMatchObject([{ field: 'name', disposition: 'conflict', resolution: 'target' }]);
+  expect(removal.artifacts).toEqual([]);
+  expect(removal.project).toEqual({ name: 'Reverse layout' });
+
+  const edit = compareCheckpointManifests(base, source, target, {
+    artifacts: [{ ...layout, keep: 'target' }], project: [{ field: 'name', keep: 'source' }],
+  });
+  expect(edit.artifacts.map(artifact => artifact.name)).toEqual(['Modified layout']);
+  expect(edit.project).toEqual({ name: 'Forward layout' });
+  expect(edit.invalidResolutions).toEqual([]);
+});
+
+it('reports a dependency gap created by the chosen versions', () => {
+  const language = snapshot('metamodel', 'language');
+  const floor = { ...snapshot('model', 'floor', 'base', [{ type: 'metamodel', id: 'language' }]), data: { conformsToId: 'language' } };
+  const base = manifest([language, floor]);
+  const target = manifest([snapshot('metamodel', 'language', 'changed'), { ...floor, contentHash: 'floor:changed' }]);
+  const keepFloor = { type: 'model' as const, id: 'floor', keep: 'target' as const };
+
+  const gap = compareCheckpointManifests(base, manifest([]), target, {
+    artifacts: [{ type: 'metamodel', id: 'language', keep: 'source' }, keepFloor],
+  });
+  expect(gap.missingDependencies).toEqual([{
+    artifact: { type: 'model', id: 'floor', name: 'floor' }, dependency: { type: 'metamodel', id: 'language', name: 'language' },
+  }]);
+  const kept = compareCheckpointManifests(base, manifest([]), target, {
+    artifacts: [{ type: 'metamodel', id: 'language', keep: 'target' }, keepFloor],
+  });
+  expect(kept.missingDependencies).toEqual([]);
+  expect(kept.artifacts.map(artifact => artifact.id).sort()).toEqual(['floor', 'language']);
+});
+
+it('rejects choices for edits that do not conflict and repeated choices', () => {
+  const base = manifest([snapshot('epackage', 'shared')]);
+  const result = compareCheckpointManifests(base, manifest([snapshot('epackage', 'shared', 'edited')]), base, {
+    artifacts: [{ type: 'epackage', id: 'shared', keep: 'target' }],
+    project: [{ field: 'name', keep: 'source' }, { field: 'name', keep: 'target' }],
+  });
+  expect(result.changes).toMatchObject([{ id: 'shared', disposition: 'source' }]);
+  expect(result.changes[0].resolution).toBeUndefined();
+  expect(result.invalidResolutions).toEqual(['epackage:shared', 'project:name']);
+});
+
+it('records a test target that the kept version of the other side brings back', () => {
+  const language = snapshot('metamodel', 'language');
+  const check = { ...snapshot('test', 'check', 'base', [{ type: 'metamodel', id: 'language' }]), data: { modelId: 'language' } };
+  const orphaned = { ...check, contentHash: 'check:orphaned', dependencies: [] };
+  const result = compareCheckpointManifests(
+    manifest([language, check]), manifest([orphaned]), manifest([snapshot('metamodel', 'language', 'changed'), check]),
+    { artifacts: [{ type: 'metamodel', id: 'language', keep: 'target' }] }
+  );
+
+  expect(result.changes).toMatchObject([
+    { id: 'language', disposition: 'conflict', resolution: 'target' },
+    { id: 'check', disposition: 'source' },
+  ]);
+  const kept = result.artifacts.find(artifact => artifact.id === 'check')!;
+  const { contentHash: recorded, ...input } = kept;
+  expect(input.dependencies).toEqual([{ type: 'metamodel', id: 'language' }]);
+  expect(recorded).toBe(contentHash(input));
 });

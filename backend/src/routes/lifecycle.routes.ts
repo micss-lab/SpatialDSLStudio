@@ -47,17 +47,28 @@ router.post(
   })
 );
 
-router.get(
+const mergeInputRules = [
+  body('baseCheckpointId').isString().bail().isUUID(),
+  body('sourceCheckpointId').isString().bail().isUUID(),
+  body('targetCheckpointId').isString().bail().isUUID(),
+  body('resolutions').optional().isObject(),
+  body('resolutions.artifacts').optional().isArray(),
+  body('resolutions.artifacts.*.type').isString(),
+  body('resolutions.artifacts.*.id').isString().notEmpty(),
+  body('resolutions.artifacts.*.keep').isIn(['source', 'target']),
+  body('resolutions.project').optional().isArray(),
+  body('resolutions.project.*.field').isIn(['name', 'description']),
+  body('resolutions.project.*.keep').isIn(['source', 'target']),
+];
+
+router.post(
   '/checkpoints/merge-preview',
   requireProjectCapability('project.read'),
-  validate([
-    query('base').isString().bail().isUUID(),
-    query('source').isString().bail().isUUID(),
-    query('target').isString().bail().isUUID(),
-  ]),
+  validate(mergeInputRules),
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const { baseCheckpointId, sourceCheckpointId, targetCheckpointId, resolutions } = req.body;
     const preview = await projectCheckpointService.previewMerge(
-      req.projectContext!.projectId, req.query.base as string, req.query.source as string, req.query.target as string
+      req.projectContext!.projectId, baseCheckpointId, sourceCheckpointId, targetCheckpointId, resolutions
     );
     res.json({ success: true, data: preview });
   })
@@ -204,9 +215,7 @@ router.post(
   validate([
     param('branchId').isUUID(),
     body('sourceBranchId').isString().isUUID(),
-    body('baseCheckpointId').isString().isUUID(),
-    body('sourceCheckpointId').isString().isUUID(),
-    body('targetCheckpointId').isString().isUUID(),
+    ...mergeInputRules,
     body('confirmContentHash').isString().matches(/^sha256:[a-f0-9]{64}$/),
   ]),
   asyncHandler(async (req: AuthenticatedRequest, res: Response) => {

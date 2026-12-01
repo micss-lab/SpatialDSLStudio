@@ -3,6 +3,7 @@ import prisma from '../../config/database';
 import { ApiError } from '../../middleware';
 import {
   CheckpointMergePreview,
+  CheckpointMergeResolutions,
   ProjectArtifactManifest,
   ProjectArtifactRef,
   ProjectArtifactSnapshot,
@@ -13,6 +14,7 @@ import {
   ProjectCheckpointRestorePreview,
   ProjectCheckpointRestoreResult,
 } from '../../../../shared/types';
+import { artifactDependencies, DependencyTargets, missingTarget } from './artifact-dependencies';
 import { contentHash } from './canonical';
 import { ArtifactWrite, artifactsForFork } from './checkpoint-fork';
 import {
@@ -58,31 +60,6 @@ function assembleManifest(
   const base = { schemaVersion: 1 as const, projectId, project, artifacts: ordered };
   return { ...base, contentHash: contentHash(base) };
 }
-
-const fileReferences = (value: unknown, knownFileIds: Set<string>): ProjectArtifactRef[] => {
-  const found = new Set<string>();
-  const visit = (candidate: unknown, key?: string): void => {
-    if (Array.isArray(candidate)) {
-      candidate.forEach(item => visit(item, key));
-      return;
-    }
-    if (!candidate || typeof candidate !== 'object') {
-      if (
-        typeof candidate === 'string'
-        && key?.toLowerCase().endsWith('fileid')
-        && knownFileIds.has(candidate)
-      ) {
-        found.add(candidate);
-      }
-      return;
-    }
-    Object.entries(candidate as Record<string, unknown>).forEach(([childKey, child]) => (
-      visit(child, childKey)
-    ));
-  };
-  visit(value);
-  return [...found].sort().map(id => ({ type: 'file', id }));
-};
 
 const checkpointFromRow = (row: any, includeManifest = false): ProjectCheckpoint => ({
   id: row.id,
@@ -140,7 +117,7 @@ class ProjectCheckpointService {
       tests: tests || [],
       files: files || [],
     };
-    const ids = {
+    const ids: DependencyTargets = {
       epackage: new Set(rows.ePackages.map((row: any) => row.id)),
       metamodel: new Set(rows.metamodels.map((row: any) => row.id)),
       viewpoint: new Set(rows.viewpoints.map((row: any) => row.id)),
@@ -149,38 +126,14 @@ class ProjectCheckpointService {
       file: new Set(rows.files.map((row: any) => row.id)),
     };
 
-    const requireDependency = (
-      owner: ProjectArtifactRef,
-      dependency: ProjectArtifactRef | undefined
-    ): ProjectArtifactRef[] => {
-      if (!dependency) return [];
-      const known = ids[dependency.type as keyof typeof ids];
-      if (known && !known.has(dependency.id)) {
-        throw new ApiError(
-          409,
-          `${artifactKey(owner)} references ${artifactKey(dependency)} outside this project`
-        );
-      }
-      return [dependency];
-    };
-
     const inputs: SnapshotInput[] = [];
-    const add = (
-      type: ProjectArtifactType,
-      row: any,
-      data: Record<string, any>,
-      dependencies: ProjectArtifactRef[] = []
-    ): void => {
-      const fileDeps = type === 'file' ? [] : fileReferences(data, ids.file);
-      const unique = new Map<string, ProjectArtifactRef>();
-      [...dependencies, ...fileDeps].forEach(dependency => unique.set(artifactKey(dependency), dependency));
-      inputs.push({
-        type,
-        id: row.id,
-        name: row.name || row.filename || row.id,
-        data,
-        dependencies: sortRefs([...unique.values()]),
-      });
+    const add = (type: ProjectArtifactType, row: any, data: Record<string, any>): void => {
+      const dependencies = artifactDependencies(type, data, ids);
+      const outside = missingTarget(dependencies, ids);
+      if (outside) {
+        throw new ApiError(409, `${artifactKey({ type, id: row.id })} references ${artifactKey(outside)} outside this project`);
+      }
+      inputs.push({ type, id: row.id, name: row.name || row.filename || row.id, data, dependencies });
     };
 
     rows.ePackages.forEach((row: any) => add('epackage', row, {
@@ -204,10 +157,7 @@ class ProjectCheckpointService {
       spatialRules: nonEmptyArray(row.spatialRules),
       conformsToId: row.conformsToId,
       userId: row.userId,
-    }, requireDependency(
-      { type: 'metamodel', id: row.id },
-      row.conformsToId ? { type: 'epackage', id: row.conformsToId } : undefined
-    )));
+    }));
     rows.viewpoints.forEach((row: any) => add('viewpoint', row, {
       name: row.name,
       description: row.description,
@@ -216,10 +166,7 @@ class ProjectCheckpointService {
       sharedConcreteSyntax: row.sharedConcreteSyntax,
       isDefault: row.isDefault,
       userId: row.userId,
-    }, requireDependency(
-      { type: 'viewpoint', id: row.id },
-      { type: 'metamodel', id: row.metamodelId }
-    )));
+    }));
     rows.models.forEach((row: any) => add('model', row, {
       name: row.name,
       description: row.description,
@@ -228,10 +175,7 @@ class ProjectCheckpointService {
       connections: row.connections,
       conformsToId: row.conformsToId,
       userId: row.userId,
-    }, requireDependency(
-      { type: 'model', id: row.id },
-      { type: 'metamodel', id: row.conformsToId }
-    )));
+    }));
     rows.diagrams.forEach((row: any) => add('view', row, {
       name: row.name,
       description: row.description,
@@ -244,13 +188,7 @@ class ProjectCheckpointService {
       migrationWarnings: row.migrationWarnings,
       gridSettings: row.gridSettings,
       userId: row.userId,
-    }, [
-      ...requireDependency({ type: 'view', id: row.id }, { type: 'model', id: row.modelId }),
-      ...requireDependency(
-        { type: 'view', id: row.id },
-        row.viewpointId ? { type: 'viewpoint', id: row.viewpointId } : undefined
-      ),
-    ]));
+    }));
     rows.transformations.forEach((row: any) => add('transformation', row, {
       name: row.name,
       description: row.description,
@@ -262,10 +200,7 @@ class ProjectCheckpointService {
       conditions: row.conditions,
       diagramId: row.diagramId,
       userId: row.userId,
-    }, requireDependency(
-      { type: 'transformation', id: row.id },
-      row.diagramId ? { type: 'view', id: row.diagramId } : undefined
-    )));
+    }));
     rows.generators.forEach((row: any) => add('generator', row, {
       name: row.name,
       description: row.description,
@@ -273,37 +208,25 @@ class ProjectCheckpointService {
       targetMetamodelId: row.targetMetamodelId,
       templates: row.templates,
       userId: row.userId,
-    }, requireDependency(
-      { type: 'generator', id: row.id },
-      row.targetMetamodelId ? { type: 'metamodel', id: row.targetMetamodelId } : undefined
-    )));
-    rows.tests.forEach((row: any) => {
-      const target = row.modelId
-        ? ids.model.has(row.modelId)
-          ? { type: 'model' as const, id: row.modelId }
-          : ids.metamodel.has(row.modelId)
-            ? { type: 'metamodel' as const, id: row.modelId }
-            : undefined
-        : undefined;
-      add('test', row, {
-        name: row.name,
-        description: row.description,
-        type: row.type,
-        targetMetaClassId: row.targetMetaClassId,
-        targetMetaClassName: row.targetMetaClassName,
-        targetProperty: row.targetProperty,
-        status: row.status,
-        errorMessage: row.errorMessage,
-        constraintId: row.constraintId,
-        constraintType: row.constraintType,
-        originalInput: row.originalInput,
-        expectedOutput: row.expectedOutput,
-        actualOutput: row.actualOutput,
-        testValues: row.testValues,
-        modelId: row.modelId,
-        userId: row.userId,
-      }, target ? [target] : []);
-    });
+    }));
+    rows.tests.forEach((row: any) => add('test', row, {
+      name: row.name,
+      description: row.description,
+      type: row.type,
+      targetMetaClassId: row.targetMetaClassId,
+      targetMetaClassName: row.targetMetaClassName,
+      targetProperty: row.targetProperty,
+      status: row.status,
+      errorMessage: row.errorMessage,
+      constraintId: row.constraintId,
+      constraintType: row.constraintType,
+      originalInput: row.originalInput,
+      expectedOutput: row.expectedOutput,
+      actualOutput: row.actualOutput,
+      testValues: row.testValues,
+      modelId: row.modelId,
+      userId: row.userId,
+    }));
     rows.files.forEach((row: any) => add('file', row, {
       filename: row.filename,
       mimetype: row.mimetype,
@@ -493,12 +416,19 @@ class ProjectCheckpointService {
     return { checkpoint, manifest };
   }
 
-  async previewMerge(projectId: string, baseId: string, sourceId: string, targetId: string): Promise<CheckpointMergePreview> {
-    return (await this.prepareMerge(prisma, projectId, baseId, sourceId, targetId)).preview;
+  async previewMerge(
+    projectId: string, baseId: string, sourceId: string, targetId: string, resolutions?: CheckpointMergeResolutions
+  ): Promise<CheckpointMergePreview> {
+    return (await this.prepareMerge(prisma, projectId, baseId, sourceId, targetId, resolutions)).preview;
   }
 
   async prepareMerge(
-    client: Prisma.TransactionClient, projectId: string, baseId: string, sourceId: string, targetId: string
+    client: Prisma.TransactionClient,
+    projectId: string,
+    baseId: string,
+    sourceId: string,
+    targetId: string,
+    resolutions?: CheckpointMergeResolutions
   ): Promise<{ preview: CheckpointMergePreview; manifest?: ProjectArtifactManifest }> {
     const verified = new Map(Array.from(new Set([baseId, sourceId, targetId])).map(id => [
       id, this.getVerifiedCheckpoint(projectId, id, undefined, client),
@@ -508,7 +438,12 @@ class ProjectCheckpointService {
       throw new ApiError(400, 'The base checkpoint must be at or before both branch heads.');
     }
     const ref = ({ id, sequence, tag }: ProjectCheckpoint) => ({ id, sequence, tag });
-    const { artifacts, ...report } = compareCheckpointManifests(base.manifest, source.manifest, target.manifest);
+    const { artifacts, project, invalidResolutions, ...report } = compareCheckpointManifests(
+      base.manifest, source.manifest, target.manifest, resolutions
+    );
+    if (invalidResolutions.length) {
+      throw new ApiError(400, `Each choice must name one conflict in this merge: ${invalidResolutions.join(', ')}`);
+    }
     const preview: CheckpointMergePreview = {
       base: ref(base.checkpoint),
       source: ref(source.checkpoint),
@@ -534,8 +469,9 @@ class ProjectCheckpointService {
       preview.merge = { blocker: 'Preview using the common checkpoint recorded for these heads.', recommendedBase: recommended ?? undefined };
       return { preview };
     }
-    const conflict = [...report.changes, ...report.projectChanges].some(change => change.disposition === 'conflict');
-    const blocker = conflict ? 'Conflicting edits prevent saving this merge.'
+    const unresolved = [...report.changes, ...report.projectChanges]
+      .some(change => change.disposition === 'conflict' && !change.resolution);
+    const blocker = unresolved ? 'Choose the source or target version for each conflict, then preview again.'
       : report.missingDependencies.length ? 'Missing dependencies prevent saving this merge.'
         : mergeArtifactCollision(artifacts);
     if (blocker) {
@@ -543,11 +479,6 @@ class ProjectCheckpointService {
       return { preview };
     }
 
-    const project = { ...target.manifest.project };
-    for (const change of report.projectChanges.filter(item => item.disposition === 'source')) {
-      if (change.source !== null) project[change.field] = change.source;
-      else if (change.field === 'description') delete project.description;
-    }
     const manifest = assembleManifest(projectId, project, artifacts);
     preview.merge = { contentHash: manifest.contentHash };
     return { preview, manifest };
