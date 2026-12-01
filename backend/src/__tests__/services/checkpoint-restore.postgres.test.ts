@@ -335,4 +335,56 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
       projectId, base.id, source.id, foreign.id
     )).rejects.toMatchObject({ statusCode: 404 });
   });
+
+  it('saves a clean merge with two parents and reuses the source head as the next common base', async () => {
+    const projectId = await makeProject('Merge workspace');
+    const rack = await makePackage(projectId, 'Rack');
+    const dock = await makePackage(projectId, 'Dock');
+    const base = await projectCheckpointService.create(projectId, owners[0]);
+    const source = await projectCheckpointBranchService.create(projectId, base.id, 'Experiment', owners[0]);
+    const target = await projectCheckpointBranchService.create(projectId, base.id, 'Review', owners[0]);
+    await prisma.ePackage.update({ where: { id: rack.id }, data: { name: 'Revised rack' } });
+    const incoming = await projectCheckpointBranchService.save(projectId, source.id, source.revision, owners[0]);
+    await prisma.ePackage.update({ where: { id: rack.id }, data: { name: rack.name } });
+    await prisma.ePackage.update({ where: { id: dock.id }, data: { name: 'Revised dock' } });
+    const destination = await projectCheckpointBranchService.save(projectId, target.id, target.revision, owners[0]);
+    const preview = await projectCheckpointService.previewMerge(
+      projectId, base.id, incoming.headCheckpoint.id, destination.headCheckpoint.id
+    );
+    expect(preview.merge?.contentHash).toMatch(/^sha256:/);
+    const request = {
+      sourceBranchId: source.id, baseCheckpointId: base.id, sourceCheckpointId: incoming.headCheckpoint.id,
+      targetCheckpointId: destination.headCheckpoint.id, confirmContentHash: preview.merge!.contentHash!,
+    };
+    await expect(projectCheckpointBranchService.applyMerge(
+      projectId, target.id, { ...request, confirmContentHash: base.contentHash }, owners[0]
+    )).rejects.toMatchObject({ statusCode: 409 });
+    await expect(projectCheckpointBranchService.applyMerge(
+      projectId, target.id, { ...request, sourceCheckpointId: base.id }, owners[0]
+    )).rejects.toMatchObject({ statusCode: 409 });
+    expect(await prisma.projectCheckpoint.count({ where: { projectId } })).toBe(3);
+
+    const merged = await projectCheckpointBranchService.applyMerge(projectId, target.id, request, owners[0]);
+    expect(merged).toMatchObject({ id: target.id, revision: destination.revision + 1 });
+    expect(await prisma.projectCheckpointParent.findMany({ where: { projectId, checkpointId: merged.headCheckpoint.id } }))
+      .toEqual(expect.arrayContaining([
+        expect.objectContaining({ parentCheckpointId: incoming.headCheckpoint.id }),
+        expect.objectContaining({ parentCheckpointId: destination.headCheckpoint.id }),
+      ]));
+    expect((await projectCheckpointService.buildManifest(projectId)).artifacts.find(row => row.id === rack.id)?.name).toBe('Rack');
+    const checkpoint = await projectCheckpointService.get(projectId, merged.headCheckpoint.id);
+    expect(checkpoint.contentHash).toBe(request.confirmContentHash);
+    expect(checkpoint.manifest?.artifacts.map(row => row.name).sort()).toEqual(['Revised dock', 'Revised rack']);
+    await expect(projectCheckpointBranchService.applyMerge(projectId, target.id, request, owners[0]))
+      .rejects.toMatchObject({ statusCode: 409 });
+    const repeated = await projectCheckpointService.previewMerge(projectId, base.id, incoming.headCheckpoint.id, checkpoint.id);
+    expect(repeated.merge?.blocker).toMatch(/already includes/);
+
+    await projectCheckpointService.restore(projectId, checkpoint.id, checkpoint.contentHash);
+    expect((await projectCheckpointService.buildManifest(projectId)).contentHash).toBe(checkpoint.contentHash);
+    await prisma.ePackage.update({ where: { id: rack.id }, data: { name: 'Reverted rack' } });
+    const next = await projectCheckpointBranchService.save(projectId, source.id, incoming.revision, owners[0]);
+    const later = await projectCheckpointService.previewMerge(projectId, base.id, next.headCheckpoint.id, checkpoint.id);
+    expect(later.merge?.recommendedBase?.id).toBe(incoming.headCheckpoint.id);
+  });
 });

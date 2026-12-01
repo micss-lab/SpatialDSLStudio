@@ -1,5 +1,5 @@
 import { ProjectArtifactManifest, ProjectArtifactRef, ProjectArtifactSnapshot } from '../../../../shared/types';
-import { compareCheckpointManifests } from '../../services/lifecycle/checkpoint-merge-preview';
+import { compareCheckpointManifests, findMergeBase, mergeArtifactCollision } from '../../services/lifecycle/checkpoint-merge-preview';
 
 const snapshot = (type: ProjectArtifactRef['type'], id: string, version = 'base', dependencies: ProjectArtifactRef[] = []): ProjectArtifactSnapshot => ({
   type, id, contentHash: `${id}:${version}`, name: id, dependencies, data: {},
@@ -64,4 +64,20 @@ it('leaves a dependency open when the dependency itself has competing edits', ()
 
   expect(result.changes).toMatchObject([{ id: language.id, disposition: 'conflict' }, { id: model.id, disposition: 'target' }]);
   expect(result.missingDependencies).toEqual([]);
+});
+
+it('rejects incomparable common checkpoints instead of treating their sequence as ancestry', () => {
+  const edges = ['source', 'target'].flatMap(checkpointId =>
+    ['first', 'second'].map(parentCheckpointId => ({ checkpointId, parentCheckpointId }))
+  );
+  expect(findMergeBase(edges, 'source', 'target')).toBeUndefined();
+  expect(findMergeBase([...edges, { checkpointId: 'second', parentCheckpointId: 'first' }], 'source', 'target')).toBe('second');
+});
+
+it('detects a storage key collision even when two artifact IDs have independent edits', () => {
+  const first = { ...snapshot('epackage', 'language-a'), data: { nsURI: 'urn:warehouse' } };
+  const second = { ...snapshot('epackage', 'language-b'), data: { nsURI: 'urn:warehouse' } };
+  const result = compareCheckpointManifests(manifest([]), manifest([first]), manifest([second]));
+  expect(result.changes.map(change => change.disposition)).toEqual(['source', 'target']);
+  expect(mergeArtifactCollision(result.artifacts)).toMatch(/duplicate epackage/);
 });

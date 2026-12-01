@@ -89,10 +89,13 @@ function MergeReport({ report }: { report: CheckpointMergePreview }) {
   );
 }
 
-export function CheckpointMergePreviewDialog({ projectId, branches, onClose }: {
+export function CheckpointMergePreviewDialog({ projectId, branches, canSave, onClose, onRefresh, onSaved }: {
   projectId: string;
   branches: ProjectCheckpointBranch[];
+  canSave: boolean;
   onClose: () => void;
+  onRefresh: () => void;
+  onSaved: (branch: ProjectCheckpointBranch) => void;
 }) {
   const [sourceId, setSourceId] = useState(branches[0]?.id ?? '');
   const [targetId, setTargetId] = useState(branches[1]?.id ?? '');
@@ -102,6 +105,7 @@ export function CheckpointMergePreviewDialog({ projectId, branches, onClose }: {
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [report, setReport] = useState<CheckpointMergePreview | null>(null);
 
   useEffect(() => {
@@ -130,7 +134,7 @@ export function CheckpointMergePreviewDialog({ projectId, branches, onClose }: {
 
   const preview = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!baseId || !source || !target || source.id === target.id || pending) return;
+    if (!baseId || !source || !target || source.id === target.id || pending || saving) return;
     resetReport();
     setPending(true);
     try {
@@ -142,14 +146,37 @@ export function CheckpointMergePreviewDialog({ projectId, branches, onClose }: {
     }
   };
 
+  const apply = async () => {
+    if (!canSave || !source || !target || !report?.merge?.contentHash || pending || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      const branch = await lifecycleService.applyCheckpointMerge(projectId, target.id, {
+        sourceBranchId: source.id,
+        baseCheckpointId: report.base.id,
+        sourceCheckpointId: report.source.id,
+        targetCheckpointId: report.target.id,
+        confirmContentHash: report.merge.contentHash,
+      });
+      onSaved(branch);
+    } catch (error) {
+      setReport(null);
+      setError(error instanceof Error ? error.message : 'Could not save the merge checkpoint.');
+      setSaving(false);
+    }
+  };
+
+  const busy = pending || saving;
+  const recommended = report?.merge?.recommendedBase;
   return (
-    <Dialog open fullWidth maxWidth="md" onClose={onClose} aria-labelledby="checkpoint-merge-title">
+    <Dialog open fullWidth maxWidth="md" onClose={() => { if (!saving) onClose(); }}
+      disableEscapeKeyDown={saving} aria-labelledby="checkpoint-merge-title">
       <DialogTitle id="checkpoint-merge-title">Preview branch merge</DialogTitle>
       <form onSubmit={preview} style={{ display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
         <DialogContent dividers>
           <Stack spacing={2}>
             <Stack direction={{ xs: 'column', sm: 'row' }} gap={2}>
-              <TextField select fullWidth label="Source branch" value={sourceId} disabled={pending}
+              <TextField select fullWidth label="Source branch" value={sourceId} disabled={busy}
                 onChange={event => {
                   setSourceId(event.target.value);
                   if (event.target.value === targetId) setTargetId('');
@@ -158,7 +185,7 @@ export function CheckpointMergePreviewDialog({ projectId, branches, onClose }: {
                 }}>
                 {branches.map(branch => <MenuItem key={branch.id} value={branch.id}>{branch.name}</MenuItem>)}
               </TextField>
-              <TextField select fullWidth label="Target branch" value={targetId} disabled={pending}
+              <TextField select fullWidth label="Target branch" value={targetId} disabled={busy}
                 onChange={event => { setTargetId(event.target.value); setChosenBase(''); resetReport(); }}>
                 {branches.filter(branch => branch.id !== sourceId).map(branch => (
                   <MenuItem key={branch.id} value={branch.id}>{branch.name}</MenuItem>
@@ -171,20 +198,39 @@ export function CheckpointMergePreviewDialog({ projectId, branches, onClose }: {
               setAttempt(value => value + 1);
             }}>Retry</Button>}>{loadError}</Alert>}
             {bases && (
-              <TextField select label="Base checkpoint" value={baseId} disabled={pending}
+              <TextField select label="Base checkpoint" value={baseId} disabled={busy}
                 helperText={baseId ? undefined : 'Select the common checkpoint to compare against.'}
                 onChange={event => { setChosenBase(event.target.value); resetReport(); }}>
                 {bases.map(checkpoint => <MenuItem key={checkpoint.id} value={checkpoint.id}>{checkpointLabel(checkpoint)}</MenuItem>)}
               </TextField>
             )}
-            {error && <Alert severity="error">{error}</Alert>}
+            {error && <Alert severity="error" action={<Button onClick={onRefresh}>Refresh branches</Button>}>{error}</Alert>}
             {pending && <CircularProgress size={24} aria-label="Checking the branch changes" />}
+            {report?.merge?.blocker && (
+              <Alert severity="warning" action={recommended && <Button onClick={() => {
+                setChosenBase(recommended.id);
+                resetReport();
+              }}>Use checkpoint #{recommended.sequence}</Button>}>
+                {report.merge.blocker}
+              </Alert>
+            )}
             {report && <MergeReport report={report} />}
+            {canSave && report?.merge?.contentHash && (
+              <Typography variant="body2">
+                Save the combined changes as a new checkpoint on {target?.name}. Open it through guided restore to load that state into the workspace.
+              </Typography>
+            )}
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose}>Close</Button>
-          <Button type="submit" variant="contained" disabled={!source || !target || !baseId || pending}>Preview merge</Button>
+          <Button onClick={onClose} disabled={saving}>Close</Button>
+          <Button type="submit" variant={report?.merge?.contentHash && canSave ? 'outlined' : 'contained'}
+            disabled={!source || !target || !baseId || busy}>Preview merge</Button>
+          {canSave && report?.merge?.contentHash && (
+            <Button variant="contained" onClick={apply} disabled={busy}>
+              {saving ? 'Saving…' : 'Save merge checkpoint'}
+            </Button>
+          )}
         </DialogActions>
       </form>
     </Dialog>

@@ -14,6 +14,6 @@ Each input links to the checkpoint used in the report.
 - [x] Show dependent artifacts that would lose a dependency when combining
   independent edits.
 
-The preview is read-only. Applying a merge and resolving conflicts are future
-work. Verification covers independent changes, conflicts, dependency gaps,
-project scope, and the browser workflow.
+The preview is read-only. [Phase 24](phase-24-branch-merge-handover.md) adds a
+separate save action for clean previews. Verification covers independent
+changes, conflicts, dependency gaps, project scope, and the browser workflow.

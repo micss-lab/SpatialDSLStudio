@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../../config/database';
 import { ApiError } from '../../middleware/errorHandler';
-import { ProjectCheckpointBranch } from '../../../../shared/types';
+import { ApplyCheckpointMergeRequest, ProjectCheckpointBranch } from '../../../../shared/types';
 import { projectCheckpointService } from './project-checkpoint.service';
 
 const checkpointSelection = { id: true, sequence: true, tag: true } as const;
@@ -76,7 +76,7 @@ class ProjectCheckpointBranchService {
         await this.requireActiveProject(tx, projectId);
         const branch = await tx.projectCheckpointBranch.findUnique({
           where: { id: branchId, projectId },
-          select: { name: true, revision: true },
+          select: { name: true, revision: true, headCheckpointId: true },
         });
         if (!branch) throw new ApiError(404, 'Branch not found');
         if (branch.revision !== expectedRevision) {
@@ -85,7 +85,7 @@ class ProjectCheckpointBranchService {
 
         const checkpoint = await projectCheckpointService.create(projectId, userId, {
           message: message?.trim() || `Saved to branch ${branch.name}`,
-        }, tx);
+        }, tx, [branch.headCheckpointId]);
         return tx.projectCheckpointBranch.update({
           where: { id: branchId, projectId, revision: expectedRevision },
           data: { headCheckpointId: checkpoint.id, revision: { increment: 1 } },
@@ -96,6 +96,50 @@ class ProjectCheckpointBranchService {
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2025', 'P2034'].includes(error.code)) {
         throw new ApiError(409, 'Project history changed while saving. Refresh branches and review the head before saving again.');
+      }
+      throw error;
+    }
+  }
+
+  async applyMerge(
+    projectId: string, targetBranchId: string, review: ApplyCheckpointMergeRequest, userId: string
+  ): Promise<ProjectCheckpointBranch> {
+    if (targetBranchId === review.sourceBranchId) throw new ApiError(400, 'Select two different branches.');
+    try {
+      const saved = await prisma.$transaction(async tx => {
+        await this.requireActiveProject(tx, projectId);
+        const branches = await tx.projectCheckpointBranch.findMany({
+          where: { projectId, id: { in: [targetBranchId, review.sourceBranchId] } },
+          select: { id: true, name: true, revision: true, headCheckpointId: true },
+        });
+        const source = branches.find(branch => branch.id === review.sourceBranchId);
+        const target = branches.find(branch => branch.id === targetBranchId);
+        if (!source || !target) throw new ApiError(404, 'Branch not found');
+        if (source.headCheckpointId !== review.sourceCheckpointId || target.headCheckpointId !== review.targetCheckpointId) {
+          throw new ApiError(409, 'A branch head changed. Refresh branches and preview the merge again.');
+        }
+
+        const { preview, manifest } = await projectCheckpointService.prepareMerge(
+          tx, projectId, review.baseCheckpointId, source.headCheckpointId, target.headCheckpointId
+        );
+        if (!manifest) throw new ApiError(409, preview.merge?.blocker || 'This merge could not be saved.');
+        if (manifest.contentHash !== review.confirmContentHash) {
+          throw new ApiError(409, 'The merge no longer matches the preview. Preview it again.');
+        }
+
+        const merged = await projectCheckpointService.saveCheckpoint(tx, manifest, userId, {
+          message: `Merged ${source.name} (#${preview.source.sequence}) into ${target.name} (#${preview.target.sequence}) using checkpoint #${preview.base.sequence}.`,
+        }, [target.headCheckpointId, source.headCheckpointId]);
+        return tx.projectCheckpointBranch.update({
+          where: { id: target.id, projectId, revision: target.revision },
+          data: { headCheckpointId: merged.id, revision: { increment: 1 } },
+          select: branchSelection,
+        });
+      }, transaction);
+      return summary(saved);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2025', 'P2034'].includes(error.code)) {
+        throw new ApiError(409, 'Project history changed while saving the merge. Refresh branches and preview it again.');
       }
       throw error;
     }

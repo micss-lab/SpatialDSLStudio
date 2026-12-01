@@ -184,12 +184,26 @@ model ProjectCheckpoint {
   pipelineRuns PipelineRun[]
   branchBases  ProjectCheckpointBranch[] @relation("CheckpointBranchBase")
   branchHeads  ProjectCheckpointBranch[] @relation("CheckpointBranchHead")
+  parents      ProjectCheckpointParent[] @relation("CheckpointParents")
+  children     ProjectCheckpointParent[] @relation("CheckpointChildren")
 
   @@unique([projectId, id])
   @@unique([projectId, sequence])
   @@unique([projectId, tag])
   @@index([projectId, createdAt])
   @@map("project_checkpoints")
+}
+
+model ProjectCheckpointParent {
+  projectId          String
+  checkpointId       String
+  parentCheckpointId String
+  checkpoint         ProjectCheckpoint @relation("CheckpointParents", fields: [projectId, checkpointId], references: [projectId, id], onDelete: Cascade)
+  parent             ProjectCheckpoint @relation("CheckpointChildren", fields: [projectId, parentCheckpointId], references: [projectId, id], onDelete: Cascade)
+
+  @@id([projectId, checkpointId, parentCheckpointId])
+  @@index([projectId, parentCheckpointId])
+  @@map("project_checkpoint_parents")
 }
 
 model ProjectCheckpointBranch {

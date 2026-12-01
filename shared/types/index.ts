@@ -198,6 +198,11 @@ export interface CheckpointMergePreview {
   base: Pick<ProjectCheckpoint, 'id' | 'sequence' | 'tag'>;
   source: Pick<ProjectCheckpoint, 'id' | 'sequence' | 'tag'>;
   target: Pick<ProjectCheckpoint, 'id' | 'sequence' | 'tag'>;
+  merge?: {
+    contentHash?: string;
+    blocker?: string;
+    recommendedBase?: Pick<ProjectCheckpoint, 'id' | 'sequence'>;
+  };
   changes: CheckpointMergeArtifactChange[];
   projectChanges: Array<{
     field: 'name' | 'description';
@@ -210,6 +215,14 @@ export interface CheckpointMergePreview {
     artifact: ProjectArtifactRef & { name: string };
     dependency: ProjectArtifactRef & { name: string };
   }>;
+}
+
+export interface ApplyCheckpointMergeRequest {
+  sourceBranchId: string;
+  baseCheckpointId: string;
+  sourceCheckpointId: string;
+  targetCheckpointId: string;
+  confirmContentHash: string;
 }
 
 export type MetamodelEvolutionChangeKind =

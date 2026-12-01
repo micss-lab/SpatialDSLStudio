@@ -132,9 +132,14 @@ export function CheckpointBranchesPanel({ projectId, canSave }: { projectId: str
 
   const refreshBranches = () => {
     setAction(null);
+    setShowMergePreview(false);
     setError('');
     setBranches(null);
     setRefresh(value => value + 1);
+  };
+  const upsertBranch = (saved: ProjectCheckpointBranch) => {
+    setBranches(previous => [saved, ...(previous ?? []).filter(branch => branch.id !== saved.id)]
+      .sort((left, right) => left.name.localeCompare(right.name)));
   };
   const loading = branches === null && !error;
 
@@ -173,13 +178,16 @@ export function CheckpointBranchesPanel({ projectId, canSave }: { projectId: str
       {canSave && action && (
         <BranchDialog projectId={projectId} branch={action === 'create' ? undefined : action}
           onClose={() => setAction(null)} onRefresh={refreshBranches} onSaved={saved => {
-            setBranches(previous => [saved, ...(previous ?? []).filter(branch => branch.id !== saved.id)]
-              .sort((left, right) => left.name.localeCompare(right.name)));
+            upsertBranch(saved);
             setAction(null);
           }} />
       )}
       {showMergePreview && branches && (
-        <CheckpointMergePreviewDialog projectId={projectId} branches={branches} onClose={() => setShowMergePreview(false)} />
+        <CheckpointMergePreviewDialog projectId={projectId} branches={branches} canSave={canSave}
+          onClose={() => setShowMergePreview(false)} onRefresh={refreshBranches} onSaved={saved => {
+            upsertBranch(saved);
+            setShowMergePreview(false);
+          }} />
       )}
     </Stack>
   );
