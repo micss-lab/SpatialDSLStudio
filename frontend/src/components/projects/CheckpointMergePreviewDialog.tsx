@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Button, CircularProgress,
-  Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, TextField, Typography,
+  Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import {
-  CheckpointMergeDisposition, CheckpointMergePreview, ProjectCheckpoint, ProjectCheckpointBranch,
+  CheckpointMergeDisposition, CheckpointMergePreview, CheckpointMergeResolutions, CheckpointMergeSide,
+  ProjectArtifactType, ProjectCheckpoint, ProjectCheckpointBranch,
 } from '../../models/lifecycle.types';
 import { lifecycleService } from '../../services/lifecycle.service';
 import { checkpointLabel } from './checkpoint-label';
@@ -18,7 +19,50 @@ const dispositionLabel: Record<CheckpointMergeDisposition, string> = {
   both: 'Same changes on both',
 };
 
-function MergeReport({ report }: { report: CheckpointMergePreview }) {
+type Choices = Record<string, CheckpointMergeSide>;
+
+const artifactChoiceKey = ({ type, id }: { type: string; id: string }) => `${type}:${id}`;
+const projectChoiceKey = (field: string) => `project:${field}`;
+
+function toResolutions(choices: Choices): CheckpointMergeResolutions {
+  const resolutions: Required<CheckpointMergeResolutions> = { artifacts: [], project: [] };
+  for (const [key, keep] of Object.entries(choices)) {
+    const separator = key.indexOf(':');
+    const kind = key.slice(0, separator);
+    const id = key.slice(separator + 1);
+    if (kind === 'project') resolutions.project.push({ field: id as 'name' | 'description', keep });
+    else resolutions.artifacts.push({ type: kind as ProjectArtifactType, id, keep });
+  }
+  return resolutions;
+}
+
+function appliedChoices(report: CheckpointMergePreview): Choices {
+  return Object.fromEntries([
+    ...report.changes.flatMap(change => change.resolution ? [[artifactChoiceKey(change), change.resolution]] : []),
+    ...report.projectChanges.flatMap(change => change.resolution ? [[projectChoiceKey(change.field), change.resolution]] : []),
+  ]);
+}
+
+const sameChoices = (left: Choices, right: Choices) => {
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every(key => left[key] === right[key]);
+};
+
+function KeepChoice({ label, value, onChoose }: {
+  label: string; value?: CheckpointMergeSide; onChoose: (keep: CheckpointMergeSide) => void;
+}) {
+  return (
+    <ToggleButtonGroup exclusive size="small" value={value ?? null} aria-label={label}
+      onChange={(_, keep: CheckpointMergeSide | null) => { if (keep) onChoose(keep); }}>
+      <ToggleButton value="source">Keep source</ToggleButton>
+      <ToggleButton value="target">Keep target</ToggleButton>
+    </ToggleButtonGroup>
+  );
+}
+
+function MergeReport({ report, choices, onChoose }: {
+  report: CheckpointMergePreview; choices: Choices; onChoose: (key: string, keep: CheckpointMergeSide) => void;
+}) {
   const hasChanges = report.changes.length > 0 || report.projectChanges.length > 0;
   const hasConflicts = report.changes.some(change => change.disposition === 'conflict')
     || report.projectChanges.some(change => change.disposition === 'conflict');
@@ -55,6 +99,10 @@ function MergeReport({ report }: { report: CheckpointMergePreview }) {
           <Typography variant="body2">Base · {change.base ?? 'Empty'}</Typography>
           <Typography variant="body2">Source · {change.source ?? 'Empty'}</Typography>
           <Typography variant="body2">Target · {change.target ?? 'Empty'}</Typography>
+          {change.disposition === 'conflict' && (
+            <KeepChoice label={`Project ${change.field} to keep`} value={choices[projectChoiceKey(change.field)]}
+              onChoose={keep => onChoose(projectChoiceKey(change.field), keep)} />
+          )}
         </Paper>
       ))}
       {(Object.keys(dispositionLabel) as CheckpointMergeDisposition[]).map(kind => {
@@ -78,6 +126,10 @@ function MergeReport({ report }: { report: CheckpointMergePreview }) {
                     {item.target && <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
                       Target · {item.target.kind}{item.target.name !== item.name && ` · ${item.target.name}`}
                     </Typography>}
+                    {kind === 'conflict' && (
+                      <KeepChoice label={`Version of ${item.name} to keep`} value={choices[artifactChoiceKey(item)]}
+                        onChoose={keep => onChoose(artifactChoiceKey(item), keep)} />
+                    )}
                   </div>
                 ))}
               </Stack>
@@ -107,6 +159,7 @@ export function CheckpointMergePreviewDialog({ projectId, branches, canSave, onC
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [report, setReport] = useState<CheckpointMergePreview | null>(null);
+  const [choices, setChoices] = useState<Choices>({});
 
   useEffect(() => {
     let active = true;
@@ -131,6 +184,10 @@ export function CheckpointMergePreviewDialog({ projectId, branches, canSave, onC
     setReport(null);
     setError('');
   };
+  const changeInputs = () => {
+    setChoices({});
+    resetReport();
+  };
 
   const preview = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -138,7 +195,12 @@ export function CheckpointMergePreviewDialog({ projectId, branches, canSave, onC
     resetReport();
     setPending(true);
     try {
-      setReport(await lifecycleService.previewCheckpointMerge(projectId, baseId, source.headCheckpoint.id, target.headCheckpoint.id));
+      setReport(await lifecycleService.previewCheckpointMerge(projectId, {
+        baseCheckpointId: baseId,
+        sourceCheckpointId: source.headCheckpoint.id,
+        targetCheckpointId: target.headCheckpoint.id,
+        resolutions: toResolutions(choices),
+      }));
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not preview the merge.');
     } finally {
@@ -146,8 +208,11 @@ export function CheckpointMergePreviewDialog({ projectId, branches, canSave, onC
     }
   };
 
+  const reviewed = !report || sameChoices(choices, appliedChoices(report));
+  const saveable = canSave && reviewed && !!report?.merge?.contentHash;
+
   const apply = async () => {
-    if (!canSave || !source || !target || !report?.merge?.contentHash || pending || saving) return;
+    if (!saveable || !source || !target || !report?.merge?.contentHash || pending || saving) return;
     setSaving(true);
     setError('');
     try {
@@ -157,6 +222,7 @@ export function CheckpointMergePreviewDialog({ projectId, branches, canSave, onC
         sourceCheckpointId: report.source.id,
         targetCheckpointId: report.target.id,
         confirmContentHash: report.merge.contentHash,
+        resolutions: toResolutions(appliedChoices(report)),
       });
       onSaved(branch);
     } catch (error) {
@@ -181,12 +247,12 @@ export function CheckpointMergePreviewDialog({ projectId, branches, canSave, onC
                   setSourceId(event.target.value);
                   if (event.target.value === targetId) setTargetId('');
                   setChosenBase('');
-                  resetReport();
+                  changeInputs();
                 }}>
                 {branches.map(branch => <MenuItem key={branch.id} value={branch.id}>{branch.name}</MenuItem>)}
               </TextField>
               <TextField select fullWidth label="Target branch" value={targetId} disabled={busy}
-                onChange={event => { setTargetId(event.target.value); setChosenBase(''); resetReport(); }}>
+                onChange={event => { setTargetId(event.target.value); setChosenBase(''); changeInputs(); }}>
                 {branches.filter(branch => branch.id !== sourceId).map(branch => (
                   <MenuItem key={branch.id} value={branch.id}>{branch.name}</MenuItem>
                 ))}
@@ -200,7 +266,7 @@ export function CheckpointMergePreviewDialog({ projectId, branches, canSave, onC
             {bases && (
               <TextField select label="Base checkpoint" value={baseId} disabled={busy}
                 helperText={baseId ? undefined : 'Select the common checkpoint to compare against.'}
-                onChange={event => { setChosenBase(event.target.value); resetReport(); }}>
+                onChange={event => { setChosenBase(event.target.value); changeInputs(); }}>
                 {bases.map(checkpoint => <MenuItem key={checkpoint.id} value={checkpoint.id}>{checkpointLabel(checkpoint)}</MenuItem>)}
               </TextField>
             )}
@@ -209,13 +275,17 @@ export function CheckpointMergePreviewDialog({ projectId, branches, canSave, onC
             {report?.merge?.blocker && (
               <Alert severity="warning" action={recommended && <Button onClick={() => {
                 setChosenBase(recommended.id);
-                resetReport();
+                changeInputs();
               }}>Use checkpoint #{recommended.sequence}</Button>}>
                 {report.merge.blocker}
               </Alert>
             )}
-            {report && <MergeReport report={report} />}
-            {canSave && report?.merge?.contentHash && (
+            {!reviewed && (
+              <Alert severity="info">Preview the merge again to check the chosen versions.</Alert>
+            )}
+            {report && <MergeReport report={report} choices={choices}
+              onChoose={(key, keep) => setChoices(previous => ({ ...previous, [key]: keep }))} />}
+            {saveable && (
               <Typography variant="body2">
                 Save the combined changes as a new checkpoint on {target?.name}. The workspace keeps its current state, so restore the new checkpoint before saving more work to {target?.name}.
               </Typography>
@@ -224,9 +294,9 @@ export function CheckpointMergePreviewDialog({ projectId, branches, canSave, onC
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose} disabled={saving}>Close</Button>
-          <Button type="submit" variant={report?.merge?.contentHash && canSave ? 'outlined' : 'contained'}
+          <Button type="submit" variant={saveable ? 'outlined' : 'contained'}
             disabled={!source || !target || !baseId || busy}>Preview merge</Button>
-          {canSave && report?.merge?.contentHash && (
+          {saveable && (
             <Button variant="contained" onClick={apply} disabled={busy}>
               {saving ? 'Saving…' : 'Save merge checkpoint'}
             </Button>

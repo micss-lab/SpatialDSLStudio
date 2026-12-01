@@ -42,6 +42,8 @@ workspace.
 
 ## Phase 25 conflict resolution
 
+Implemented in [Phase 25](phase-25-merge-conflict-resolution.md).
+
 Extend the existing planner so users can choose the source or target version
 for each conflicting artifact or project setting. Preview the resolved graph
 and validate its dependencies and storage constraints. Bind the reviewed

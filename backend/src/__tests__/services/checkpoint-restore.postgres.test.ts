@@ -423,4 +423,76 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
     await expect(projectCheckpointBranchService.save(projectId, branch.id, saved.revision, owners[0]))
       .resolves.toMatchObject({ revision: saved.revision + 1 });
   });
+
+  it('saves a merge with a chosen version for each conflict and restores the result', async () => {
+    const projectId = await makeProject('Conflict workspace');
+    const metamodel = await makeMetamodel(projectId);
+    const floor = await prisma.model.create({
+      data: { name: 'Floor', projectId, userId: owners[0], metamodelId: metamodel.id, conformsToId: metamodel.id },
+    });
+    await prisma.testCase.create({
+      data: {
+        projectId, userId: owners[0], name: 'Floor check', type: 'attribute',
+        targetMetaClassId: 'rack', targetMetaClassName: 'Rack', modelId: floor.id,
+      },
+    });
+    const base = await projectCheckpointService.create(projectId, owners[0]);
+    const source = await projectCheckpointBranchService.create(projectId, base.id, 'Cleanup', owners[0]);
+    const target = await projectCheckpointBranchService.create(projectId, base.id, 'Layout', owners[0]);
+    await prisma.model.delete({ where: { id: floor.id } });
+    await prisma.studioProject.update({ where: { id: projectId }, data: { name: 'Cleanup name' } });
+    const incoming = await projectCheckpointBranchService.save(projectId, source.id, source.revision, owners[0]);
+    await projectCheckpointService.restore(projectId, base.id, base.contentHash);
+    await prisma.model.update({ where: { id: floor.id }, data: { name: 'Revised floor' } });
+    const plan = await prisma.diagram.create({ data: { name: 'Floor plan', projectId, userId: owners[0], modelId: floor.id } });
+    await prisma.studioProject.update({ where: { id: projectId }, data: { name: 'Layout name' } });
+    const destination = await projectCheckpointBranchService.save(projectId, target.id, target.revision, owners[0]);
+    const heads = [projectId, base.id, incoming.headCheckpoint.id, destination.headCheckpoint.id] as const;
+
+    const open = await projectCheckpointService.previewMerge(...heads);
+    expect(open.changes).toEqual(expect.arrayContaining([expect.objectContaining({
+      id: floor.id, disposition: 'conflict', source: { kind: 'removed', name: 'Floor' }, target: { kind: 'changed', name: 'Revised floor' },
+    })]));
+    expect(open.projectChanges).toMatchObject([{ field: 'name', disposition: 'conflict' }]);
+    expect(open.merge?.blocker).toMatch(/Choose the source or target version/);
+
+    const keepName = { field: 'name' as const, keep: 'target' as const };
+    const removal = await projectCheckpointService.previewMerge(...heads, {
+      artifacts: [{ type: 'model', id: floor.id, keep: 'source' }], project: [keepName],
+    });
+    expect(removal.missingDependencies).toEqual([{
+      artifact: { type: 'view', id: plan.id, name: 'Floor plan' }, dependency: { type: 'model', id: floor.id, name: 'Floor' },
+    }]);
+    expect(removal.merge).toEqual({ blocker: 'Missing dependencies prevent saving this merge.' });
+
+    const resolutions = { artifacts: [{ type: 'model' as const, id: floor.id, keep: 'target' as const }], project: [keepName] };
+    const resolved = await projectCheckpointService.previewMerge(...heads, resolutions);
+    expect(resolved.merge?.contentHash).toMatch(/^sha256:/);
+    await expect(projectCheckpointService.previewMerge(...heads, {
+      ...resolutions, artifacts: [...resolutions.artifacts, { type: 'view', id: plan.id, keep: 'source' }],
+    })).rejects.toMatchObject({ statusCode: 400 });
+
+    const request = {
+      sourceBranchId: source.id, baseCheckpointId: base.id, sourceCheckpointId: incoming.headCheckpoint.id,
+      targetCheckpointId: destination.headCheckpoint.id, confirmContentHash: resolved.merge!.contentHash!, resolutions,
+    };
+    await expect(projectCheckpointBranchService.applyMerge(projectId, target.id, { ...request, resolutions: undefined }, owners[0]))
+      .rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('Choose the source or target version') });
+    await expect(projectCheckpointBranchService.applyMerge(projectId, target.id, {
+      ...request, resolutions: { ...resolutions, project: [{ field: 'name', keep: 'source' }] },
+    }, owners[0])).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('no longer matches the preview') });
+
+    const merged = await projectCheckpointBranchService.applyMerge(projectId, target.id, request, owners[0]);
+    const checkpoint = await projectCheckpointService.get(projectId, merged.headCheckpoint.id);
+    expect(checkpoint.message).toContain('Kept 0 source and 2 target versions of conflicting edits.');
+    expect(checkpoint.manifest?.project.name).toBe('Layout name');
+    expect(checkpoint.manifest?.artifacts.find(artifact => artifact.type === 'test')?.dependencies)
+      .toEqual([{ type: 'model', id: floor.id }]);
+    expect((await prisma.projectCheckpointParent.findMany({ where: { projectId, checkpointId: checkpoint.id } }))
+      .map(edge => edge.parentCheckpointId).sort()).toEqual([incoming.headCheckpoint.id, destination.headCheckpoint.id].sort());
+
+    await projectCheckpointService.restore(projectId, checkpoint.id, checkpoint.contentHash);
+    expect((await projectCheckpointService.buildManifest(projectId)).contentHash).toBe(checkpoint.contentHash);
+    expect(await prisma.model.findUnique({ where: { id: floor.id } })).toMatchObject({ name: 'Revised floor' });
+  });
 });

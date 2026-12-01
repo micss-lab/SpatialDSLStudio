@@ -410,12 +410,18 @@ Base: `/api/projects/:projectId/lifecycle`
 - `POST /checkpoints` (body: optional `tag`, optional `message`)
 - `GET /checkpoints/:checkpointId`: one checkpoint including its manifest
 - `GET /checkpoints/:checkpointId/diff` (optional query: `against`)
-- `GET /checkpoints/merge-preview` accepts checkpoint IDs in `base`, `source`,
-  and `target`. It verifies the three stored snapshots and reports artifact
-  edits, project setting changes, competing edits, and missing dependencies.
-  Project readers can request a preview. `merge.contentHash` confirms a
-  saveable result. `merge.blocker` explains a blocked result and can include
+- `POST /checkpoints/merge-preview` accepts `baseCheckpointId`,
+  `sourceCheckpointId`, `targetCheckpointId`, and optional `resolutions`. It
+  verifies the three stored snapshots and reports artifact edits, project
+  setting changes, competing edits, and missing dependencies. Project readers
+  can request a preview. `merge.contentHash` confirms a saveable result.
+  `merge.blocker` explains a blocked result and can include
   `merge.recommendedBase` for a new preview.
+- `resolutions` chooses a version for competing edits:
+  `{ "artifacts": [{ "type", "id", "keep" }], "project": [{ "field", "keep" }] }`,
+  where `keep` is `source` or `target` and `field` is `name` or `description`.
+  Each applied choice appears as `resolution` on its change. A choice that
+  repeats or does not name a competing edit returns `400`.
 - `GET /checkpoints/:checkpointId/restore-preview` returns the diff from the
   current project to the checkpoint, plus the current and target project settings.
 - `POST /checkpoints/:checkpointId/restore-with-recovery` accepts
@@ -436,8 +442,8 @@ Base: `/api/projects/:projectId/lifecycle`
   returns `409` when the workspace does not include the branch head, for
   example after a merge advanced the head. Restoring the head clears this.
 - `POST /branches/:branchId/merge` accepts `sourceBranchId`,
-  `baseCheckpointId`, `sourceCheckpointId`, `targetCheckpointId`, and
-  `confirmContentHash` from the reviewed preview. It requires checkpoint creation
+  `baseCheckpointId`, `sourceCheckpointId`, `targetCheckpointId`,
+  `resolutions`, and `confirmContentHash` from the reviewed preview. It requires checkpoint creation
   access and returns the updated target branch. Blocked or stale previews return
   `409`.
 

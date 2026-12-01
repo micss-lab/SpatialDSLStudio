@@ -124,15 +124,20 @@ class ProjectCheckpointBranchService {
         }
 
         const { preview, manifest } = await projectCheckpointService.prepareMerge(
-          tx, projectId, review.baseCheckpointId, source.headCheckpointId, target.headCheckpointId
+          tx, projectId, review.baseCheckpointId, source.headCheckpointId, target.headCheckpointId, review.resolutions
         );
         if (!manifest) throw new ApiError(409, preview.merge?.blocker || 'This merge could not be saved.');
         if (manifest.contentHash !== review.confirmContentHash) {
           throw new ApiError(409, 'The merge no longer matches the preview. Preview it again.');
         }
 
+        const resolved = [...preview.changes, ...preview.projectChanges].filter(change => change.resolution);
+        const fromSource = resolved.filter(change => change.resolution === 'source').length;
+        const choices = resolved.length
+          ? ` Kept ${fromSource} source and ${resolved.length - fromSource} target versions of conflicting edits.`
+          : '';
         const merged = await projectCheckpointService.saveCheckpoint(tx, manifest, userId, {
-          message: `Merged ${source.name} (#${preview.source.sequence}) into ${target.name} (#${preview.target.sequence}) using checkpoint #${preview.base.sequence}.`,
+          message: `Merged ${source.name} (#${preview.source.sequence}) into ${target.name} (#${preview.target.sequence}) using checkpoint #${preview.base.sequence}.${choices}`,
         }, [target.headCheckpointId, source.headCheckpointId]);
         return tx.projectCheckpointBranch.update({
           where: { id: target.id, projectId, revision: target.revision },

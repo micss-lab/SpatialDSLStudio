@@ -47,6 +47,7 @@ inside the phase plans until run on the required software/hardware.
 | 22 | [Named checkpoint branches](phase-22-named-checkpoint-branches.md) | [x] |
 | 23 | [Three-way merge previews](phase-23-merge-previews.md) | [x] |
 | 24 | [Save clean branch merges and handover](phase-24-branch-merge-handover.md) | [x] |
+| 25 | [Merge conflict resolution](phase-25-merge-conflict-resolution.md) | [x] |
 
 ### Project scoping track
 

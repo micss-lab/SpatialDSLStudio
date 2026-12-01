@@ -371,7 +371,10 @@ it('previews conflicting branch edits against their common starting checkpoint',
   expect(dialog.getByText('Target · changed')).toBeInTheDocument();
   expect(dialog.getByText('Floor plan (view) depends on Warehouse model (model).')).toBeInTheDocument();
   expect(dialog.getByRole('link', { name: 'Target · Checkpoint #3' })).toHaveAttribute('href', '?checkpoint=checkpoint-3');
-  expect(lifecycleService.previewCheckpointMerge).toHaveBeenCalledWith(projectId, checkpoint.id, sourceHead.id, targetHead.id);
+  expect(lifecycleService.previewCheckpointMerge).toHaveBeenCalledWith(projectId, {
+    baseCheckpointId: checkpoint.id, sourceCheckpointId: sourceHead.id, targetCheckpointId: targetHead.id,
+    resolutions: { artifacts: [], project: [] },
+  });
 });
 
 it('requires an explicit common checkpoint when the selected branches have different starting points', async () => {
@@ -423,6 +426,71 @@ it('saves a reviewed clean merge as the new target branch head', async () => {
   expect(await branch.findByText('Head · Checkpoint #4')).toBeInTheDocument();
   expect(lifecycleService.applyCheckpointMerge).toHaveBeenCalledWith(projectId, target.id, {
     sourceBranchId: source.id, baseCheckpointId: checkpoint.id, sourceCheckpointId: sourceHead.id,
-    targetCheckpointId: targetHead.id, confirmContentHash: 'combined',
+    targetCheckpointId: targetHead.id, confirmContentHash: 'combined', resolutions: { artifacts: [], project: [] },
   });
+});
+
+it('saves a merge only after a previewed version is chosen for each conflict', async () => {
+  const sourceHead = { ...checkpoint, id: 'checkpoint-2', sequence: 2 };
+  const targetHead = { ...checkpoint, id: 'checkpoint-3', sequence: 3 };
+  const source = { id: 'source', name: 'Cleanup', revision: 2, baseCheckpoint: checkpoint, headCheckpoint: sourceHead };
+  const target = { id: 'target', name: 'Layout', revision: 2, baseCheckpoint: checkpoint, headCheckpoint: targetHead };
+  const floor = {
+    id: 'floor', name: 'Revised floor', type: 'model' as const, disposition: 'conflict' as const,
+    source: { kind: 'removed' as const, name: 'Floor' }, target: { kind: 'changed' as const, name: 'Revised floor' },
+  };
+  const projectName = { field: 'name' as const, disposition: 'conflict' as const, base: 'Warehouse', source: 'Cleanup name', target: 'Layout name' };
+  const report = { base: checkpoint, source: sourceHead, target: targetHead, missingDependencies: [] };
+  mockInitialSearch = '?tab=branches';
+  jest.mocked(lifecycleService.listCheckpoints).mockResolvedValue([targetHead, sourceHead, checkpoint]);
+  jest.mocked(lifecycleService.listCheckpointBranches).mockResolvedValue([source, target]);
+  jest.mocked(lifecycleService.previewCheckpointMerge)
+    .mockResolvedValueOnce({
+      ...report, changes: [floor], projectChanges: [projectName],
+      merge: { blocker: 'Choose the source or target version for each conflict, then preview again.' },
+    })
+    .mockResolvedValueOnce({
+      ...report, changes: [{ ...floor, resolution: 'source' }], projectChanges: [{ ...projectName, resolution: 'target' }],
+      missingDependencies: [{
+        artifact: { id: 'plan', name: 'Floor plan', type: 'view' }, dependency: { id: 'floor', name: 'Floor', type: 'model' },
+      }],
+      merge: { blocker: 'Missing dependencies prevent saving this merge.' },
+    })
+    .mockResolvedValueOnce({
+      ...report, changes: [{ ...floor, resolution: 'target' }], projectChanges: [{ ...projectName, resolution: 'target' }],
+      merge: { contentHash: 'resolved' },
+    });
+  jest.mocked(lifecycleService.applyCheckpointMerge).mockResolvedValue({ ...target, revision: 3 });
+
+  render(<ProjectHistoryPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Preview merge' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Preview branch merge' }));
+  await dialog.findByRole('combobox', { name: 'Base checkpoint' });
+  fireEvent.click(dialog.getByRole('button', { name: 'Preview merge' }));
+
+  expect(await dialog.findByText(/Choose the source or target version/)).toBeInTheDocument();
+  const floorChoice = within(dialog.getByRole('group', { name: 'Version of Revised floor to keep' }));
+  const nameChoice = within(dialog.getByRole('group', { name: 'Project name to keep' }));
+  fireEvent.click(floorChoice.getByRole('button', { name: 'Keep source' }));
+  fireEvent.click(nameChoice.getByRole('button', { name: 'Keep target' }));
+  expect(dialog.getByText('Preview the merge again to check the chosen versions.')).toBeInTheDocument();
+  fireEvent.click(dialog.getByRole('button', { name: 'Preview merge' }));
+
+  expect(await dialog.findByText('Floor plan (view) depends on Floor (model).')).toBeInTheDocument();
+  expect(dialog.getByText('Missing dependencies prevent saving this merge.')).toBeInTheDocument();
+  expect(dialog.queryByRole('button', { name: 'Save merge checkpoint' })).not.toBeInTheDocument();
+  expect(lifecycleService.previewCheckpointMerge).toHaveBeenLastCalledWith(projectId, expect.objectContaining({
+    resolutions: { artifacts: [{ type: 'model', id: 'floor', keep: 'source' }], project: [{ field: 'name', keep: 'target' }] },
+  }));
+
+  fireEvent.click(within(dialog.getByRole('group', { name: 'Version of Revised floor to keep' }))
+    .getByRole('button', { name: 'Keep target' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Preview merge' }));
+  fireEvent.click(await dialog.findByRole('button', { name: 'Save merge checkpoint' }));
+
+  await waitFor(() => expect(lifecycleService.applyCheckpointMerge).toHaveBeenCalledWith(projectId, target.id, {
+    sourceBranchId: source.id, baseCheckpointId: checkpoint.id, sourceCheckpointId: sourceHead.id,
+    targetCheckpointId: targetHead.id, confirmContentHash: 'resolved',
+    resolutions: { artifacts: [{ type: 'model', id: 'floor', keep: 'target' }], project: [{ field: 'name', keep: 'target' }] },
+  }));
 });

@@ -381,36 +381,42 @@ describe('checkpoint branch routes', () => {
   });
 });
 
-describe('GET /api/projects/:projectId/lifecycle/checkpoints/merge-preview', () => {
+describe('POST /api/projects/:projectId/lifecycle/checkpoints/merge-preview', () => {
   const path = `/api/projects/${projectId}/lifecycle/checkpoints/merge-preview`;
   const source = '6df42649-db72-4e03-8cfb-4418b7b391e6';
   const target = '7b260fc4-1f63-430f-bf95-34da097418f8';
-  const query = { base: checkpointId, source, target };
+  const review = { baseCheckpointId: checkpointId, sourceCheckpointId: source, targetCheckpointId: target };
+  const resolutions = {
+    artifacts: [{ type: 'model', id: 'model-1', keep: 'source' }],
+    project: [{ field: 'name', keep: 'target' }],
+  };
 
-  it('lets a project viewer preview the three scoped checkpoints', async () => {
+  it('lets a project viewer preview the three scoped checkpoints with chosen conflict versions', async () => {
     const preview = { base: { id: checkpointId }, source: { id: source }, target: { id: target }, changes: [] };
     projectCheckpointServiceMock.previewMerge.mockResolvedValue(preview);
-    const res = await request(buildApp('VIEWER')).get(path)
-      .set('Authorization', `Bearer ${makeToken()}`).query(query);
+    const res = await request(buildApp('VIEWER')).post(path)
+      .set('Authorization', `Bearer ${makeToken()}`).send({ ...review, resolutions });
 
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual(preview);
-    expect(projectCheckpointServiceMock.previewMerge).toHaveBeenCalledWith(projectId, checkpointId, source, target);
+    expect(projectCheckpointServiceMock.previewMerge).toHaveBeenCalledWith(projectId, checkpointId, source, target, resolutions);
   });
 
-  it('rejects a missing or repeated checkpoint parameter', async () => {
+  it('rejects a missing checkpoint or a choice other than source or target', async () => {
     const app = buildApp('VIEWER');
     const token = `Bearer ${makeToken()}`;
-    const missing = await request(app).get(path).set('Authorization', token).query({ source, target });
-    const repeated = await request(app).get(path).set('Authorization', token).query({ base: [checkpointId, source], source, target });
+    const missing = await request(app).post(path).set('Authorization', token).send({ ...review, baseCheckpointId: undefined });
+    const repeated = await request(app).post(path).set('Authorization', token).send({ ...review, sourceCheckpointId: [source, target] });
+    const both = await request(app).post(path).set('Authorization', token).send({
+      ...review, resolutions: { project: [{ field: 'name', keep: 'both' }] },
+    });
 
-    expect(missing.status).toBe(400);
-    expect(repeated.status).toBe(400);
+    expect([missing.status, repeated.status, both.status]).toEqual([400, 400, 400]);
     expect(projectCheckpointServiceMock.previewMerge).not.toHaveBeenCalled();
   });
 });
 
-it('requires checkpoint creation access and submits the reviewed checkpoint IDs and hash to the branch service', async () => {
+it('requires checkpoint creation access and submits the reviewed checkpoints, choices, and hash to the branch service', async () => {
   const targetId = '78e063f2-be74-47fc-9895-efb50c1f4fed';
   const path = `/api/projects/${projectId}/lifecycle/branches/${targetId}/merge`;
   const body = {
@@ -419,6 +425,7 @@ it('requires checkpoint creation access and submits the reviewed checkpoint IDs 
     sourceCheckpointId: '6df42649-db72-4e03-8cfb-4418b7b391e6',
     targetCheckpointId: 'cf5bd3af-8bf4-4969-9da9-19292cf6dd13',
     confirmContentHash: 'sha256:' + 'a'.repeat(64),
+    resolutions: { artifacts: [{ type: 'view', id: 'view-1', keep: 'target' }] },
   };
   const token = `Bearer ${makeToken()}`;
   const denied = await request(buildApp('VIEWER')).post(path).set('Authorization', token).send(body);
