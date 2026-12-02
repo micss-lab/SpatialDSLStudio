@@ -2,7 +2,6 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import './template-theme.css'; // Import the new template theme
-import App from './App';
 import reportWebVitals from './reportWebVitals';
 
 if (process.env.NODE_ENV === 'production') {
@@ -12,12 +11,20 @@ if (process.env.NODE_ENV === 'production') {
   console.warn = () => undefined;
 }
 
+// A shared AR link opens only the phone viewer, so phones skip loading the
+// rest of Studio and never need to sign in.
+const App = React.lazy(() => import('./App'));
+const PhoneViewerPage = React.lazy(() => import('./components/ar/PhoneViewerPage'));
+const phoneToken = /^\/ar\/([^/]+)\/?$/.exec(window.location.pathname)?.[1];
+
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
 );
 root.render(
   <React.StrictMode>
-    <App />
+    <React.Suspense fallback={null}>
+      {phoneToken ? <PhoneViewerPage token={decodeURIComponent(phoneToken)} /> : <App />}
+    </React.Suspense>
   </React.StrictMode>
 );
 

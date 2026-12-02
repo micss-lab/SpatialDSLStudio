@@ -373,6 +373,26 @@ files are served. Anything else answers `404`. The server reads the files from
 `MODEL_LIBRARY_DIR` (default `../examples/omniverse-assets`, relative to the
 backend's working folder).
 
+## AR scene link endpoints
+
+Create (signed in, project capability `codegen.execute`):
+
+- `POST /api/projects/:projectId/ar-shares` with
+  `{ "title": "...", "files": [{ "filename": "warehouse_ar.glb", "content": "<base64>" }, { "filename": "warehouse_ar.usdz", "content": "<base64>" }] }`.
+  Accepts one binary glTF 2.0 `.glb`, one uncompressed `.usdz` whose first file
+  is a USD layer, or both, each up to `MAX_FILE_SIZE`. Answers `201` with
+  `{ token, title, expiresAt, formats }`. The link expires after one hour.
+
+Open (public, no sign-in, `Cache-Control: no-store`):
+
+- `GET /api/ar-shares/:token`: `{ title, expiresAt, formats }`
+- `GET /api/ar-shares/:token/scene.glb` (`model/gltf-binary`)
+- `GET /api/ar-shares/:token/scene.usdz` (`model/vnd.usdz+zip`)
+
+An unknown token answers `404`; an expired one answers `410`. Only a SHA-256
+hash of each token is stored. The phone viewer page is `/ar/:token` in the web
+app.
+
 ## File storage endpoints
 
 Base: `/api/files`

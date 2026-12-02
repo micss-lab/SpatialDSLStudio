@@ -4,7 +4,7 @@
  */
 
 // Configuration - can be overridden via environment variables
-const API_BASE_URL = process.env.REACT_APP_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:3001/api' : '/api');
+export const API_BASE_URL = process.env.REACT_APP_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:3001/api' : '/api');
 
 if (!API_BASE_URL) {
   throw new Error('REACT_APP_API_URL is required for non-development environments');

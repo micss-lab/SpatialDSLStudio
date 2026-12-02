@@ -103,6 +103,8 @@ and a runnable simulation, from one web tool.
 - AR files of the warehouse at desk size: a `.usdz` for iPhone and iPad and a
   `.glb` for Android, generated in the browser or in a pipeline from the same
   layers and the 3D model library that ships with Studio.
+- View on phone: a 3D preview and a QR code that opens the scene on an Android
+  phone or iPhone through an expiring link, without signing in.
 
 ## What is missing, and why it matters
 
@@ -165,6 +167,9 @@ and a runnable simulation, from one web tool.
 26. **[AR package](plans/phase-26-ar-package.md).** Generate the warehouse as
     a `.usdz` for iPhone and iPad and a `.glb` for Android, at desk size, from
     the browser or a pipeline.
+27. **[View on phone](plans/phase-27-view-on-phone.md).** Preview the scene on
+    the laptop and scan a QR code to place it in the room on a phone, through a
+    link that expires after an hour.
 
 ## Suggested sequencing
 
@@ -234,8 +239,9 @@ only view, from a QR code, on Android and iPhone:
 26. **AR package, completed December 1, 2026.** The Smart Warehouse AR
     configuration writes a `.usdz` and a `.glb` at desk size, packed with the
     3D model files Studio now serves.
-27. **View on phone.** A 3D preview on the laptop and a QR code that opens an
-    expiring share link to a small phone viewer page.
+27. **View on phone, completed December 1, 2026.** A 3D preview on the
+    laptop and a QR code that opens an expiring link to a small phone viewer
+    page, without signing in.
 28. **AR replay.** A recorded run replayed on the phone as animated `.usdz` and
     `.glb` files.
 29. **Unity simulation.** A Unity project that builds the scene from the layout
@@ -287,6 +293,8 @@ MDE lifecycle track:
 AR and game-engine track:
 
 26. [x] [AR package](plans/phase-26-ar-package.md)
+    (completed December 1, 2026)
+27. [x] [View on phone](plans/phase-27-view-on-phone.md)
     (completed December 1, 2026)
 
 Roadmap phases 1 to 13 and their repository-verifiable checks are complete.

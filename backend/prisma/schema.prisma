@@ -89,6 +89,7 @@ model User {
   codegenProjects     CodeGenerationProject[]
   testCases           TestCase[]
   storedFiles         StoredFile[]
+  arShares            ArShare[]
   viewpoints          Viewpoint[]
 
   // Project ownership and membership. Resource userId fields remain as
@@ -139,6 +140,7 @@ model StudioProject {
   codegenProjects     CodeGenerationProject[]
   testCases           TestCase[]
   storedFiles         StoredFile[]
+  arShares            ArShare[]
   checkpoints         ProjectCheckpoint[]
   checkpointBranches  ProjectCheckpointBranch[]
   workspace           ProjectWorkspace?
@@ -670,8 +672,32 @@ model StoredFile {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  glbShares  ArShare[] @relation("ArShareGlb")
+  usdzShares ArShare[] @relation("ArShareUsdz")
+
   @@index([projectId])
   @@map("stored_files")
+}
+
+// A link that opens one generated AR scene on a phone without sign-in. The
+// files are stored without a project so checkpoints neither copy nor restore them.
+model ArShare {
+  id          String        @id @default(uuid())
+  tokenHash   String        @unique @map("token_hash")
+  title       String
+  projectId   String        @map("project_id")
+  project     StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdById String        @map("created_by_id")
+  createdBy   User          @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  glbFileId   String?       @map("glb_file_id")
+  glbFile     StoredFile?   @relation("ArShareGlb", fields: [glbFileId], references: [id], onDelete: Cascade)
+  usdzFileId  String?       @map("usdz_file_id")
+  usdzFile    StoredFile?   @relation("ArShareUsdz", fields: [usdzFileId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime      @map("expires_at")
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  @@index([expiresAt])
+  @@map("ar_shares")
 }
 
 enum FileType {

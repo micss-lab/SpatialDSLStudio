@@ -61,4 +61,21 @@ describe('GeneratedFilesTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download warehouse_ar.usdz' }));
     expect(onDownloadFile).toHaveBeenCalledWith(packed);
   });
+
+  it('offers View on phone only when the page passes a handler', () => {
+    const file = { filename: 'warehouse_ar.glb', content: 'AAAA', kind: 'packed' as const };
+    const onViewOnPhone = jest.fn();
+    const { rerender } = render(
+      <GeneratedFilesTab files={[file]} selectedIndex={0} onSelectFile={jest.fn()}
+        onDownloadFile={jest.fn()} onDownloadAll={jest.fn()} />
+    );
+    expect(screen.queryByRole('button', { name: 'View on phone' })).not.toBeInTheDocument();
+
+    rerender(
+      <GeneratedFilesTab files={[file]} selectedIndex={0} onSelectFile={jest.fn()}
+        onDownloadFile={jest.fn()} onDownloadAll={jest.fn()} onViewOnPhone={onViewOnPhone} />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'View on phone' }));
+    expect(onViewOnPhone).toHaveBeenCalled();
+  });
 });

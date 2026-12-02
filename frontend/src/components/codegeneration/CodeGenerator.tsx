@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Box, Paper, Typography, TextField, Select, MenuItem, FormControl, InputLabel, Button, Dialog, DialogTitle, DialogContent, DialogActions, Divider, IconButton, Tabs, Tab, CircularProgress } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
@@ -18,11 +18,12 @@ import { ProjectsTab } from './components/ProjectsTab';
 import { ExampleTemplatesTab } from './components/ExampleTemplatesTab';
 import { GeneratedFilesTab } from './components/GeneratedFilesTab';
 import { TemplateOutputOptions } from './components/TemplateOutputOptions';
+import { ViewOnPhoneDialog } from './components/ViewOnPhoneDialog';
 import { useProjectManagement } from './hooks/useProjectManagement';
 import { useTemplateManagement } from './hooks/useTemplateManagement';
 
 const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
-  const { can } = useProject();
+  const { can, project: studioProject } = useProject();
   const canCreate = can('codegen.author');
   const canDelete = can('codegen.author');
   const canGenerate = can('codegen.execute');
@@ -42,6 +43,15 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
   const [activeTab, setActiveTab] = useState(0);
   const [selectedFileIndex, setSelectedFileIndex] = useState<number | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [phoneDialogOpen, setPhoneDialogOpen] = useState(false);
+  const [generatedModelName, setGeneratedModelName] = useState('');
+  const phoneFiles = useMemo(() => {
+    const scenes = generatedCode.filter(file => file.kind === 'packed' && /\.(glb|usdz)$/.test(file.filename));
+    const first = scenes[0];
+    if (!first) return [];
+    const base = first.filename.replace(/\.(glb|usdz)$/, '');
+    return scenes.filter(file => file.filename.replace(/\.(glb|usdz)$/, '') === base);
+  }, [generatedCode]);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [selectedProjectForSharing, setSelectedProjectForSharing] = useState<CodeGenerationProject | null>(null);
   
@@ -185,6 +195,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
       );
 
       setGeneratedCode(results);
+      setGeneratedModelName(selectedModel.name);
       setSelectedFileIndex(results.length > 0 ? 0 : null);
       setActiveTab(2); // Switch to Generated Files tab
     } catch (error) {
@@ -315,6 +326,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
             onSelectFile={setSelectedFileIndex}
             onDownloadFile={downloadGeneratedFile}
             onDownloadAll={downloadAllFilesAsZip}
+            onViewOnPhone={canGenerate && phoneFiles.length > 0 ? () => setPhoneDialogOpen(true) : undefined}
           />
         </TabPanel>
       </Paper>
@@ -533,6 +545,11 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {phoneDialogOpen && (
+        <ViewOnPhoneDialog projectId={studioProject.id} title={generatedModelName} files={phoneFiles}
+          onClose={() => setPhoneDialogOpen(false)} />
+      )}
 
       {/* Share Dialog */}
       {selectedProjectForSharing && (

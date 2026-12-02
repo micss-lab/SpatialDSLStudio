@@ -16,6 +16,7 @@ import roleRequestRoutes from './roleRequest.routes';
 import interoperabilityRoutes from './interoperability.routes';
 import projectRoutes from './project.routes';
 import modelLibraryRoutes from './model-library.routes';
+import arShareRoutes from './ar-share.routes';
 
 const router = Router();
 
@@ -30,6 +31,9 @@ router.get('/health', (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// Shared AR scenes open on a phone without signing in
+router.use('/ar-shares', arShareRoutes);
 
 // Protected routes (authentication required)
 router.use('/epackages', authenticate, epackageRoutes);

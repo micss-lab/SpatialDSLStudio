@@ -167,7 +167,10 @@ Generated Files tab provides:
 - single-file download
 - bulk ZIP download
 
-Packed files download as their original bytes, alone or inside the ZIP.
+Packed files download as their original bytes, alone or inside the ZIP. When
+the files include a `.glb` or `.usdz` scene, **View on phone** shows a 3D
+preview and a QR code that opens the scene on a phone; see
+[View the Warehouse in AR](view-in-ar.md#view-on-your-phone).
 
 ## Edit, delete, and share projects
 
