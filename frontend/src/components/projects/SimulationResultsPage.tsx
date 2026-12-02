@@ -5,6 +5,7 @@ import {
   CircularProgress, Container, MenuItem, Paper, Stack, TextField, Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { ArReplayDialog } from './ArReplayDialog';
 import { useProject } from '../../contexts/ProjectContext';
 import { Model } from '../../models/types';
 import { diagramService, viewValidationService } from '../../services/diagram';
@@ -160,9 +161,11 @@ export function SimulationResultsPage() {
   const [listError, setListError] = useState('');
   const [reportError, setReportError] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const [replayOpen, setReplayOpen] = useState(false);
   const selectedId = params.get('report') || saved?.[0]?.id;
   const selection = saved?.find(item => item.id === selectedId);
   const currentReport = loaded?.id === selectedId ? loaded?.report : undefined;
+  const reportModel = selection ? modelService.getModelById(selection.metadata.modelId) : undefined;
 
   useEffect(() => {
     let active = true;
@@ -261,14 +264,24 @@ export function SimulationResultsPage() {
         {saved === null && !listError && <CircularProgress size={24} aria-label="Loading simulation reports" />}
         {saved?.length === 0 && <Typography color="text.secondary">No simulation reports have been imported into this project.</Typography>}
         {saved && saved.length > 0 && (
-          <TextField select size="small" label="Saved report" value={selection?.id || ''}
-            onChange={event => setParams({ report: event.target.value })} sx={{ maxWidth: 480 }}>
-            {saved.map(item => (
-              <MenuItem key={item.id} value={item.id}>
-                {item.filename} · {item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Just imported'}
-              </MenuItem>
-            ))}
-          </TextField>
+          <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} alignItems={{ sm: 'center' }}>
+            <TextField select size="small" label="Saved report" value={selection?.id || ''}
+              onChange={event => setParams({ report: event.target.value })} sx={{ maxWidth: 480, flex: 1 }}>
+              {saved.map(item => (
+                <MenuItem key={item.id} value={item.id}>
+                  {item.filename} · {item.createdAt ? new Date(item.createdAt).toLocaleString() : 'Just imported'}
+                </MenuItem>
+              ))}
+            </TextField>
+            {selection && currentReport && reportModel && can('codegen.execute') && (
+              <Button variant="outlined" onClick={() => setReplayOpen(true)}>Download AR replay</Button>
+            )}
+          </Stack>
+        )}
+        {replayOpen && selection && currentReport && reportModel && (
+          <ArReplayDialog projectId={project.id} report={currentReport} model={reportModel}
+            metamodel={metamodelService.getMetamodelById(reportModel.conformsTo || reportModel.metamodelId)}
+            savedIds={selection.metadata.elementIds} canShare={can('codegen.execute')} onClose={() => setReplayOpen(false)} />
         )}
         {saved && selectedId && !selection && <Alert severity="warning">This report is unavailable in the current project.</Alert>}
         {reportError && <Alert severity="error" action={<Button onClick={() => setRefresh(value => value + 1)}>Retry</Button>}>{reportError}</Alert>}

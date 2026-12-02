@@ -1,6 +1,6 @@
 # Evaluation scripts
 
-Four unattended scripts measure SpatialDSL Studio without a browser, an HTTP
+Five unattended scripts measure SpatialDSL Studio without a browser, an HTTP
 server, or a database. All call the backend engines in-process and write their
 results to `benchmarks/results/` (git-ignored).
 
@@ -153,3 +153,22 @@ report 154 model parts and a scene of about 0.80 × 0.06 × 0.60 m at the defaul
 Outputs: `results/ar-package.json`, `results/ar-package.md`, and the generated
 files in `results/ar-package/`. Expected runtime: about 5 seconds on an M2 Mac,
 most of it compiling the RealityKit check.
+
+## AR replay
+
+```bash
+cd benchmarks && npm run ar-replay                       # results/twin-loop/clean/observations.jsonl
+cd benchmarks && npm run ar-replay -- <observations.jsonl>
+```
+
+Plays a run recording of the bundled Smart Warehouse model over the Smart
+Warehouse AR scene and writes `warehouse_replay.usdz` and
+`warehouse_replay.glb`. Every element that moved is resampled to 30 frames per
+second. The script checks the `.usdz` with `usdchecker --arkit --strict` and in
+RealityKit, where every moving element must carry its own clip as long as the
+run, and the `.glb` with the Khronos glTF validator, which must find one
+animation. Run `npm run twin-loop` first for the default recording.
+
+Outputs: `results/ar-replay.json`, `results/ar-replay.md`, and the files in
+`results/ar-replay/`. Expected runtime: about 5 seconds.
+
