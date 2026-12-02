@@ -2,6 +2,7 @@ import warehouseModel from '../examples/data/smart-warehouse-model.json';
 import warehouseMetamodel from '../examples/data/smart-warehouse-metamodel.json';
 import { Metamodel, Model, ModelElement, Position3D, ValidationIssue } from '../models/types';
 import { apiClient } from './core';
+import { RunRecording } from './codegeneration/packaging/replay';
 
 interface ReportElement {
   elementId: string;
@@ -151,6 +152,35 @@ export function resolveSimulationElementId(
   const classIds = new Set(metamodel.classes.filter(metaClass => metaClass.name === trace.className).map(metaClass => metaClass.id));
   const matches = model.elements.filter(element => classIds.has(element.modelElementId) && elementName(element) === trace.elementName);
   return matches.length === 1 ? matches[0].id : undefined;
+}
+
+/** The model element a run recording's element ID stands for in this project. */
+export function resolveRecordedElementId(
+  report: SimulationReport, recordedId: string, model: Model, metamodel?: Metamodel, savedIds?: Record<string, string>
+): string | undefined {
+  const original = warehouseModel.elements.find(element => element.id === recordedId);
+  const className = warehouseMetamodel.classes.find(metaClass => metaClass.id === original?.modelElementId)?.name;
+  const trace: ReportElement = {
+    elementId: recordedId,
+    elementName: original ? elementName(original) : recordedId,
+    className: className || '',
+    prim: '',
+  };
+  return resolveSimulationElementId(report, trace, model, metamodel, savedIds);
+}
+
+/** Why a run recording is not the run a report was made from, or undefined when it is. */
+export function recordingMismatch(report: SimulationReport, recording: RunRecording): string | undefined {
+  const times = Array.from(new Set(recording.samples.map(sample => sample.t)));
+  const durationS = times.reduce((most, time) => Math.max(most, time), -Infinity)
+    - times.reduce((least, time) => Math.min(least, time), Infinity);
+  const { observation } = report.provenance;
+  if (recording.header.source !== observation.source || times.length !== observation.samples
+    || Math.abs(durationS - observation.durationS) > 1e-6) {
+    return `This recording (${recording.header.source || 'unknown source'}, ${times.length} samples over ${durationS} s) `
+      + `is not the run this report was made from (${observation.source}, ${observation.samples} samples over ${observation.durationS} s).`;
+  }
+  return undefined;
 }
 
 const filesEndpoint = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/files`;

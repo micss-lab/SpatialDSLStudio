@@ -29,6 +29,7 @@ export interface ComposedStage {
   prims: ComposedPrim[];
   upAxis: 'Y' | 'Z';
   metersPerUnit: number;
+  timeCodesPerSecond: number;
   defaultPrim?: string;
 }
 
@@ -179,13 +180,14 @@ export const composeStage = (rootPath: string, readLayer: (path: string) => stri
     from: '/',
     to: '/',
   })), 0);
-  const { upAxis, metersPerUnit, defaultPrim } = rootLayer.metadata;
+  const { upAxis, metersPerUnit, timeCodesPerSecond, defaultPrim } = rootLayer.metadata;
   return {
     rootLayer,
     layers,
     prims,
     upAxis: upAxis === 'Z' ? 'Z' : 'Y',
     metersPerUnit: typeof metersPerUnit === 'number' ? metersPerUnit : 0.01,
+    timeCodesPerSecond: typeof timeCodesPerSecond === 'number' && timeCodesPerSecond > 0 ? timeCodesPerSecond : 24,
     ...(typeof defaultPrim === 'string' ? { defaultPrim } : {}),
   };
 };

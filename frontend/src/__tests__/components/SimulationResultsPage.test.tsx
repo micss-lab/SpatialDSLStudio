@@ -73,6 +73,7 @@ it('imports a warehouse report, displays its sampled poses, and links to the rem
   expect(screen.getByText('Observed at 20 s')).toBeInTheDocument();
   expect(screen.getByText(/X 12800 mm/)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Locate in 3D' })).toHaveAttribute('href', `/projects/${projectId}/views/${view.id}?mode=3d&element=${rack.id}`);
+  expect(screen.getByRole('button', { name: 'Download AR replay' })).toBeInTheDocument();
   expect(list).toHaveBeenCalledWith(projectId);
   expect(store).toHaveBeenCalledWith(projectId, file, report, model, metamodel);
   expect(read).toHaveBeenCalledWith(projectId, 'saved-report');

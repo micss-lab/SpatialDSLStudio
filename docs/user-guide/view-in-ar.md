@@ -48,6 +48,34 @@ Phones allow the camera and AR only on secure (`https://`) pages, so show scenes
 from the live Studio site. A copy of Studio running on a laptop
 (`http://localhost`) cannot be reached securely from a phone.
 
+## Replay a recorded run
+
+A recorded simulation run (from the stand-in simulator, Isaac Sim or any
+simulator that writes Studio's run recording) can play back in AR: the robots
+drive their recorded routes on your desk. It is a replay, not a live
+simulation; you can watch it and walk around it, but nothing reacts to you.
+
+1. In **Simulation Results**, import and save the run's report, then select it.
+2. Choose **Download AR replay**, then **Choose run recording** and pick the
+   `observations.jsonl` the report was made from. The report itself keeps only
+   what differed from the design, so the replay needs the full recording.
+   Studio refuses a recording of a different run.
+3. Studio generates the project's AR configuration and plays every element
+   that moved in the run over it, resampled to 30 frames per second. Download
+   `warehouse_replay.usdz` and `warehouse_replay.glb`, or choose **View on
+   phone** for a QR code.
+
+The project needs a generator configuration that packs an AR scene, such as
+Smart Warehouse AR. Elements are matched to the recording by their model
+element, so projects made from the starter replay recordings of the bundled
+example. On iPhone the replay loops in AR Quick Look; Apple shows a timeline
+slider for clips of 10 seconds or more on some iOS versions. On Android, Scene
+Viewer and the phone page play the one animation that holds every moving
+element.
+
+From the command line, `npm run ar-replay -- <observations.jsonl>` in
+`benchmarks/` makes the same files for a recording of the bundled example.
+
 ## Open the files on a device
 
 - **iPhone or iPad:** send `warehouse_ar.usdz` to the device (AirDrop, Files or
@@ -114,3 +142,5 @@ every generated file with a **Download** button. See the
 | QR code | A square barcode that the phone camera turns into a link |
 | Scene Viewer | Google's built-in viewer that places a 3D file in the room on Android |
 | WebXR | A browser standard that lets a web page run AR itself, without a separate app |
+| Run recording | The `observations.jsonl` file a simulator writes: every element's position over time during one run |
+| Replay | AR files in which the recorded elements move along their recorded routes |

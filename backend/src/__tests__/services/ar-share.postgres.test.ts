@@ -71,7 +71,8 @@ describeWithDatabase('AR share links on PostgreSQL', () => {
     expect((await arShareService.readFile(first.token, 'usdz', now)).data).toEqual(usdz());
     expect((await arShareService.readFile(second.token, 'glb', now)).filename).toBe('other.glb');
     await expect(arShareService.readFile(second.token, 'usdz', now)).rejects.toMatchObject({ statusCode: 404 });
-    await expect(arShareService.describe(`${first.token.slice(0, 31)}x`, now)).rejects.toMatchObject({ statusCode: 404 });
+    const otherToken = `${first.token.slice(0, 31)}${first.token.endsWith('x') ? 'y' : 'x'}`;
+    await expect(arShareService.describe(otherToken, now)).rejects.toMatchObject({ statusCode: 404 });
     expect(await prisma.arShare.count({ where: { tokenHash: first.token } })).toBe(0);
 
     const checkpoint = await projectCheckpointService.create(projectId, userId);

@@ -1,6 +1,6 @@
 import { concatBytes, utf8Encode } from './bytes';
 import { ComposedPrim, ComposedStage, findPrim } from './usd-stage';
-import { Matrix4, axisRotationMatrix, decomposeTrs, identityMatrix, localTransform, multiplyMatrices, propertyValueAt, scaleMatrix } from './usd-xform';
+import { Matrix4, axisRotationMatrix, decomposeTrs, identityMatrix, localTransform, multiplyMatrices, propertyValueAt, scaleMatrix, transformSampleTimes } from './usd-xform';
 import { UsdValue } from './usda';
 
 type Shape = 'cube' | 'sphere' | 'cylinder' | 'cone';
@@ -185,13 +185,13 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
   const meshIndex = new Map<string, number>();
   const geometryAccessors = new Map<Shape, { position: number; normal: number; indices: number }>();
 
-  const addView = (bytes: Uint8Array, target: number): number => {
+  const addView = (bytes: Uint8Array, target?: number): number => {
     const padding = (4 - (binaryLength % 4)) % 4;
     if (padding) {
       binary.push(new Uint8Array(padding));
       binaryLength += padding;
     }
-    bufferViews.push({ buffer: 0, byteOffset: binaryLength, byteLength: bytes.length, target });
+    bufferViews.push({ buffer: 0, byteOffset: binaryLength, byteLength: bytes.length, ...(target ? { target } : {}) });
     binary.push(bytes);
     binaryLength += bytes.length;
     return bufferViews.length - 1;
@@ -278,6 +278,8 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
     return nodes.length - 1;
   };
 
+  const animated: Array<{ node: number; prim: ComposedPrim; times: number[] }> = [];
+
   const visit = (prim: ComposedPrim, inheritedBinding: string | undefined): number | undefined => {
     if (!prim.defined || prim.abstract) return undefined;
     const type = prim.typeName || '';
@@ -293,21 +295,77 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
       .map(child => visit(child, binding))
       .filter((index): index is number => index !== undefined);
     const local = localTransform(prim);
+    const times = transformSampleTimes(prim);
+    const withMotion = (node: number): number => {
+      if (times.length > 1) animated.push({ node, prim, times });
+      return node;
+    };
     const shape = SHAPES[type];
     if (!shape) {
       if (children.length === 0) return undefined;
-      return addNode({ name: prim.name, ...trsFields(local, prim.path), children });
+      return withMotion(addNode({ name: prim.name, ...trsFields(local, prim.path), children }));
     }
     const mesh = meshFor(shape, materialFor(surfaceFactors(prim, binding)));
     const shaped = multiplyMatrices(local, shapeMatrix(prim, shape));
-    if (children.length === 0 && decomposeTrs(shaped)) {
+    if (children.length === 0 && times.length <= 1 && decomposeTrs(shaped)) {
       return addNode({ name: prim.name, mesh, ...trsFields(shaped, prim.path) });
     }
     const shapeNode = addNode({ name: `${prim.name}_shape`, mesh, ...trsFields(shapeMatrix(prim, shape), prim.path) });
-    return addNode({ name: prim.name, ...trsFields(local, prim.path), children: [shapeNode, ...children] });
+    return withMotion(addNode({ name: prim.name, ...trsFields(local, prim.path), children: [shapeNode, ...children] }));
+  };
+
+  const addAnimation = (): Record<string, unknown> | undefined => {
+    if (animated.length === 0) return undefined;
+    const channels: Array<Record<string, unknown>> = [];
+    const samplers: Array<Record<string, unknown>> = [];
+    const inputs = new Map<string, number>();
+    const floatAccessor = (values: number[], type: 'SCALAR' | 'VEC3' | 'VEC4', bounds = false): number => {
+      const data = Float32Array.from(values);
+      accessors.push({
+        bufferView: addView(new Uint8Array(data.buffer)),
+        componentType: 5126,
+        count: values.length / { SCALAR: 1, VEC3: 3, VEC4: 4 }[type],
+        type,
+        ...(bounds ? { min: [Math.min(...Array.from(data))], max: [Math.max(...Array.from(data))] } : {}),
+      });
+      return accessors.length - 1;
+    };
+    animated.forEach(({ node, prim, times }) => {
+      const key = times.join(',');
+      let input = inputs.get(key);
+      if (input === undefined) {
+        input = floatAccessor(times.map(time => time / stage.timeCodesPerSecond), 'SCALAR', true);
+        inputs.set(key, input);
+      }
+      const poses = times.map(time => {
+        const trs = decomposeTrs(localTransform(prim, time));
+        if (!trs) throw new Error(`${prim.path} has a skewed transform at time ${time}, which glTF cannot store`);
+        return trs;
+      });
+      // Neighbouring rotations must lie in the same hemisphere for linear interpolation to take the short way.
+      poses.forEach((pose, index) => {
+        const previous = poses[index - 1]?.rotation;
+        if (previous && pose.rotation.reduce((dot, value, axis) => dot + value * previous[axis], 0) < 0) {
+          pose.rotation = pose.rotation.map(value => -value) as typeof pose.rotation;
+        }
+      });
+      const tracks: Array<['translation' | 'rotation' | 'scale', number[][], 'VEC3' | 'VEC4']> = [
+        ['translation', poses.map(pose => pose.translation), 'VEC3'],
+        ['rotation', poses.map(pose => pose.rotation), 'VEC4'],
+        ['scale', poses.map(pose => pose.scale), 'VEC3'],
+      ];
+      tracks.forEach(([path, values, type]) => {
+        const varies = values.some(value => value.some((item, axis) => Math.abs(item - values[0][axis]) > 1e-9));
+        if (path === 'scale' && !varies) return;
+        samplers.push({ input, output: floatAccessor(values.flat(), type), interpolation: 'LINEAR' });
+        channels.push({ sampler: samplers.length - 1, target: { node, path } });
+      });
+    });
+    return { name: 'Recorded run', channels, samplers };
   };
 
   const roots = stage.prims.map(prim => visit(prim, undefined)).filter((index): index is number => index !== undefined);
+  const animation = addAnimation();
   const zUpRotation = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2];
   const scale = stage.metersPerUnit;
   const stageRoot = addNode({
@@ -325,7 +383,9 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
     scene: 0,
     scenes: [{ name: stage.defaultPrim || 'Scene', nodes: [stageRoot] }],
     nodes,
-    ...(meshes.length ? { meshes, materials, accessors, bufferViews, buffers: [{ byteLength: binaryLength }] } : {}),
+    ...(meshes.length ? { meshes, materials } : {}),
+    ...(animation ? { animations: [animation] } : {}),
+    ...(binaryLength ? { accessors, bufferViews, buffers: [{ byteLength: binaryLength }] } : {}),
   };
 
   const pad = (bytes: Uint8Array, fill: number): Uint8Array => {

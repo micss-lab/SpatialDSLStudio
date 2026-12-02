@@ -74,6 +74,7 @@ const PhoneViewerPage: React.FC<PhoneViewerPageProps> = ({ token }) => {
         alt={share.title}
         ar
         ar-modes="webxr scene-viewer quick-look"
+        autoplay
         camera-controls
         touch-action="pan-y"
         shadow-intensity="1"

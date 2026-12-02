@@ -65,6 +65,7 @@ export const ViewOnPhoneDialog: React.FC<ViewOnPhoneDialogProps> = ({ projectId,
                 src={previewUrl}
                 alt={`3D preview of ${title}`}
                 camera-controls
+                autoplay
                 auto-rotate
                 shadow-intensity="1"
                 style={{ width: '100%', height: '100%', minHeight: 360 }}

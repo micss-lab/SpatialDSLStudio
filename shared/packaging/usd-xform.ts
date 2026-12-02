@@ -107,6 +107,15 @@ const opMatrix = (prim: ComposedPrim, opName: string, time?: number): Matrix4 =>
   throw new Error(`${context} is a transform operation Studio cannot read yet`);
 };
 
+/** The sorted time codes at which any of the prim's transform operations is sampled. */
+export const transformSampleTimes = (prim: ComposedPrim): number[] => {
+  const order = propertyValueAt(prim.properties.xformOpOrder);
+  if (!Array.isArray(order)) return [];
+  const times = new Set<number>();
+  order.forEach(op => prim.properties[String(op)]?.timeSamples?.forEach(sample => times.add(sample.time)));
+  return Array.from(times).sort((left, right) => left - right);
+};
+
 /** The prim's local transform from its xformOpOrder. */
 export const localTransform = (prim: ComposedPrim, time?: number): Matrix4 => {
   const order = propertyValueAt(prim.properties.xformOpOrder);

@@ -11,6 +11,7 @@ declare module 'react' {
         'ar-modes'?: string;
         'camera-controls'?: boolean;
         'auto-rotate'?: boolean;
+        autoplay?: boolean;
         'shadow-intensity'?: string;
         'touch-action'?: string;
       };
