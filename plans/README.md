@@ -54,6 +54,7 @@ inside the phase plans until run on the required software/hardware.
 | Phase | Plan | Status |
 | --- | --- | --- |
 | 26 | [AR package](phase-26-ar-package.md) | [x] |
+| 27 | [View on phone](phase-27-view-on-phone.md) | [x] |
 
 ### Project scoping track
 

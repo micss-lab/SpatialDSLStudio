@@ -14,6 +14,7 @@ import {
   Button
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
+import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
 import CodeMirror from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import { okaidia } from '@uiw/codemirror-theme-okaidia';
@@ -25,6 +26,8 @@ interface GeneratedFilesTabProps {
   onSelectFile: (index: number) => void;
   onDownloadFile: (file: CodeGenerationResult) => void;
   onDownloadAll: (files: CodeGenerationResult[]) => void;
+  /** Shown when the files include a packed AR scene the user may share. */
+  onViewOnPhone?: () => void;
 }
 
 const PACKED_DESCRIPTIONS: Record<string, string> = {
@@ -62,7 +65,8 @@ export const GeneratedFilesTab: React.FC<GeneratedFilesTabProps> = ({
   selectedIndex,
   onSelectFile,
   onDownloadFile,
-  onDownloadAll
+  onDownloadAll,
+  onViewOnPhone
 }) => {
   if (files.length === 0) {
     return (
@@ -75,6 +79,11 @@ export const GeneratedFilesTab: React.FC<GeneratedFilesTabProps> = ({
   return (
     <Box sx={{ display: 'flex', height: '100%', flexDirection: 'column' }}>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+        {onViewOnPhone && (
+          <Button variant="contained" startIcon={<PhoneIphoneIcon />} onClick={onViewOnPhone} sx={{ mr: 2 }}>
+            View on phone
+          </Button>
+        )}
         <Button
           variant="outlined"
           startIcon={<DownloadIcon />}

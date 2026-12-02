@@ -14,6 +14,7 @@ import fileRoutes from './file.routes';
 import interoperabilityRoutes from './interoperability.routes';
 import lifecycleRoutes from './lifecycle.routes';
 import pipelineRoutes from './pipeline.routes';
+import { projectArShareRouter } from './ar-share.routes';
 
 const router = Router({ mergeParams: true });
 router.use(authenticate);
@@ -168,5 +169,6 @@ router.use('/:projectId/files', requireProjectAccess, fileRoutes);
 router.use('/:projectId/interoperability', requireProjectAccess, interoperabilityRoutes);
 router.use('/:projectId/lifecycle', requireProjectAccess, lifecycleRoutes);
 router.use('/:projectId/pipelines', requireProjectAccess, pipelineRoutes);
+router.use('/:projectId/ar-shares', requireProjectAccess, projectArShareRouter);
 
 export default router;

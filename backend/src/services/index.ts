@@ -16,3 +16,4 @@ export { projectCheckpointBranchService } from './lifecycle/project-checkpoint-b
 export { metamodelEvolutionService } from './lifecycle/metamodel-evolution.service';
 export { headlessPipelineService } from './pipeline/headless-pipeline.service';
 export { modelLibraryService } from './model-library.service';
+export { arShareService } from './ar-share.service';

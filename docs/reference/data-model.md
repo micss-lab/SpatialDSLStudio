@@ -236,6 +236,22 @@ Key fields:
 - `metadata` (JSON)
 - `userId`
 
+### ArShare
+
+A link that opens one generated AR scene on a phone without signing in.
+
+Key fields:
+
+- `tokenHash` (SHA-256 of the link token; the token itself is not stored)
+- `title`, `projectId`, `createdById`
+- optional `glbFileId`, `usdzFileId` (StoredFile rows with no project, so
+  project checkpoints neither copy nor restore them; marked
+  `metadata.purpose = "ar-share"`)
+- `expiresAt` (one hour after creation)
+
+Making a new link deletes expired links with their files, and scene files left
+behind when a project was deleted.
+
 ## Enums and domain vocabulary
 
 - `UserRole`: ADMIN, DSL_DESIGNER, MODELER, VIEWER (platform-wide)

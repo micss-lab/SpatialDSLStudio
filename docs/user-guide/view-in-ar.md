@@ -28,13 +28,33 @@ design; they do not simulate it, so nothing moves.
 4. Select a packed file to see the files it was built from, then choose
    **Download**. **Download All** puts all five files in one ZIP.
 
+## View on your phone
+
+1. After **Generate Code**, choose **View on phone** in the **Generated Files**
+   tab. The dialog shows a 3D preview you can turn with the mouse, and a QR code.
+2. Scan the QR code with the phone's camera and open the link. The phone shows
+   only this scene; it needs no Studio account and no sign-in.
+3. Tap **View in your room** and point the camera at a desk or the floor.
+   - **iPhone and iPad** open the `.usdz` in AR Quick Look.
+   - **Android phones** start AR in Chrome, or open Google's Scene Viewer. The
+     phone needs Google Play Services for AR (listed in the Play Store as
+     "Google Play Services for AR").
+
+The link stops working one hour after it was made; make a new QR code for
+another demo. Each link opens only the scene it was made for. Making a link
+needs the right to generate code in the project, so viewers cannot make one.
+
+Phones allow the camera and AR only on secure (`https://`) pages, so show scenes
+from the live Studio site. A copy of Studio running on a laptop
+(`http://localhost`) cannot be reached securely from a phone.
+
 ## Open the files on a device
 
 - **iPhone or iPad:** send `warehouse_ar.usdz` to the device (AirDrop, Files or
   Mail) and tap it. AR Quick Look opens it. Choose **AR**, point the camera at a
   desk or the floor, and the warehouse appears there.
-- **Android phone:** `warehouse_ar.glb` is a standard glTF file. Copy it to the
-  phone and open it with an app that shows glTF files in AR.
+- **Android phone:** use **View on phone** above. `warehouse_ar.glb` is also a
+  standard glTF file that any glTF viewer app opens.
 - **Laptop:** any glTF viewer opens `warehouse_ar.glb`. On a Mac, select
   `warehouse_ar.usdz` in Finder and press Space to see it in Quick Look.
 
@@ -91,3 +111,6 @@ every generated file with a **Download** button. See the
 | glTF, `.glb` | An open 3D file format that Android and web browsers read; `.glb` is the single-file version |
 | Layer | One OpenUSD file that adds part of a scene |
 | Studio's 3D model library | The robot and prop 3D model files that ship with Studio and that generated layers refer to under `omniverse-assets/` |
+| QR code | A square barcode that the phone camera turns into a link |
+| Scene Viewer | Google's built-in viewer that places a 3D file in the room on Android |
+| WebXR | A browser standard that lets a web page run AR itself, without a separate app |
