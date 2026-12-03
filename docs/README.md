@@ -23,6 +23,7 @@ Use this page to find the right documentation based on your goal.
 - [Omniverse Code Generation](user-guide/omniverse-code-generation.md)
 - [View the Warehouse in AR](user-guide/view-in-ar.md)
 - [End-to-End: Smart Warehouse to Isaac Sim on NVIDIA Brev](user-guide/end-to-end-omniverse.md)
+- [Run the Simulation in Unity](user-guide/unity-simulation.md)
 - [Project Lifecycle: checkpoints, evolution, and pipelines](user-guide/project-lifecycle.md)
 - [Roles and Sharing](user-guide/roles-and-sharing.md)
 

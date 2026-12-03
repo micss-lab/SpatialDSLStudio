@@ -107,6 +107,9 @@ and a runnable simulation, from one web tool.
   phone or iPhone through an expiring link, without signing in.
 - AR replay: a recorded run plays back over the AR scene on a phone, from
   Simulation Results or the command line.
+- A Unity simulation of the Smart Warehouse on a Mac: built from the layout
+  file, driven by the same robot controller over OPC UA, recording runs the
+  twin loop and AR replay read.
 
 ## What is missing, and why it matters
 
@@ -174,6 +177,9 @@ and a runnable simulation, from one web tool.
     link that expires after an hour.
 28. **[AR replay](plans/phase-28-ar-replay.md).** Replay a recorded run on the
     phone, with the robots driving their recorded routes on your desk.
+29. **[Unity simulation](plans/phase-29-unity-simulation.md).** Run the
+    warehouse in Unity on a Mac, driven by the same robot controller, and record
+    runs the twin loop and AR replay read.
 
 ## Suggested sequencing
 
@@ -249,9 +255,9 @@ only view, from a QR code, on Android and iPhone:
 28. **AR replay, completed December 1, 2026.** A recorded run replayed on the
     phone as animated `.usdz` and `.glb` files, from Simulation Results or the
     command line.
-29. **Unity simulation.** A Unity project that builds the scene from the layout
-    file, is driven by the same robot controller over OPC UA, and writes the
-    same run recording.
+29. **Unity simulation, completed December 2, 2026.** A Unity project that
+    builds the scene from the layout file, is driven by the same robot
+    controller over OPC UA, and writes the same run recording.
 30. **Unreal simulation.** The same in Unreal Engine.
 
 ## Phase plans
@@ -303,6 +309,8 @@ AR and game-engine track:
     (completed December 1, 2026)
 28. [x] [AR replay of a recorded run](plans/phase-28-ar-replay.md)
     (completed December 1, 2026)
+29. [x] [Unity simulation](plans/phase-29-unity-simulation.md)
+    (completed December 2, 2026)
 
 Roadmap phases 1 to 13 and their repository-verifiable checks are complete.
 Unchecked Eclipse Sirius, Isaac Sim, and Visual Components

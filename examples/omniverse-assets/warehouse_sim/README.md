@@ -17,7 +17,9 @@ simulator over OPC UA.
 - **Layout** (`warehouse_layout.json`): the model data, produced by the
   "Generate Warehouse Layout" code generation template from a Smart Warehouse
   model. Both processes read the same file. Every spatial record carries
-  `[x, y, z]` in the declared units; `z` is base elevation.
+  `[x, y, z]` in the declared units, with `z` the base elevation, and a `yaw`
+  in degrees. The `walkways` group lists the pathway areas, which the brain
+  does not plan around; simulators that build the scene from this file use it.
 
 Inspection drones are rendered at their modeled X/Y/Z/yaw pose and receive a
 kinematic rigid body so gravity does not move them. They are intentionally absent
@@ -141,6 +143,12 @@ python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_obse
 - `test_observe.py`: the observation log format, the stand-in (only robots
   move; a disturbance displaces its element from its time on), and reading the
   stamp, pose, and authoring layer from a USD stage (skipped without pxr).
+
+## Other simulators
+
+[`examples/unity-warehouse`](../../unity-warehouse/README.md) runs the same
+brain and node contract in Unity, builds the scene from
+`warehouse_layout.json`, and writes the same observation log.
 
 ## Swapping the transport
 

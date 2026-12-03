@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48924c8f939e744faa04b046a3c5e426, type: 3}
+  m_Name: WarehouseKit
+  m_EditorClassIdentifier: SpatialDsl.Warehouse::SpatialDsl.Warehouse.WarehouseKit
+  Robot: {fileID: 3444722849305825965, guid: 2d5e90503181541ab9696a991282de4f, type: 3}
+  Props:
+  - Asset: warehouse-kit/charging_station.usda
+    Prefab: {fileID: 3795556077771115948, guid: 0654c351e8cac483aaa40af385f0498b, type: 3}
+  - Asset: warehouse-kit/conveyor.usda
+    Prefab: {fileID: 8550337357687212351, guid: ae9df3778c8d343d981799198ace4c33, type: 3}
+  - Asset: warehouse-kit/dock.usda
+    Prefab: {fileID: 187627470092081507, guid: 3f3e28c5f43454f89a4fe2caf4e23c7e, type: 3}
+  - Asset: warehouse-kit/inspection_drone.usda
+    Prefab: {fileID: 7030483546881407798, guid: 90e9ca8b3b1504212a1d6913befcd797, type: 3}
+  - Asset: warehouse-kit/output_location.usda
+    Prefab: {fileID: 7569742334288553653, guid: 78373c603602a445487bad695b150366, type: 3}
+  - Asset: warehouse-kit/pathway_area.usda
+    Prefab: {fileID: 2188487238520938288, guid: da54afe323308479aa8533f8b1eb7bd6, type: 3}
+  - Asset: warehouse-kit/storage_rack.usda
+    Prefab: {fileID: 2304278472771764590, guid: 8bc564a50277b454fbbd40889c9463ae, type: 3}
