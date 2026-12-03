@@ -50,8 +50,8 @@ from the live Studio site. A copy of Studio running on a laptop
 
 ## Replay a recorded run
 
-A recorded simulation run (from the stand-in simulator, Isaac Sim or any
-simulator that writes Studio's run recording) can play back in AR: the robots
+A recorded simulation run (from the stand-in simulator, Isaac Sim, Unity or
+any simulator that writes Studio's run recording) can play back in AR: the robots
 drive their recorded routes on your desk. It is a replay, not a live
 simulation; you can watch it and walk around it, but nothing reacts to you.
 

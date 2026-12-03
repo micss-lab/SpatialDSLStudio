@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The OPC UA client Unity loads, built into the Unity project with:
+      dotnet publish OpcUaClient -c Release -o Assets/Plugins/OpcUa
+    Unity 6 ships its own .NET 8 builds of Microsoft.Extensions.*.Abstractions,
+    System.Text.Json and a few others, and always loads those. The OPC UA
+    library asks for newer ones, so this project pins every such library to the
+    version Unity loads, and copies only the libraries Unity does not have.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>SpatialDsl.OpcUaClient</AssemblyName>
+    <RootNamespace>SpatialDsl.OpcUaClient</RootNamespace>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <DebugType>none</DebugType>
+    <!-- The pins below are older than the OPC UA library asks for. -->
+    <NoWarn>NU1605</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="OPCFoundation.NetStandard.Opc.Ua.Client" Version="1.5.378.196" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="8.0.2" />
+    <PackageReference Include="Microsoft.Extensions.Primitives" Version="8.0.0" />
+  </ItemGroup>
+  <ItemGroup Label="Loaded from Unity itself">
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="8.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" ExcludeAssets="runtime" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Buffers" Version="4.5.1" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Collections.Immutable" Version="8.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="8.0.1" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.2" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Text.Encodings.Web" Version="8.0.0" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Text.Json" Version="8.0.6" ExcludeAssets="runtime" />
+    <PackageReference Include="System.Threading.Tasks.Extensions" Version="4.5.4" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

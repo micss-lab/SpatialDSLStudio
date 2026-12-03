@@ -1,0 +1,13 @@
+{
+    "name": "SpatialDsl.Warehouse.Editor",
+    "rootNamespace": "SpatialDsl.Warehouse.Editor",
+    "references": ["SpatialDsl.Warehouse"],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -42,12 +42,9 @@ LAYOUT_JSON_GROUPS = {
     "pickups": {"Conveyor"},
     "dropoffs": {"OutputLocation"},
     "chargers": {"ChargingStation"},
+    "walkways": {"PathwayArea"},
     "drones": {"InspectionDrone"},
 }
-# warehouse_layout.json gives a yaw only for drones; the other groups are axis-aligned
-# footprints for the simulator. Every element's yaw is still compared in the USD stage
-# (xformOp:rotateZ) and the Visual Components files (Rz).
-LAYOUT_JSON_YAW_GROUPS = {"drones"}
 
 
 def float32(value):
@@ -145,8 +142,7 @@ def check_layout_json(edit_dir, edit, expected, tally):
                 tally.compare("omniverse-layout-json", edit, element["name"], "length", row["length"], element["widthMm"])
                 tally.compare("omniverse-layout-json", edit, element["name"], "width", row["width"], element["heightMm"])
                 tally.compare("omniverse-layout-json", edit, element["name"], "height", row["height"], element["depthMm"])
-            if group in LAYOUT_JSON_YAW_GROUPS:
-                tally.compare("omniverse-layout-json", edit, element["name"], "yaw", row.get("yaw"), element["rotationZ"])
+            tally.compare("omniverse-layout-json", edit, element["name"], "yaw", row.get("yaw"), element["rotationZ"])
 
 
 def compliance(path):
@@ -247,9 +243,7 @@ def main():
         "USD values are read from the composed stage `warehouse_simulation.usda` (layout, asset, and physics layers): "
         "`xformOp:translate` and the composed world translation in metres, `xformOp:rotateZ` (declared `float`, so the expected "
         "yaw is rounded to single precision), `xformOp:scale`, `spatialDsl:baseElevationMm`, and `spatialDsl:className`. "
-        "Visual Components location files and the Omniverse `warehouse_layout.json` are compared in millimetres and degrees. "
-        "`warehouse_layout.json` gives a yaw only for drones (the other groups are axis-aligned footprints for the simulator), "
-        "so the yaw of the other elements is compared in USD and Visual Components only.",
+        "Visual Components location files and the Omniverse `warehouse_layout.json` are compared in millimetres and degrees.",
         "",
         "## USD validation",
         "",

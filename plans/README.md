@@ -56,6 +56,7 @@ inside the phase plans until run on the required software/hardware.
 | 26 | [AR package](phase-26-ar-package.md) | [x] |
 | 27 | [View on phone](phase-27-view-on-phone.md) | [x] |
 | 28 | [AR replay of a recorded run](phase-28-ar-replay.md) | [x] |
+| 29 | [Unity simulation](phase-29-unity-simulation.md) | [x] |
 
 ### Project scoping track
 
