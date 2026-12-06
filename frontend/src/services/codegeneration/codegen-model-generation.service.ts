@@ -1,4 +1,4 @@
-import { Diagram, CodeGenerationResult, CodeGenerationTemplate } from '../../models/types';
+import { Diagram, CodeGenerationResult, CodeGenerationTemplate, Model } from '../../models/types';
 import Handlebars from 'handlebars';
 import { metamodelService } from '../metamodel';
 import { modelService } from '../model';
@@ -9,6 +9,14 @@ import { codegenTemplateCrudService } from './codegen-template-crud.service';
 import { readModelLibraryFile } from './model-library.service';
 import { base64Encode } from './packaging/bytes';
 import { ReadModelLibraryFile, packScene } from './packaging/ar-package';
+import { TemplateValue, inspectTemplate } from './template-inspection';
+
+export interface TemplatePreview {
+  filename: string;
+  content: string;
+  values: TemplateValue[];
+  error?: string;
+}
 
 /**
  * Service for generating code from models (without diagrams)
@@ -39,19 +47,10 @@ export class CodegenModelGenerationService {
       console.warn(`Template metamodel (${template.targetMetamodelId}) doesn't match model's metamodel (${model.conformsTo})`);
     }
 
-    // Get the metamodel to access its classes
-    const metamodel = metamodelService.getMetamodelById(template.targetMetamodelId);
-    if (!metamodel) {
-      throw new Error('Metamodel not found');
-    }
-    
-    // Prepare handlebars template
     const compiledTemplate = Handlebars.compile(template.templateContent, { noEscape: true });
     const filenameTemplate = Handlebars.compile(template.outputPattern, { noEscape: true });
-    
-    // Build context for model-based generation
-    const context = { ...this.buildModelContext(model, metamodel), settings: template.settings || {} };
-    
+    const context = this.buildTemplateContext(model, template);
+
     // Generate code
     try {
       const content = compiledTemplate(context);
@@ -66,6 +65,27 @@ export class CodegenModelGenerationService {
       const errorMessage = error instanceof Error ? error.message : String(error);
       throw new Error(`Failed to generate code: ${errorMessage}`);
     }
+  }
+
+  /**
+   * Shows what one template does with a model without generating anything:
+   * the file it writes, the model values it reads, and any error it raises.
+   */
+  previewTemplate(modelId: string, template: CodeGenerationTemplate): TemplatePreview {
+    const preview: TemplatePreview = { filename: template.outputPattern, content: '', values: [] };
+    try {
+      const model = modelService.getModelById(modelId);
+      if (!model) {
+        throw new Error(`Model with ID ${modelId} not found`);
+      }
+      const context = this.buildTemplateContext(model, template);
+      preview.filename = Handlebars.compile(template.outputPattern, { noEscape: true })(context);
+      preview.values = inspectTemplate(template.templateContent, context);
+      preview.content = Handlebars.compile(template.templateContent, { noEscape: true })(context);
+    } catch (error) {
+      preview.error = error instanceof Error ? error.message : String(error);
+    }
+    return preview;
   }
 
   /**
@@ -121,6 +141,14 @@ export class CodegenModelGenerationService {
       }
     }
     return results;
+  }
+
+  private buildTemplateContext(model: Model, template: CodeGenerationTemplate): Record<string, any> {
+    const metamodel = metamodelService.getMetamodelById(template.targetMetamodelId);
+    if (!metamodel) {
+      throw new Error('Metamodel not found');
+    }
+    return { ...this.buildModelContext(model, metamodel), settings: template.settings || {} };
   }
 
   /**

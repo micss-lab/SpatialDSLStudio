@@ -115,20 +115,37 @@ The workspace provides:
 
 You can start from an example and adapt it to your metamodel.
 
+## See what a configuration generates
+
+Select a generator configuration in the dropdown, or click the eye button next
+to it in the Configurations tab (example configurations are listed there too),
+to open the Templates tab. It shows:
+
+- the input model Generate Code will read, and how many files it will write
+- one entry per template, named by the file it writes
+- each template as written, with the parts read from the model highlighted,
+  next to the file it writes from the input model
+- the model values each template reads, grouped by the loop they sit in, with
+  what each one reads in the input model
+- an error mark on any template that fails with the input model; Generate Code
+  leaves that template's file out
+
 ## Generate code
 
 Generation flow:
 
-1. Select project.
-2. Click Generate.
-3. Review generated files in Generated Files tab.
-4. Download one file or download all as ZIP.
+1. Select a generator configuration.
+2. Check its templates in the Templates tab.
+3. Click Generate Code.
+4. Review generated files in Generated Files tab.
+5. Download one file or download all as ZIP.
 
-Model selection behavior:
+The input model is chosen the same way for the Templates tab and for
+generation:
 
-- service resolves models conforming to project target metamodel
-- when view context exists, it prioritizes that view's model
-- generation can run view-based or model-based paths
+- when the page was opened for a model, that model
+- otherwise the first model of the target metamodel that a template names
+- otherwise the first model of the target metamodel
 
 ## Template syntax and helpers
 
