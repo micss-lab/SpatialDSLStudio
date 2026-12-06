@@ -19,8 +19,12 @@ import { ExampleTemplatesTab } from './components/ExampleTemplatesTab';
 import { GeneratedFilesTab } from './components/GeneratedFilesTab';
 import { TemplateOutputOptions } from './components/TemplateOutputOptions';
 import { ViewOnPhoneDialog } from './components/ViewOnPhoneDialog';
+import { ConfigurationTemplatesTab } from './components/ConfigurationTemplatesTab';
+import { pickInputModel } from './utils/inputModel';
 import { useProjectManagement } from './hooks/useProjectManagement';
 import { useTemplateManagement } from './hooks/useTemplateManagement';
+
+const TABS = { configurations: 0, templates: 1, examples: 2, generated: 3 };
 
 const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
   const { can, project: studioProject } = useProject();
@@ -40,7 +44,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
   const [models, setModels] = useState<Model[]>([]);
   const [exampleTemplates, setExampleTemplates] = useState<CodeGenerationTemplate[]>([]);
   const [generatedCode, setGeneratedCode] = useState<CodeGenerationResult[]>([]);
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useState(TABS.configurations);
   const [selectedFileIndex, setSelectedFileIndex] = useState<number | null>(null);
   const [generating, setGenerating] = useState(false);
   const [phoneDialogOpen, setPhoneDialogOpen] = useState(false);
@@ -54,6 +58,18 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
   }, [generatedCode]);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [selectedProjectForSharing, setSelectedProjectForSharing] = useState<CodeGenerationProject | null>(null);
+  const selectedConfiguration = [...projectManagement.projects, ...projectManagement.exampleProjects]
+    .find(p => p.id === projectManagement.selectedProject);
+  const input = useMemo<{ model: Model | null; problem?: string }>(() => {
+    if (!selectedConfiguration) return { model: null };
+    if (modelId && !routeModel) return { model: null, problem: `Model with ID ${modelId} not found` };
+    try {
+      const candidates = models.filter(model => model.conformsTo === selectedConfiguration.targetMetamodelId);
+      return { model: pickInputModel(selectedConfiguration, candidates, routeModel) };
+    } catch (error) {
+      return { model: null, problem: error instanceof Error ? error.message : String(error) };
+    }
+  }, [selectedConfiguration, models, modelId, routeModel]);
   
   useEffect(() => {
     // Load data
@@ -116,12 +132,10 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
           ? allProjectOptions.find(p => p.targetMetamodelId === modelFromRoute.conformsTo)
           : undefined;
 
-        if (compatibleProject) {
-          projectManagement.setSelectedProject(compatibleProject.id);
-        } else if (userProjs.length > 0) {
-          projectManagement.setSelectedProject(userProjs[0].id);
-        } else if (exampleProjs.length > 0) {
-          projectManagement.setSelectedProject(exampleProjs[0].id);
+        const initialProject = compatibleProject || userProjs[0] || exampleProjs[0];
+        if (initialProject) {
+          projectManagement.setSelectedProject(initialProject.id);
+          setActiveTab(TABS.templates);
         }
       } catch (error) {
         console.error('Error loading data:', error);
@@ -145,45 +159,14 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
     }
     
     try {
-      // Get the selected project
-      const project = [...projectManagement.projects, ...projectManagement.exampleProjects].find(p => p.id === projectManagement.selectedProject);
-      if (!project) {
+      if (!selectedConfiguration) {
         throw new Error('Selected generator configuration not found');
       }
-      
-      // Find models that conform to the project's target metamodel
-      const relatedModels = modelService.getModelsByMetamodelId(project.targetMetamodelId);
-      if (relatedModels.length === 0) {
-        throw new Error(`No models found for metamodel: ${project.targetMetamodelId}`);
+      const selectedModel = input.model;
+      if (!selectedModel) {
+        throw new Error(input.problem || 'No input model');
       }
-      
-      // Smart model selection: prioritize the route model if available, or analyze template for model references
-      let selectedModel = relatedModels[0]; // Default to first model
-      
-      if (modelId) {
-        const requestedModel = routeModel || modelService.getModelById(modelId);
-        if (!requestedModel) {
-          throw new Error(`Model with ID ${modelId} not found`);
-        }
-        if (!relatedModels.some(m => m.id === requestedModel.id)) {
-          throw new Error(`Selected generator configuration does not target the model's metamodel: ${requestedModel.conformsTo}`);
-        }
-        selectedModel = requestedModel;
-      } else {
-        // For standalone code generation, analyze project templates to find referenced models
-        const projectTemplates = project.templates;
-        for (const template of projectTemplates) {
-          // Look for model references in the template (e.g., ManufacturingModel2, ManufacturingModel)
-          for (const model of relatedModels) {
-            if (template.templateContent.includes(model.name)) {
-              selectedModel = model;
-              break;
-            }
-          }
-          if (selectedModel !== relatedModels[0]) break; // Found a specific model reference
-        }
-      }
-      
+
       // Code-gen always runs against the model (abstract syntax), not a view.
       // Views are read-projections of the model and may be partial subsets, so
       // running code-gen against a view would yield non-deterministic output
@@ -197,7 +180,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
       setGeneratedCode(results);
       setGeneratedModelName(selectedModel.name);
       setSelectedFileIndex(results.length > 0 ? 0 : null);
-      setActiveTab(2); // Switch to Generated Files tab
+      setActiveTab(TABS.generated);
     } catch (error) {
       console.error('Error generating code:', error);
       alert(`Error generating code: ${error instanceof Error ? error.message : String(error)}`);
@@ -254,7 +237,10 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
           projects={projectManagement.projects}
           exampleProjects={projectManagement.exampleProjects}
           metamodels={metamodels}
-          onProjectChange={projectManagement.handleProjectChange}
+          onProjectChange={(event) => {
+            projectManagement.handleProjectChange(event);
+            setActiveTab(TABS.templates);
+          }}
           onNewProject={() => {
             resetProjectFormWrapper();
             projectManagement.setIsProjectDialogOpen(true);
@@ -270,14 +256,20 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
         <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
           <Tabs value={activeTab} onChange={handleTabChange}>
             <Tab label="Configurations" />
+            <Tab label="Templates" />
             <Tab label="Example Templates" />
             <Tab label="Generated Files" />
           </Tabs>
         </Box>
         
-        <TabPanel value={activeTab} index={0}>
+        <TabPanel value={activeTab} index={TABS.configurations}>
           <ProjectsTab
             projects={projectManagement.projects}
+            exampleProjects={projectManagement.exampleProjects}
+            onView={(project) => {
+              projectManagement.setSelectedProject(project.id);
+              setActiveTab(TABS.templates);
+            }}
             onEdit={handleEditProjectWrapper}
             onDelete={projectManagement.handleDeleteProject}
             onShare={(project) => {
@@ -298,7 +290,17 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
           />
         </TabPanel>
         
-        <TabPanel value={activeTab} index={1}>
+        <TabPanel value={activeTab} index={TABS.templates}>
+          <ConfigurationTemplatesTab
+            key={selectedConfiguration?.id}
+            project={selectedConfiguration}
+            metamodelName={metamodels.find(m => m.id === selectedConfiguration?.targetMetamodelId)?.name || 'Unknown'}
+            inputModel={input.model}
+            inputModelProblem={input.problem}
+          />
+        </TabPanel>
+
+        <TabPanel value={activeTab} index={TABS.examples}>
           <ExampleTemplatesTab
             templates={exampleTemplates}
             onUseTemplate={(template) => {
@@ -319,7 +321,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
           />
         </TabPanel>
         
-        <TabPanel value={activeTab} index={2}>
+        <TabPanel value={activeTab} index={TABS.generated}>
           <GeneratedFilesTab
             files={generatedCode}
             selectedIndex={selectedFileIndex}

@@ -7,7 +7,7 @@ import { codegenApiSyncService } from './codegen-api-sync.service';
 import { codegenHandlebarsService } from './codegen-handlebars.service';
 import { codegenTemplateCrudService } from './codegen-template-crud.service';
 import { codegenProjectCrudService } from './codegen-project-crud.service';
-import { codegenModelGenerationService } from './codegen-model-generation.service';
+import { codegenModelGenerationService, TemplatePreview } from './codegen-model-generation.service';
 import { codegenExampleDataService } from './codegen-example-data.service';
 
 /**
@@ -180,6 +180,10 @@ class CodeGenerationService {
 
   generateProjectCodeFromModel(modelId: string, projectId: string): Promise<CodeGenerationResult[]> {
     return codegenModelGenerationService.generateProjectCodeFromModel(modelId, projectId);
+  }
+
+  previewTemplate(modelId: string, template: CodeGenerationTemplate): TemplatePreview {
+    return codegenModelGenerationService.previewTemplate(modelId, template);
   }
 
   // ==============================

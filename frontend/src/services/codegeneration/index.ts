@@ -9,5 +9,7 @@ export { codegenContextBuilderService } from './codegen-context-builder.service'
 export { codegenTemplateCrudService } from './codegen-template-crud.service';
 export { codegenProjectCrudService } from './codegen-project-crud.service';
 export { codegenModelGenerationService } from './codegen-model-generation.service';
+export type { TemplatePreview } from './codegen-model-generation.service';
+export type { TemplateValue, TemplateValueUse } from './template-inspection';
 export { codegenExampleDataService } from './codegen-example-data.service';
 export { createHandlebarsCompletions } from './templateAutocomplete.service';
