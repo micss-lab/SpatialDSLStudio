@@ -25,7 +25,8 @@ const seed = Number(process.argv[4] || 20261011);
 const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
 const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
 const baseModel = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
-const omniverseTemplates = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json').templates as CodeGenerationTemplate[];
+const omniverseProject = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json');
+const omniverseTemplates = omniverseProject.templates as CodeGenerationTemplate[];
 const visualComponentsTemplates = readJson('examples/codegen-projects/smart-warehouse-visual-components-project.json').templates as CodeGenerationTemplate[];
 
 const USD_LAYERS = ['warehouse_layout.usda', 'warehouse_assets.usda', 'warehouse_physics.usda', 'warehouse_simulation.usda'];
@@ -39,7 +40,7 @@ const isPlaced = (element: ModelElement): boolean => Boolean(element.presentatio
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
 const generateAll = async (model: Model) => ({
-  omniverse: await codeGenerationEngine.generate(model, metamodel, omniverseTemplates),
+  omniverse: await codeGenerationEngine.generate(model, metamodel, omniverseTemplates, { assets: omniverseProject.assets }),
   visualComponents: await codeGenerationEngine.generate(model, metamodel, visualComponentsTemplates),
 });
 type GeneratedOutputs = Awaited<ReturnType<typeof generateAll>>;
@@ -64,9 +65,12 @@ const writeOutputs = (directory: string, model: Model, outputs: GeneratedOutputs
   const visualComponents = byName(outputs.visualComponents);
   OMNIVERSE_FILES.forEach(name => fs.writeFileSync(path.join(directory, name), omniverse.get(name)!));
   VISUAL_COMPONENTS_FILES.forEach(name => fs.writeFileSync(path.join(directory, 'visual-components', name), visualComponents.get(name)!));
-  // Layers reference assets as @omniverse-assets/...@ relative to the bundle root.
-  const assetLink = path.join(directory, 'omniverse-assets');
-  if (!fs.existsSync(assetLink)) fs.symlinkSync(path.join(repoRoot, 'examples', 'omniverse-assets'), assetLink, 'dir');
+  // The bundle carries the asset files its layers refer to, as a download from Studio does.
+  outputs.omniverse.filter(file => file.filename.startsWith('omniverse-assets/')).forEach(file => {
+    const target = path.join(directory, file.filename);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, file.kind === 'packed' ? Buffer.from(file.content, 'base64') : file.content);
+  });
   fs.writeFileSync(path.join(directory, 'expected.json'), `${JSON.stringify(expectedPoses(model), null, 2)}\n`);
 };
 

@@ -7,7 +7,8 @@ import { codegenApiSyncService } from './codegen-api-sync.service';
 import { codegenHandlebarsService } from './codegen-handlebars.service';
 import { codegenTemplateCrudService } from './codegen-template-crud.service';
 import { codegenProjectCrudService } from './codegen-project-crud.service';
-import { codegenModelGenerationService, TemplatePreview } from './codegen-model-generation.service';
+import { CodeGenerationRun, codegenModelGenerationService, TemplatePreview } from './codegen-model-generation.service';
+import { AssetBindings } from './packaging/scene-assets';
 import { codegenExampleDataService } from './codegen-example-data.service';
 
 /**
@@ -178,12 +179,12 @@ class CodeGenerationService {
     return codegenModelGenerationService.generateCodeFromModel(modelId, templateId);
   }
 
-  generateProjectCodeFromModel(modelId: string, projectId: string): Promise<CodeGenerationResult[]> {
+  generateProjectCodeFromModel(modelId: string, projectId: string): Promise<CodeGenerationRun> {
     return codegenModelGenerationService.generateProjectCodeFromModel(modelId, projectId);
   }
 
-  previewTemplate(modelId: string, template: CodeGenerationTemplate): TemplatePreview {
-    return codegenModelGenerationService.previewTemplate(modelId, template);
+  previewTemplate(modelId: string, template: CodeGenerationTemplate, assets?: AssetBindings): TemplatePreview {
+    return codegenModelGenerationService.previewTemplate(modelId, template, assets);
   }
 
   // ==============================

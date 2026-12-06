@@ -59,7 +59,7 @@ export const ArReplayDialog: React.FC<ArReplayDialogProps> = ({
         throw new Error('This project has no generator configuration that packs an AR scene. '
           + 'Import examples/codegen-projects/smart-warehouse-ar-project.json in Code Generation first.');
       }
-      const files = await codeGenerationService.generateProjectCodeFromModel(model.id, configuration.id);
+      const { files } = await codeGenerationService.generateProjectCodeFromModel(model.id, configuration.id);
       const { replay, packed } = await packReplay({
         recording,
         files,

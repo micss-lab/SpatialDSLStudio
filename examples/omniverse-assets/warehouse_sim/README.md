@@ -51,13 +51,18 @@ The Omniverse code generation project now emits four directly composable files:
 - `warehouse_layout.usda`: model transforms and render-neutral floor;
 - `warehouse_assets.usda`: portable relative asset references;
 - `warehouse_physics.usda`: `PhysicsScene`, material, static proxy colliders,
-  robot mass/body defaults, and separate kinematic drone proxy colliders;
+  robot bodies with the model's mass, and separate kinematic drone proxy colliders;
 - `warehouse_simulation.usda`: root layer composing the other three.
 
-Keep an `omniverse-assets` directory beside those layers so their relative
-references resolve. The default robot is the normalized MIT-licensed NVIDIA
-F1TENTH asset. Its manifest mapping also names an articulation root, mass, wheel
-radius/separation, and left/right joint paths.
+The download from Studio holds an `omniverse-assets` folder beside those layers,
+with every asset they refer to and `asset-manifest.json`. The bridge uses that
+folder by default (the one beside `--layout`, else this repository's
+`examples/omniverse-assets`). The default robot is the normalized MIT-licensed
+NVIDIA F1TENTH asset; its manifest entry names the articulation root and the
+left/right joint paths. Robot mass and wheel radius and separation come from the
+model, through `massKg`, `wheelRadiusM`, and `wheelSeparationM` in
+`warehouse_layout.json`; the constants in `run_warehouse_sim.py` are fallbacks
+for older layouts.
 
 The bridge exposes three runtime modes:
 
@@ -92,7 +97,6 @@ Python can install it with `./python.sh -m pip install asyncua`.
    /isaac-sim/python.sh run_warehouse_sim.py \
        --layout warehouse_layout.json \
        --scene /path/to/warehouse_simulation.usda \
-       --asset-root <repo>/examples/omniverse-assets \
        --endpoint opc.tcp://127.0.0.1:4840/warehouse/mas
    ```
    Add `--headless --max-seconds 60` for a headless run. Add either
@@ -136,8 +140,9 @@ python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_obse
   robots (head-on and a 4-way crossing) avoid each other and still reach goals.
 - `test_brain.py`: the brain's state-out / command-in control loop makes robots
   ferry tasks and keep clearance, exercising the exact contract OPC UA carries.
-- `test_runtime_modes.py`: rigid/articulation control math and manifest-provided
-  joint geometry.
+- `test_runtime_modes.py`: rigid/articulation control math, manifest-provided
+  joint paths, mass and wheel geometry from the model, and the bundle's asset
+  folder.
 - `test_layout.py`: millimetre-to-metre XYZ scaling, exact 4.5 m/0 m drone base
   elevations, and separation from the ground obstacle set.
 - `test_observe.py`: the observation log format, the stand-in (only robots

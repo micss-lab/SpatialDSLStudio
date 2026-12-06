@@ -9,6 +9,13 @@ import { metamodelService } from '../metamodel';
 import { modelService } from '../model';
 import { codegenInheritanceUtilsService } from './codegen-inheritance-utils.service';
 import { normalizePosition3D } from '../spatial';
+import {
+  AssetBindings,
+  SceneAssetPlan,
+  classModelFileId,
+  elementModelFileId,
+  planSceneAssets,
+} from './packaging/scene-assets';
 
 /**
  * Service for building template contexts from diagram and model elements
@@ -270,15 +277,38 @@ export class CodegenContextBuilderService {
   }
 
   /**
+   * Picks the 3D asset of every element from a configuration's 3D assets and
+   * the 3D models uploaded for elements and classes.
+   */
+  planSceneAssets(elements: Array<DiagramElement | ModelElement>, metamodel: Metamodel, bindings?: AssetBindings): SceneAssetPlan {
+    const classNames = new Map(metamodel.classes.map(cls => [cls.id, cls.name]));
+    return planSceneAssets(bindings, elements.map(element => ({
+      id: element.id,
+      name: element.style?.name || element.id,
+      className: classNames.get(element.modelElementId) || element.modelElementId,
+      placed: Boolean((element as ModelElement).presentation?.position3D || element.style?.position3D),
+      modelFileId: elementModelFileId(element as ModelElement),
+      classModelFileId: classModelFileId(metamodel.classes, element.modelElementId),
+      attributes: element.style || {},
+    })));
+  }
+
+  /**
    * Prepares a multi-element context for template generation
    */
-  prepareMultiElementContext(elements: Array<DiagramElement | ModelElement>, diagram: Diagram, metamodel: Metamodel): any {
+  prepareMultiElementContext(
+    elements: Array<DiagramElement | ModelElement>,
+    diagram: Diagram,
+    metamodel: Metamodel,
+    plan: SceneAssetPlan = this.planSceneAssets(elements, metamodel)
+  ): any {
     const context: any = {};
     
     // Group elements by metamodel class ID
     const elementsByClass: Record<string, any[]> = {};
     // Group elements by metaclass name
     const elementsByClassName: Record<string, any[]> = {};
+    const placedElementsByClassName: Record<string, any[]> = {};
     const elementContextById: Record<string, any> = {};
     
     // Create a map of metaclass IDs to names for quick lookup
@@ -298,6 +328,7 @@ export class CodegenContextBuilderService {
       // Create an element context
       const elementContext = this.prepareSingleElementContext(element);
       elementContext.className = metaclassIdToName[element.modelElementId] || element.modelElementId;
+      elementContext.sceneAsset = plan.assets.get(element.id);
       elementContextById[element.id] = elementContext;
       
       // Add to the context by name
@@ -317,6 +348,9 @@ export class CodegenContextBuilderService {
           elementsByClassName[metaclassName] = [];
         }
         elementsByClassName[metaclassName].push(elementContext);
+        if (elementContext.position3D) {
+          (placedElementsByClassName[metaclassName] ||= []).push(elementContext);
+        }
       }
     });
 
@@ -376,6 +410,8 @@ export class CodegenContextBuilderService {
     // Add all elements by class groups 
     context.elementsByClass = elementsByClass;
     context.elementsByClassName = elementsByClassName;
+    context.placedElementsByClassName = placedElementsByClassName;
+    context.assetManifest = plan.manifest;
     
     // Count elements by type (using IDs)
     context.countByClass = {};

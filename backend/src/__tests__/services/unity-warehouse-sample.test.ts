@@ -11,10 +11,12 @@ const sha256 = (text: string) => crypto.createHash('sha256').update(text).digest
 
 describe('Unity warehouse sample data', () => {
   it('is the layout and authored snapshot of the current Smart Warehouse starter generation', async () => {
+    const project = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json');
     const files = await codeGenerationEngine.generate(
       readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model,
       readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel,
-      readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json').templates as CodeGenerationTemplate[],
+      project.templates as CodeGenerationTemplate[],
+      { assets: project.assets },
     );
     const generated = new Map(files.map(file => [file.filename, file.content]));
     const layout = fs.readFileSync(path.join(sampleDir, 'warehouse_layout.json'), 'utf8');

@@ -12,6 +12,7 @@ interface MaterialFactors {
   metallic: number;
   roughness: number;
   emissive: [number, number, number];
+  doubleSided: boolean;
 }
 
 interface GltfNode {
@@ -24,7 +25,7 @@ interface GltfNode {
 }
 
 const SHAPES: Record<string, Shape> = { Cube: 'cube', Sphere: 'sphere', Cylinder: 'cylinder', Cone: 'cone' };
-const UNSUPPORTED_GPRIMS = ['Mesh', 'Capsule', 'Plane', 'Points', 'BasisCurves', 'NurbsCurves', 'NurbsPatch', 'PointInstancer'];
+const UNSUPPORTED_GPRIMS = ['Capsule', 'Plane', 'Points', 'BasisCurves', 'NurbsCurves', 'NurbsPatch', 'PointInstancer'];
 const NOT_RENDERED = ['Material', 'Shader', 'NodeGraph', 'GeomSubset'];
 const SEGMENTS = 24;
 const DEFAULT_COLOR: [number, number, number] = [0.5, 0.5, 0.5];
@@ -120,6 +121,46 @@ const GEOMETRY: Record<Shape, () => Geometry> = {
   cone: () => lathedGeometry(0),
 };
 
+const cross = (a: number[], b: number[]): number[] => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/** A polygon mesh as flat-shaded triangles: each face is split into a fan and keeps its own normal. */
+const polygonGeometry = (prim: ComposedPrim): Geometry => {
+  const value = (name: string) => propertyValueAt(prim.properties[name]);
+  const points = value('points');
+  const counts = value('faceVertexCounts');
+  const faceIndices = value('faceVertexIndices');
+  if (!Array.isArray(points) || !Array.isArray(counts) || !Array.isArray(faceIndices)) {
+    throw new Error(`${prim.path} is a Mesh without points, faceVertexCounts and faceVertexIndices`);
+  }
+  const point = (index: UsdValue): number[] => {
+    const found = typeof index === 'number' ? points[index] : undefined;
+    if (!Array.isArray(found) || found.length < 3 || !found.every(item => typeof item === 'number')) {
+      throw new Error(`${prim.path} has a face that names a point it does not have`);
+    }
+    return found as number[];
+  };
+  const leftHanded = value('orientation') === 'leftHanded';
+  const geometry: Geometry = { positions: [], normals: [], indices: [] };
+  let offset = 0;
+  counts.forEach(count => {
+    const face = faceIndices.slice(offset, offset + Number(count));
+    offset += Number(count);
+    for (let corner = 1; corner + 1 < face.length; corner += 1) {
+      const triangle = (leftHanded ? [face[0], face[corner + 1], face[corner]] : [face[0], face[corner], face[corner + 1]]).map(point);
+      const normal = cross(triangle[1].map((item, axis) => item - triangle[0][axis]), triangle[2].map((item, axis) => item - triangle[0][axis]));
+      const length = Math.hypot(...normal) || 1;
+      const base = geometry.positions.length / 3;
+      triangle.forEach(vertex => {
+        geometry.positions.push(...vertex.slice(0, 3));
+        geometry.normals.push(...normal.map(item => item / length));
+      });
+      geometry.indices.push(base, base + 1, base + 2);
+    }
+  });
+  if (offset !== faceIndices.length) throw new Error(`${prim.path} has faceVertexCounts that do not add up to its faceVertexIndices`);
+  return geometry;
+};
+
 const numberOr = (value: UsdValue | undefined, fallback: number): number => (
   typeof value === 'number' && Number.isFinite(value) ? value : fallback
 );
@@ -168,8 +209,9 @@ const metadataString = (value: UsdValue | undefined, key: string): string | unde
 };
 
 /**
- * Converts a composed stage of simple shapes into binary glTF. The prim tree
- * becomes the node tree, each USD shape a node with a shared unit mesh, and
+ * Converts a composed stage of simple shapes and polygon meshes into binary
+ * glTF. The prim tree becomes the node tree, each USD shape a node with a
+ * shared unit mesh, each polygon mesh a node with its own triangles, and
  * UsdPreviewSurface or display colours become glTF materials. A Z-up stage is
  * turned to glTF's Y-up at the root.
  */
@@ -183,7 +225,7 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
   let binaryLength = 0;
   const materialIndex = new Map<string, number>();
   const meshIndex = new Map<string, number>();
-  const geometryAccessors = new Map<Shape, { position: number; normal: number; indices: number }>();
+  const geometryAccessors = new Map<string, { position: number; normal: number; indices: number }>();
 
   const addView = (bytes: Uint8Array, target?: number): number => {
     const padding = (4 - (binaryLength % 4)) % 4;
@@ -197,10 +239,10 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
     return bufferViews.length - 1;
   };
 
-  const accessorsFor = (shape: Shape) => {
-    let found = geometryAccessors.get(shape);
+  const accessorsFor = (key: string, build: () => Geometry) => {
+    let found = geometryAccessors.get(key);
     if (!found) {
-      const geometry = GEOMETRY[shape]();
+      const geometry = build();
       const positions = Float32Array.from(geometry.positions);
       const min = [0, 1, 2].map(axis => Math.min(...Array.from(positions).filter((_, index) => index % 3 === axis)));
       const max = [0, 1, 2].map(axis => Math.max(...Array.from(positions).filter((_, index) => index % 3 === axis)));
@@ -209,9 +251,11 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
       const position = accessors.length - 1;
       accessors.push({ bufferView: addView(new Uint8Array(Float32Array.from(geometry.normals).buffer), 34962), componentType: 5126, count: vertexCount, type: 'VEC3' });
       const normal = accessors.length - 1;
-      accessors.push({ bufferView: addView(new Uint8Array(Uint16Array.from(geometry.indices).buffer), 34963), componentType: 5123, count: geometry.indices.length, type: 'SCALAR' });
+      const wide = vertexCount > 0xffff;
+      const indexBytes = new Uint8Array((wide ? Uint32Array : Uint16Array).from(geometry.indices).buffer);
+      accessors.push({ bufferView: addView(indexBytes, 34963), componentType: wide ? 5125 : 5123, count: geometry.indices.length, type: 'SCALAR' });
       found = { position, normal, indices: accessors.length - 1 };
-      geometryAccessors.set(shape, found);
+      geometryAccessors.set(key, found);
     }
     return found;
   };
@@ -228,6 +272,7 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
       pbrMetallicRoughness: pbr,
       ...(emissive.some(value => value > 0) ? { emissiveFactor: emissive } : {}),
       ...(factors.baseColor[3] < 1 ? { alphaMode: 'BLEND' } : {}),
+      ...(factors.doubleSided ? { doubleSided: true } : {}),
     };
     const key = JSON.stringify(material);
     let index = materialIndex.get(key);
@@ -241,7 +286,8 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
 
   const surfaceFactors = (prim: ComposedPrim, bindingPath: string | undefined): MaterialFactors => {
     const display = colorOf(propertyValueAt(prim.properties['primvars:displayColor'])) || DEFAULT_COLOR;
-    const fallback: MaterialFactors = { baseColor: [...display, 1], metallic: 0, roughness: 0.5, emissive: [0, 0, 0] };
+    const doubleSided = propertyValueAt(prim.properties.doubleSided) === true;
+    const fallback: MaterialFactors = { baseColor: [...display, 1], metallic: 0, roughness: 0.5, emissive: [0, 0, 0], doubleSided };
     const material = bindingPath ? findPrim(stage, bindingPath) : undefined;
     if (!material) return fallback;
     const surfaceTarget = material.properties['outputs:surface']?.targets?.[0];
@@ -255,17 +301,18 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
       metallic: numberOr(input('metallic'), 0),
       roughness: numberOr(input('roughness'), 0.5),
       emissive: colorOf(input('emissiveColor')) || [0, 0, 0],
+      doubleSided,
     };
   };
 
-  const meshFor = (shape: Shape, material: number): number => {
-    const key = `${shape}:${material}`;
+  const meshFor = (geometryKey: string, build: () => Geometry, material: number): number => {
+    const key = `${geometryKey}:${material}`;
     let index = meshIndex.get(key);
     if (index === undefined) {
-      const geometry = accessorsFor(shape);
+      const geometry = accessorsFor(geometryKey, build);
       index = meshes.length;
       meshes.push({
-        name: `${shape}${material}`,
+        name: `${geometryKey.startsWith('mesh:') ? 'mesh' : geometryKey}${material}`,
         primitives: [{ attributes: { POSITION: geometry.position, NORMAL: geometry.normal }, indices: geometry.indices, material }],
       });
       meshIndex.set(key, index);
@@ -288,7 +335,7 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
     const purpose = propertyValueAt(prim.properties.purpose);
     if (purpose === 'guide' || purpose === 'proxy') return undefined;
     if (UNSUPPORTED_GPRIMS.includes(type)) {
-      throw new Error(`${prim.path} is a ${type}; the glTF export reads Cube, Sphere, Cylinder and Cone shapes`);
+      throw new Error(`${prim.path} is a ${type}; the glTF export reads Cube, Sphere, Cylinder, Cone and Mesh shapes`);
     }
     const binding = prim.properties['material:binding']?.targets?.[0] || inheritedBinding;
     const children = prim.children
@@ -301,16 +348,24 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
       return node;
     };
     const shape = SHAPES[type];
-    if (!shape) {
+    if (!shape && type !== 'Mesh') {
       if (children.length === 0) return undefined;
       return withMotion(addNode({ name: prim.name, ...trsFields(local, prim.path), children }));
     }
-    const mesh = meshFor(shape, materialFor(surfaceFactors(prim, binding)));
-    const shaped = multiplyMatrices(local, shapeMatrix(prim, shape));
+    const material = materialFor(surfaceFactors(prim, binding));
+    let mesh: number;
+    if (shape) {
+      mesh = meshFor(shape, GEOMETRY[shape], material);
+    } else {
+      const geometry = polygonGeometry(prim);
+      mesh = meshFor(`mesh:${JSON.stringify(geometry)}`, () => geometry, material);
+    }
+    const ownMatrix = shape ? shapeMatrix(prim, shape) : identityMatrix();
+    const shaped = multiplyMatrices(local, ownMatrix);
     if (children.length === 0 && times.length <= 1 && decomposeTrs(shaped)) {
       return addNode({ name: prim.name, mesh, ...trsFields(shaped, prim.path) });
     }
-    const shapeNode = addNode({ name: `${prim.name}_shape`, mesh, ...trsFields(shapeMatrix(prim, shape), prim.path) });
+    const shapeNode = addNode({ name: `${prim.name}_shape`, mesh, ...trsFields(ownMatrix, prim.path) });
     return withMotion(addNode({ name: prim.name, ...trsFields(local, prim.path), children: [shapeNode, ...children] }));
   };
 

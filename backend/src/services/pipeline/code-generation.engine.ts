@@ -9,12 +9,36 @@ import {
 } from '../../../../shared/types';
 import { ApiError } from '../../middleware';
 import { base64Encode } from '../../../../shared/packaging/bytes';
-import { ReadModelLibraryFile, packScene } from '../../../../shared/packaging/ar-package';
+import { MODEL_LIBRARY_PREFIX, ReadModelLibraryFile, packScene } from '../../../../shared/packaging/ar-package';
+import {
+  ASSET_MANIFEST_PATH,
+  AssetBindings,
+  SceneAssetPlan,
+  assetManifestText,
+  bundleSceneAssets,
+  classModelFileId,
+  elementModelFileId,
+  planSceneAssets,
+} from '../../../../shared/packaging/scene-assets';
+import { isTextUsdLayer } from '../../../../shared/packaging/usda';
+import { utf8Decode } from '../../../../shared/packaging/bytes';
 import { contentHash } from '../lifecycle/canonical';
 import { modelLibraryService } from '../model-library.service';
 
 export interface GeneratedFile extends CodeGenerationResult {
   contentHash: string;
+}
+
+export interface GenerationOptions {
+  /** The configuration's 3D assets; when given, the referenced asset files are bundled with the output. */
+  assets?: AssetBindings;
+  /** Reads a 3D model uploaded to Studio by its file ID. */
+  readUploadedModel?: (fileId: string) => Promise<Uint8Array | undefined>;
+}
+
+export interface GenerationRun {
+  files: GeneratedFile[];
+  warnings: string[];
 }
 
 const safeFilename = (value: string): string => {
@@ -113,11 +137,27 @@ export class CodeGenerationEngine {
     return engine;
   }
 
-  buildContext(model: Model, metamodel: Metamodel): Record<string, any> {
+  planSceneAssets(model: Model, metamodel: Metamodel, assets?: AssetBindings): SceneAssetPlan {
+    const classById = new Map(metamodel.classes.map(metaClass => [metaClass.id, metaClass]));
+    return planSceneAssets(assets, model.elements.map(element => ({
+      id: element.id,
+      name: element.name || element.style?.name || element.id,
+      className: classById.get(element.modelElementId)?.name || element.modelElementId,
+      placed: Boolean(element.presentation?.position3D),
+      modelFileId: elementModelFileId(element),
+      classModelFileId: classModelFileId(metamodel.classes, element.modelElementId),
+      attributes: element.style || {},
+    })));
+  }
+
+  buildContext(model: Model, metamodel: Metamodel, plan = this.planSceneAssets(model, metamodel)): Record<string, any> {
     const classById = new Map(metamodel.classes.map(metaClass => [metaClass.id, metaClass]));
     const elements = [...model.elements]
       .sort((left, right) => left.id.localeCompare(right.id))
-      .map(element => elementContext(element, classById.get(element.modelElementId)?.name || element.modelElementId));
+      .map((element): Record<string, any> => ({
+        ...elementContext(element, classById.get(element.modelElementId)?.name || element.modelElementId),
+        sceneAsset: plan.assets.get(element.id),
+      }));
     // Like the browser generator, expose reference targets by name so
     // templates do not need hard-coded element IDs.
     const contextById = new Map(elements.map(element => [element.id, element]));
@@ -137,9 +177,11 @@ export class CodeGenerationEngine {
     });
     const byClassId: Record<string, any[]> = {};
     const byClassName: Record<string, any[]> = {};
+    const placedByClassName: Record<string, any[]> = {};
     elements.forEach(element => {
       (byClassId[element.modelElementId] ||= []).push(element);
       (byClassName[element.metaClassName] ||= []).push(element);
+      if (element.presentation?.position3D) (placedByClassName[element.metaClassName] ||= []).push(element);
     });
     const countByClassId = Object.fromEntries(Object.entries(byClassId).map(([key, value]) => [key, value.length]));
     const countByClassName = Object.fromEntries(Object.entries(byClassName).map(([key, value]) => [key, value.length]));
@@ -151,6 +193,8 @@ export class CodeGenerationEngine {
       elements,
       elementsByClassId: byClassId,
       elementsByClassName: byClassName,
+      placedElementsByClassName: placedByClassName,
+      assetManifest: plan.manifest,
       countByClassId,
       countByClassName,
       ...classAliases,
@@ -160,10 +204,21 @@ export class CodeGenerationEngine {
   async generate(
     model: Model,
     metamodel: Metamodel,
-    templates: CodeGenerationTemplate[]
+    templates: CodeGenerationTemplate[],
+    options: GenerationOptions = {}
   ): Promise<GeneratedFile[]> {
+    return (await this.generateRun(model, metamodel, templates, options)).files;
+  }
+
+  async generateRun(
+    model: Model,
+    metamodel: Metamodel,
+    templates: CodeGenerationTemplate[],
+    options: GenerationOptions = {}
+  ): Promise<GenerationRun> {
     const engine = this.createHandlebars();
-    const context = this.buildContext(model, metamodel);
+    const plan = this.planSceneAssets(model, metamodel, options.assets);
+    const context = this.buildContext(model, metamodel, plan);
     const filenames = new Set<string>();
     const claim = (filename: string): string => {
       if (filenames.has(filename)) throw new ApiError(409, `Multiple templates generate ${filename}`);
@@ -180,6 +235,17 @@ export class CodeGenerationEngine {
       return { template, filename, content };
     });
     const textFiles = Object.fromEntries(rendered.map(({ filename, content }) => [filename, content]));
+    const bundle = await bundleSceneAssets({
+      plan,
+      generatedFiles: textFiles,
+      readModelLibraryFile: this.readModelLibraryFile,
+      readUploadedModel: options.readUploadedModel,
+    });
+    const bundled = new Map(bundle.files.map(file => [file.path, file.bytes]));
+    const readForPacking: ReadModelLibraryFile = async relativePath => (
+      bundled.get(`${MODEL_LIBRARY_PREFIX}${relativePath}`) ?? this.readModelLibraryFile(relativePath)
+    );
+
     const files: GeneratedFile[] = [];
     for (const { template, filename, content } of rendered) {
       files.push({ filename, content, contentHash: contentHash({ filename, content }) });
@@ -191,7 +257,7 @@ export class CodeGenerationEngine {
           rootText: content,
           formats: template.packages,
           generatedFiles: textFiles,
-          readModelLibraryFile: this.readModelLibraryFile,
+          readModelLibraryFile: readForPacking,
         });
       } catch (error) {
         throw new ApiError(422, `Template ${template.name}: ${error instanceof Error ? error.message : String(error)}`);
@@ -207,7 +273,17 @@ export class CodeGenerationEngine {
         });
       });
     }
-    return files;
+
+    if (options.assets || bundle.files.length > 0) {
+      const manifest = assetManifestText(plan.manifest);
+      files.push({ filename: claim(ASSET_MANIFEST_PATH), content: manifest, contentHash: contentHash({ filename: ASSET_MANIFEST_PATH, content: manifest }) });
+      bundle.files.forEach(file => {
+        const content = isTextUsdLayer(file.bytes) ? utf8Decode(file.bytes) : base64Encode(file.bytes);
+        const kind = isTextUsdLayer(file.bytes) ? undefined : 'packed' as const;
+        files.push({ filename: claim(file.path), content, ...(kind && { kind }), contentHash: contentHash({ filename: file.path, content }) });
+      });
+    }
+    return { files, warnings: [...plan.warnings, ...bundle.warnings] };
   }
 
   private readonly readModelLibraryFile: ReadModelLibraryFile = async relativePath => (

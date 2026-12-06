@@ -1,3 +1,5 @@
+import type { AssetBindings } from '../services/codegeneration/packaging/scene-assets';
+
 // Types for Meta-metamodel (similar to Ecore/MOF)
 
 export interface MetaMetaElement {
@@ -665,6 +667,8 @@ export interface CodeGenerationProject {
   description?: string;
   targetMetamodelId: string;
   templates: CodeGenerationTemplate[];
+  /** 3D assets bound to classes and elements; generation bundles the files they refer to. */
+  assets?: AssetBindings;
   createdAt: number;
   updatedAt: number;
   isExample?: boolean; // Flag to identify example projects

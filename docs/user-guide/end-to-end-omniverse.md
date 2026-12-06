@@ -27,7 +27,8 @@ existing project:
 3. `Code Generation > Projects > Import Project` ->
    `examples/codegen-projects/smart-warehouse-omniverse-project.json`
 4. Select the project, model `WarehouseModel`, click `Generate`, and download all
-   outputs, including `warehouse_layout.json` and the four `warehouse_*.usda` layers.
+   outputs as a ZIP: `warehouse_layout.json`, the four `warehouse_*.usda` layers,
+   and the `omniverse-assets/` folder with every 3D asset they use.
 
 On [NVIDIA Brev](https://developer.nvidia.com/brev): deploy the
 [Isaac Sim Launchable](https://github.com/isaac-sim/isaac-launchable), open the
@@ -36,7 +37,7 @@ terminal, then:
 ```bash
 git clone <your-repo-url> SpatialDSLStudio
 cd SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
-# put the generated layout and USD layers in a bundle directory
+# unzip the downloaded bundle into ~/warehouse-bundle
 /isaac-sim/python.sh -m pip install asyncua
 
 # composed scene check
@@ -44,10 +45,10 @@ usdchecker ~/warehouse-bundle/warehouse_simulation.usda
 # -> File > Open warehouse_simulation.usda in the streamed viewer
 
 # live simulation (two terminals)
-python3 warehouse_brain.py --layout warehouse_layout.json                  # terminal 1
-/isaac-sim/python.sh run_warehouse_sim.py --layout warehouse_layout.json \
-  --scene ~/warehouse-bundle/warehouse_simulation.usda --asset-root .. \
-  --articulation --endpoint opc.tcp://127.0.0.1:4840/warehouse/mas       # terminal 2
+python3 warehouse_brain.py --layout ~/warehouse-bundle/warehouse_layout.json   # terminal 1
+/isaac-sim/python.sh run_warehouse_sim.py --layout ~/warehouse-bundle/warehouse_layout.json \
+  --scene ~/warehouse-bundle/warehouse_simulation.usda \
+  --articulation --endpoint opc.tcp://127.0.0.1:4840/warehouse/mas            # terminal 2
 ```
 
 Robots ferry between conveyors and the output, avoid each other, and divert to
@@ -59,8 +60,10 @@ The sample generates a `.usda` USD stage of a warehouse with a floor, pathway
 areas, conveyors, output locations, charging stations, mobile robots, storage
 racks, a loading dock, and landed/airborne inspection drones. Every physical class resolves to a referenced USD
 asset (the normalized MIT NVIDIA F1TENTH AMR for robots, reviewed
-`warehouse-kit` props for the rest);
-elements fall back to cubes only when the asset root is missing. The model also
+`warehouse-kit` props for the rest). The generator configuration binds those
+assets to classes, and the download includes the asset files, so it opens on
+its own; a class with no bound or uploaded asset is drawn as a box, with a
+warning. Robot mass and wheel geometry come from the model. The model also
 carries
 a control layer (a `WarehouseController`, `Task`, and `Product` entities) that
 enriches the model and the generated MAS configuration but is not rendered as
@@ -74,8 +77,9 @@ See
 
 - SpatialDSL Studio running (see [Local Setup](../getting-started/local-setup.md)
   or [Docker Setup](../getting-started/docker-setup.md)).
-- A local clone of this repository, so you have the sample files and the asset
-  directory `examples/omniverse-assets/`.
+- A local clone of this repository, for the sample files and the simulation
+  bridge in `examples/omniverse-assets/warehouse_sim/`. The generated download
+  carries its own 3D assets.
 - An NVIDIA account for [NVIDIA Brev](https://developer.nvidia.com/brev). Cloud
   GPU time is billed by NVIDIA, so review current pricing before you deploy.
 - A Chromium-based browser (Isaac Sim livestreaming targets Chromium).
@@ -85,9 +89,8 @@ See
 - Target metamodel: `frontend/src/examples/data/smart-warehouse-metamodel.json`
 - Source model: `frontend/src/examples/data/smart-warehouse-model.json`
 - Codegen project: `examples/codegen-projects/smart-warehouse-omniverse-project.json`
-- Asset directory: `examples/omniverse-assets/`
-  - Asset manifest: `examples/omniverse-assets/asset-manifest.json`
-  - Manifest schema: `examples/omniverse-assets/asset-manifest.schema.json`
+- Studio's 3D model library: `examples/omniverse-assets/`
+  - Schema of the configuration's 3D assets: `examples/omniverse-assets/asset-manifest.schema.json`
   - Production AMR: `examples/omniverse-assets/nvidia-f1tenth-amr/`
 
 ## Stage 1: Import the Metamodel
@@ -152,18 +155,18 @@ Reference: [Code Generation](code-generation.md) and
 4. Select the `Smart Warehouse Omniverse USD` project and confirm the available
    model is `WarehouseModel`.
 5. Click `Generate`.
-6. In the `Generated Files` tab, download the six generated files:
+6. In the `Generated Files` tab, use `Download All` to get one ZIP with the six
+   generated files and the `omniverse-assets/` folder:
    - `generate_warehouse_usd.py` (legacy single-stage builder with fallbacks),
    - `warehouse_layout.json` (model data read by both runtime processes),
    - `warehouse_layout.usda`, `warehouse_assets.usda`, and
      `warehouse_physics.usda` (separable scene concerns), and
    - `warehouse_simulation.usda` (the composed root to open/run).
 
-Keep the repository asset directory `examples/omniverse-assets/` handy. The
-generated script references it (through the asset manifest) to place real
-geometry, and falls back to cubes when it is missing. That directory also
-contains `warehouse_sim/` (the navigation brain and Isaac Sim bridge used in
-Stage 8).
+The `omniverse-assets/` folder holds every 3D asset the scene uses and
+`asset-manifest.json`, the bindings the scene was generated with. Keep it
+beside the layers and the script. The navigation brain and Isaac Sim bridge
+used in Stage 8 are in the repository, in `examples/omniverse-assets/warehouse_sim/`.
 
 ### Optional: Verify Locally Before the Cloud
 
@@ -220,37 +223,27 @@ NVIDIA updates them between releases.
 
 ## Stage 6: Upload the Script and Assets
 
-Get the generated bundle and the asset directory onto the instance. From the
-Launchable's VSCode terminal or notebook terminal, the simplest route is to clone
-this repository (which brings the asset directory) and then add your downloaded
-files:
+Get the generated bundle onto the instance, and clone this repository for the
+simulation bridge used in Stage 8:
 
 ```bash
 git clone <your-fork-or-repo-url> SpatialDSLStudio
-# then upload the six generated files into ~/warehouse-bundle,
+# then upload the downloaded ZIP and unzip it into ~/warehouse-bundle,
 # for example by drag-and-drop into the VSCode file explorer.
 ```
 
-You need two paths on the instance:
-
-- the generated bundle, for example `~/warehouse-bundle/`
-- the asset root `~/SpatialDSLStudio/examples/omniverse-assets`
-
-The asset root is where the script looks for `asset-manifest.json` and the
-referenced USD files. Keep the `omniverse-assets` directory structure intact,
-because its layers use relative references.
+Keep the bundle's folder structure intact: the layers refer to the
+`omniverse-assets` folder beside them, and the assets refer to each other.
 
 ## Stage 7: Validate and View the Layered Scene
 
-Put or link `examples/omniverse-assets` beside the generated layers under the
-name `omniverse-assets`, then validate the composition:
+Validate the composition of the unzipped bundle:
 
 In the Isaac Sim container the install lives at `/isaac-sim`, so from the
 instance terminal:
 
 ```bash
 cd ~/warehouse-bundle
-ln -s ~/SpatialDSLStudio/examples/omniverse-assets omniverse-assets
 usdchecker warehouse_layout.usda
 usdchecker warehouse_assets.usda
 usdchecker warehouse_physics.usda
@@ -307,11 +300,12 @@ All three files live in `examples/omniverse-assets/warehouse_sim/`. See its
    /isaac-sim/python.sh run_warehouse_sim.py \
        --layout warehouse_layout.json \
        --scene <bundle>/warehouse_simulation.usda \
-       --asset-root <repo>/examples/omniverse-assets \
        --articulation \
        --endpoint opc.tcp://127.0.0.1:4840/warehouse/mas
    ```
-   Add `--headless --max-seconds 60` for a headless run. Omit
+   The bridge reads 3D assets from the `omniverse-assets` folder beside the
+   layout, or from the repository's when there is none; pass `--asset-root` to
+   choose another. Add `--headless --max-seconds 60` for a headless run. Omit
    `--articulation` for the default kinematic mover, or use
    `--control-mode dynamic` for direct rigid-body velocity control.
 
@@ -339,14 +333,14 @@ charges.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `ModuleNotFoundError: No module named 'pxr'` | Ran with system Python | Run with Isaac Sim's `python.sh` |
-| `[asset] WARNING: no asset for ... using cube fallback` | Class has no manifest mapping | Every physical class is mapped by default; add a manifest entry for any custom class you introduce |
-| `Asset not found; using placeholder` | Asset root path is wrong | Pass `examples/omniverse-assets` as the third argument and keep its structure intact |
+| `[asset] WARNING: no asset for ... using cube fallback` | Class has no 3D asset | Bind one in the configuration's 3D assets, or upload a 3D model for the class, and generate again |
+| `Asset not found; using placeholder` | The `omniverse-assets` folder is not beside the script | Keep the unzipped download together, or pass its `omniverse-assets` folder as the third argument |
 | Scene opens far from the camera | Millimeter-to-meter scaling | Frame all geometry, or select `/World` and frame the selection |
 | Simulator cannot connect to the brain | Brain not started, or wrong endpoint | Start `warehouse_brain.py` first; match `--endpoint` on both sides; check the port is reachable |
 | `ModuleNotFoundError: No module named 'asyncua'` | OPC UA library missing | `pip install asyncua` (and `/isaac-sim/python.sh -m pip install asyncua` on the simulator side) |
 | Generated element count below model count | Template skips `WarehouseSystem` | Expected for the current scene template |
 
-For deeper coverage of the asset manifest, fallback behavior, and template
+For deeper coverage of 3D asset bindings, fallback behavior, and template
 extension points, see [Omniverse Code Generation](omniverse-code-generation.md).
 
 ## References

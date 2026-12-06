@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { ApiError } from '../middleware';
 import { 
@@ -10,6 +11,14 @@ import {
 } from '../../../shared/types';
 import { sharingService } from './sharing.service';
 import { canPerformOperation } from '../middleware/permissions';
+import { AssetBindings, validateAssetBindings } from '../../../shared/packaging/scene-assets';
+
+const checkedAssets = (assets: AssetBindings | null | undefined): AssetBindings | undefined => {
+  if (assets === null || assets === undefined) return undefined;
+  const validation = validateAssetBindings(assets);
+  if (!validation.valid) throw new ApiError(400, `Invalid 3D assets: ${validation.errors.join('; ')}`);
+  return assets;
+};
 
 export interface CodegenProjectWithPermission extends CodeGenerationProject, ResourceWithPermission {}
 
@@ -148,6 +157,7 @@ class CodeGenerationService {
         isExample: data.isExample || false,
         targetMetamodelId: data.targetMetamodelId || null,
         templates: (data.templates || []) as any,
+        ...(data.assets !== undefined && { assets: checkedAssets(data.assets) as any }),
         userId,
         projectId,
       },
@@ -181,6 +191,7 @@ class CodeGenerationService {
         ...(data.name !== undefined && { name: data.name }),
         ...(data.description !== undefined && { description: data.description }),
         ...(data.templates !== undefined && { templates: data.templates as any }),
+        ...(data.assets !== undefined && { assets: data.assets === null ? Prisma.DbNull : checkedAssets(data.assets) as any }),
       },
     });
 
@@ -345,6 +356,7 @@ class CodeGenerationService {
       description: p.description || undefined,
       targetMetamodelId: p.targetMetamodelId,
       templates: ((p.templates as unknown as CodeGenerationTemplate[]) || []),
+      ...(p.assets != null && { assets: p.assets as AssetBindings }),
       createdAt: new Date(p.createdAt).getTime(),
       updatedAt: new Date(p.updatedAt).getTime(),
       isExample: p.isExample,

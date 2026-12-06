@@ -21,7 +21,7 @@ import sys
 import time
 from pathlib import Path
 
-from pxr import Usd, UsdGeom, UsdValidation
+from pxr import Sdf, Usd, UsdGeom, UsdUtils, UsdValidation
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
@@ -169,6 +169,12 @@ def compliance(path):
     }
 
 
+def unresolved_dependencies(path):
+    """Asset paths of the bundle's root layer, followed through every layer, that resolve to no file."""
+    _layers, _assets, unresolved = UsdUtils.ComputeAllDependencies(Sdf.AssetPath(str(path)))
+    return sorted(unresolved)
+
+
 def main():
     edits = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 20261011
@@ -189,6 +195,8 @@ def main():
         check_layout_json(edit_dir, edit, expected, tally)
 
     checks = [compliance(edit_dirs[0] / "warehouse_simulation.usda"), compliance(edit_dirs[-1] / "warehouse_simulation.usda")]
+    unresolved = {edit_dir.name: unresolved_dependencies(edit_dir / "warehouse_simulation.usda")
+                  for edit_dir in (edit_dirs[0], edit_dirs[-1])}
     checks[0]["edit"] = edit_dirs[0].name
     checks[1]["edit"] = edit_dirs[-1].name
     by_target = {}
@@ -211,6 +219,7 @@ def main():
         "tolerance": TOLERANCE,
         "determinism": manifest["determinism"],
         "compliance": checks,
+        "unresolvedAssetPaths": unresolved,
         "usdVersion": importlib.metadata.version("usd-core"),
         "python": platform.python_version(),
         "platform": f"{platform.system()} {platform.release()} ({platform.machine()})",
@@ -254,6 +263,13 @@ def main():
         "| --- | ---: | --- | ---: | ---: |",
         *[compliance_line(check) for check in checks],
         "",
+        "## Self-contained bundles",
+        "",
+        "Each bundle holds the asset files Studio adds to a download, with no link to the repository. "
+        "`UsdUtils.ComputeAllDependencies` on the root layer finds "
+        f"{sum(len(paths) for paths in unresolved.values())} unresolved asset paths in "
+        f"{', '.join(unresolved)}" + (": " + ", ".join(path for paths in unresolved.values() for path in paths) if any(unresolved.values()) else ".") ,
+        "",
         "## Determinism",
         "",
         f"Generating the unedited model twice gives byte-identical outputs: **{manifest['determinism']['byteIdentical']}** "
@@ -270,7 +286,8 @@ def main():
     (RESULTS / "fidelity.md").write_text("\n".join(lines))
     print("\n".join(lines))
     passed = (not tally.mismatches and manifest["determinism"]["byteIdentical"]
-              and all(compliance_passed(check) for check in checks))
+              and all(compliance_passed(check) for check in checks)
+              and not any(unresolved.values()))
     return 0 if passed else 1
 
 

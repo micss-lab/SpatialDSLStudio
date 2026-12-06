@@ -7,9 +7,9 @@ Location, mirroring how Visual Components exchanges variables with WarehouseMAS.
 
 Run the brain first (separate process / terminal):
   python3 warehouse_brain.py --layout warehouse_layout.json
-Then run this inside Isaac Sim's Python environment:
-  /isaac-sim/python.sh run_warehouse_sim.py --layout warehouse_layout.json \
-      --asset-root <repo>/examples/omniverse-assets
+Then run this inside Isaac Sim's Python environment, from a bundle downloaded
+from Studio (its omniverse-assets folder is found beside the layout):
+  /isaac-sim/python.sh run_warehouse_sim.py --layout warehouse_layout.json
 
 Requires: asyncua (pip install asyncua). Tested against the Isaac Sim 4.5 / 5.x
 standalone API (from isaacsim import SimulationApp); NVIDIA shifts module paths
@@ -29,7 +29,11 @@ ROBOT_ASSET = "nvidia-f1tenth-amr/f1tenth_amr_collision.usda"
 ROBOT_ARTICULATION_ASSET = "nvidia-f1tenth-amr/f1tenth_amr_articulation.usda"
 DRONE_ASSET = "warehouse-kit/inspection_drone.usda"
 ROBOT_MAX_SPEED = 1.4
+# Fallbacks for layouts generated before the model carried these values. The
+# model's MassKg, WheelRadiusMm and WheelSeparationMm reach this bridge through
+# warehouse_layout.json; see robot_physics() and drone_mass_kg().
 ROBOT_MASS_KG = 3.1
+DRONE_MASS_KG = 1.5
 WHEEL_RADIUS_M = 0.057
 WHEEL_SEPARATION_M = 0.324
 SIM_HZ = 30.0
@@ -40,7 +44,11 @@ def parse_args():
     here = os.path.dirname(os.path.abspath(__file__))
     parser = argparse.ArgumentParser(description="Isaac Sim warehouse bridge (OPC UA client).")
     parser.add_argument("--layout", default=os.path.join(here, "warehouse_layout.json"))
-    parser.add_argument("--asset-root", default=os.path.abspath(os.path.join(here, "..")))
+    parser.add_argument(
+        "--asset-root",
+        help="folder of the 3D assets and asset-manifest.json (default: omniverse-assets beside --layout, "
+        "else this repository's examples/omniverse-assets)",
+    )
     parser.add_argument("--endpoint", default="opc.tcp://127.0.0.1:4840/warehouse/mas")
     parser.add_argument(
         "--scene",
@@ -76,13 +84,18 @@ def safe_name(name):
     return cleaned or "Prim"
 
 
+def default_asset_root(layout_path):
+    """The generated bundle's omniverse-assets folder beside the layout, else the repository's asset folder."""
+    bundled = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "omniverse-assets")
+    if os.path.isdir(bundled):
+        return bundled
+    return os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+
 def load_robot_asset_config(asset_root):
     defaults = {
         "asset": ROBOT_ASSET,
         "articulationAsset": ROBOT_ARTICULATION_ASSET,
-        "massKg": ROBOT_MASS_KG,
-        "wheelRadiusM": WHEEL_RADIUS_M,
-        "wheelSeparationM": WHEEL_SEPARATION_M,
         "leftWheelJoint": "Drive/LeftWheelJoint",
         "rightWheelJoint": "Drive/RightWheelJoint",
     }
@@ -99,7 +112,7 @@ def load_robot_asset_config(asset_root):
 
 
 def load_drone_asset_config(asset_root):
-    defaults = {"asset": DRONE_ASSET, "massKg": 1.5, "bodyMode": "kinematic"}
+    defaults = {"asset": DRONE_ASSET}
     manifest_path = os.path.join(asset_root, "asset-manifest.json")
     try:
         with open(manifest_path, "r", encoding="utf-8") as handle:
@@ -110,6 +123,32 @@ def load_drone_asset_config(asset_root):
     except (OSError, ValueError) as exc:
         print("[sim] asset manifest unavailable; using embedded drone defaults: " + str(exc))
     return defaults
+
+
+def _positive(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number > 0 else None
+
+
+def robot_physics(record, asset_config):
+    """Mass and wheel geometry of one robot: the model's values from the layout
+    record, else the asset's own wheel geometry, else the fallback constants."""
+    return {
+        "massKg": _positive(record.get("massKg")) or ROBOT_MASS_KG,
+        "wheelRadiusM": _positive(record.get("wheelRadiusM"))
+        or _positive(asset_config.get("wheelRadiusM"))
+        or WHEEL_RADIUS_M,
+        "wheelSeparationM": _positive(record.get("wheelSeparationM"))
+        or _positive(asset_config.get("wheelSeparationM"))
+        or WHEEL_SEPARATION_M,
+    }
+
+
+def drone_mass_kg(record):
+    return _positive(record.get("massKg")) or DRONE_MASS_KG
 
 
 def wrap_degrees(value):
@@ -130,7 +169,7 @@ def differential_wheel_speeds(linear_m_s, angular_deg_s, radius_m, separation_m)
 def main():
     args = parse_args()
     layout = load_layout(args.layout)
-    asset_root = os.path.abspath(os.path.expanduser(args.asset_root))
+    asset_root = os.path.abspath(os.path.expanduser(args.asset_root or default_asset_root(args.layout)))
     if args.observe_out and not args.scene:
         raise SystemExit("--observe-out needs --scene: only generated prims carry model element IDs")
 
@@ -166,23 +205,23 @@ def main():
         except Exception as exc:
             print("[sim] collider skipped: " + str(exc))
 
-    def configure_robot_body(prim):
+    def configure_robot_body(prim, mass_kg):
         body = UsdPhysics.RigidBodyAPI.Apply(prim)
         body.CreateRigidBodyEnabledAttr(True)
         body.CreateKinematicEnabledAttr(args.control_mode == "kinematic" and not args.articulation)
         mass = UsdPhysics.MassAPI.Apply(prim)
-        mass.CreateMassAttr(float(robot_asset_config.get("massKg", ROBOT_MASS_KG)))
+        mass.CreateMassAttr(float(mass_kg))
         prim.CreateAttribute("spatialDsl:controlMode", Sdf.ValueTypeNames.String).Set(
             "articulation" if args.articulation else args.control_mode
         )
         return body
 
-    def configure_drone_body(prim):
+    def configure_drone_body(prim, mass_kg):
         body = UsdPhysics.RigidBodyAPI.Apply(prim)
         body.CreateRigidBodyEnabledAttr(True)
         body.CreateKinematicEnabledAttr(True)
         mass = UsdPhysics.MassAPI.Apply(prim)
-        mass.CreateMassAttr(float(drone_asset_config.get("massKg", 1.5)))
+        mass.CreateMassAttr(float(mass_kg))
         prim.CreateAttribute("spatialDsl:bodyMode", Sdf.ValueTypeNames.String).Set(
             "kinematic-aerial-placement"
         )
@@ -290,7 +329,7 @@ def main():
             drone_rotate = drone_xf.AddRotateZOp().GetAttr()
         drone_translate.Set(Gf.Vec3d(record["x"], record["y"], record.get("z", 0.0)))
         drone_rotate.Set(float(record.get("yaw", 0.0)))
-        configure_drone_body(prim)
+        configure_drone_body(prim, drone_mass_kg(record))
 
     robots = []
     for index, record in enumerate(layout["robots"]):
@@ -319,7 +358,8 @@ def main():
         if not rz_attr.IsValid():
             rz_attr = xf.AddRotateZOp().GetAttr()
         t_attr.Set(Gf.Vec3d(record["x"], record["y"], record.get("z", 0.0)))
-        body = configure_robot_body(prim)
+        physics = robot_physics(record, robot_asset_config)
+        body = configure_robot_body(prim, physics["massKg"])
         left_joint = stage.GetPrimAtPath(
             prim.GetPath().AppendPath(
                 Sdf.Path(robot_asset_config.get("leftWheelJoint", "Drive/LeftWheelJoint"))
@@ -334,7 +374,7 @@ def main():
             "name": record["name"], "id": record.get("id"), "opc": "Robot%d" % (index + 1),
             "x": record["x"], "y": record["y"], "heading": 0.0,
             "prim": prim, "body": body, "t_attr": t_attr, "rz_attr": rz_attr,
-            "left_joint": left_joint, "right_joint": right_joint,
+            "left_joint": left_joint, "right_joint": right_joint, "physics": physics,
         })
 
     client = Client(args.endpoint)
@@ -395,10 +435,8 @@ def main():
                 angular_deg_s = max(-120.0, min(120.0, heading_error * 3.0))
 
                 if args.articulation:
-                    radius = float(robot_asset_config.get("wheelRadiusM", WHEEL_RADIUS_M))
-                    separation = float(
-                        robot_asset_config.get("wheelSeparationM", WHEEL_SEPARATION_M)
-                    )
+                    radius = r["physics"]["wheelRadiusM"]
+                    separation = r["physics"]["wheelSeparationM"]
                     left_rad_s, right_rad_s = differential_wheel_speeds(
                         commanded_speed, angular_deg_s, radius, separation
                     )

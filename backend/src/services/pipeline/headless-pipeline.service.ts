@@ -13,6 +13,7 @@ import {
 } from '../../../../shared/types';
 import { contentHash } from '../lifecycle/canonical';
 import { projectCheckpointService } from '../lifecycle/project-checkpoint.service';
+import { AssetBindings } from '../../../../shared/packaging/scene-assets';
 import { codeGenerationEngine } from './code-generation.engine';
 import { modelValidationEngine } from './model-validation.engine';
 import { testExecutionEngine } from './test-execution.engine';
@@ -148,12 +149,19 @@ export class HeadlessPipelineService {
       if (generator.targetMetamodelId && generator.targetMetamodelId !== metamodel.id) {
         throw new ApiError(409, 'Code-generation project targets a different metamodel');
       }
-      const files = await codeGenerationEngine.generate(
+      const run = await codeGenerationEngine.generateRun(
         model,
         metamodel,
-        Array.isArray(generator.templates) ? generator.templates as unknown as CodeGenerationTemplate[] : []
+        Array.isArray(generator.templates) ? generator.templates as unknown as CodeGenerationTemplate[] : [],
+        {
+          assets: (generator.assets as unknown as AssetBindings | null) ?? undefined,
+          readUploadedModel: async fileId => {
+            const file = await prisma.storedFile.findFirst({ where: { id: fileId, projectId }, select: { data: true } });
+            return file ? new Uint8Array(file.data) : undefined;
+          },
+        }
       );
-      return { files };
+      return { files: run.files, warnings: run.warnings };
     }
     if (step.kind === 'run-tests') {
       const output = await testExecutionEngine.run(projectId, model, metamodel);

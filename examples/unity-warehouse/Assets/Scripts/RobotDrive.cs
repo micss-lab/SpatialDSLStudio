@@ -28,6 +28,8 @@ namespace SpatialDsl.Warehouse
         public const double MaxSpeed = 1.4;
         public const double TurnGain = 3.0;
         public const double MaxTurnDegPerS = 120.0;
+        // Fallbacks for layouts generated before the model carried a robot's
+        // MassKg, WheelRadiusMm and WheelSeparationMm (see LayoutElement).
         public const double WheelRadius = 0.057;
         public const double WheelSeparation = 0.324;
         public const double MassKg = 3.1;
@@ -63,10 +65,11 @@ namespace SpatialDsl.Warehouse
         }
 
         /// <summary>Left and right wheel rates in radians per second for a differential drive.</summary>
-        public static (double left, double right) WheelSpeeds(double linear, double angularDegPerS)
+        public static (double left, double right) WheelSpeeds(
+            double linear, double angularDegPerS, double wheelRadius = WheelRadius, double wheelSeparation = WheelSeparation)
         {
             var angular = angularDegPerS * Math.PI / 180.0;
-            return ((linear - angular * WheelSeparation / 2.0) / WheelRadius, (linear + angular * WheelSeparation / 2.0) / WheelRadius);
+            return ((linear - angular * wheelSeparation / 2.0) / wheelRadius, (linear + angular * wheelSeparation / 2.0) / wheelRadius);
         }
     }
 }

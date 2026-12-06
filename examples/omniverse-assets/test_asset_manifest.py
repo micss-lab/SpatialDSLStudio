@@ -7,10 +7,11 @@ from validate_asset_manifest import validate_manifest
 
 
 class AssetManifestPathTests(unittest.TestCase):
-    def test_committed_manifest_and_all_local_usd_dependencies_resolve(self):
+    def test_example_configuration_assets_and_all_local_usd_dependencies_resolve(self):
         here = Path(__file__).resolve().parent
+        configuration = here.parent / "codegen-projects" / "smart-warehouse-omniverse-project.json"
 
-        result = validate_manifest(here / "asset-manifest.json")
+        result = validate_manifest(configuration, here)
 
         self.assertTrue(result.valid, result.errors)
         self.assertIn(

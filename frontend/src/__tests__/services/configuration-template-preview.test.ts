@@ -31,6 +31,8 @@ jest.mock('../../services/metamodel', () => {
   };
 });
 
+import fs from 'fs';
+import path from 'path';
 import smartWarehouseModel from '../../examples/data/smart-warehouse-model.json';
 import omniverseProjectJson from '../../examples/data/smart-warehouse-omniverse-project.json';
 import { pickInputModel } from '../../components/codegeneration/utils/inputModel';
@@ -40,6 +42,11 @@ import { codegenModelGenerationService } from '../../services/codegeneration/cod
 import { codegenProjectCrudService } from '../../services/codegeneration/codegen-project-crud.service';
 
 let project: CodeGenerationProject;
+
+const readLibrary = async (relativePath: string) => {
+  const file = path.resolve(process.cwd(), '..', 'examples/omniverse-assets', relativePath);
+  return fs.existsSync(file) ? new Uint8Array(fs.readFileSync(file)) : undefined;
+};
 
 beforeAll(() => codegenHandlebarsService.registerAllHelpers());
 
@@ -51,13 +58,15 @@ beforeEach(() => {
 describe('Template previews of the Smart Warehouse Omniverse USD configuration', () => {
   it('shows each of the six files exactly as Generate Code writes them', async () => {
     const previews = project.templates.map(template => (
-      codegenModelGenerationService.previewTemplate(smartWarehouseModel.id, template)
+      codegenModelGenerationService.previewTemplate(smartWarehouseModel.id, template, project.assets)
     ));
-    const files = await codegenModelGenerationService.generateProjectCodeFromModel(smartWarehouseModel.id, project.id);
+    const { files } = await codegenModelGenerationService.generateProjectCodeFromModel(
+      smartWarehouseModel.id, project.id, readLibrary, async () => undefined
+    );
 
     expect(previews.map(preview => preview.error)).toEqual(Array(6).fill(undefined));
     expect(previews.map(preview => [preview.filename, preview.content])).toEqual(
-      files.map(file => [file.filename, file.content])
+      files.slice(0, 6).map(file => [file.filename, file.content])
     );
     expect(previews.map(preview => preview.filename)).toEqual([
       'generate_warehouse_usd.py',
@@ -71,14 +80,14 @@ describe('Template previews of the Smart Warehouse Omniverse USD configuration',
 
   it('lists the robots the layout file loops over and their positions', () => {
     const layout = project.templates.find(template => template.outputPattern === 'warehouse_layout.json')!;
-    const { values } = codegenModelGenerationService.previewTemplate(smartWarehouseModel.id, layout);
+    const { values } = codegenModelGenerationService.previewTemplate(smartWarehouseModel.id, layout, project.assets);
 
-    const loop = values.find(entry => entry.path === 'elementsByClassName.MobileRobot')!;
+    const loop = values.find(entry => entry.path === 'placedElementsByClassName.MobileRobot')!;
     expect(loop.uses).toEqual(['loop']);
     const robotCount = (loop.values![0] as unknown[]).length;
     expect(robotCount).toBeGreaterThan(0);
 
-    const x = values.find(entry => entry.path === 'X' && entry.blocks[0] === '#each elementsByClassName.MobileRobot')!;
+    const x = values.find(entry => entry.path === 'X' && entry.blocks[0] === '#each placedElementsByClassName.MobileRobot')!;
     expect(x.values).toHaveLength(robotCount);
   });
 

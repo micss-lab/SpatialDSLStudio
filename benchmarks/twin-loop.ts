@@ -37,7 +37,8 @@ const RACK_AISLE_RULE = '10000000-0000-4000-8000-000000000302';
 const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
 const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
 const model = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
-const templates = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json').templates as CodeGenerationTemplate[];
+const omniverseProject = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json');
+const templates = omniverseProject.templates as CodeGenerationTemplate[];
 
 interface Scenario {
   name: string;
@@ -129,8 +130,8 @@ const runPython = (args: string[]): void => {
 
 const main = async (): Promise<void> => {
   // Generate the bundle once; every scenario runs against the same generation.
-  const generated = await codeGenerationEngine.generate(model, metamodel, templates);
-  const generatedFiles: GeneratedFileTrace[] = generated.map((file, index) => ({
+  const generated = await codeGenerationEngine.generate(model, metamodel, templates, { assets: omniverseProject.assets });
+  const generatedFiles: GeneratedFileTrace[] = generated.slice(0, templates.length).map((file, index) => ({
     filename: file.filename,
     contentHash: file.contentHash,
     templateId: templates[index].id,
@@ -141,8 +142,12 @@ const main = async (): Promise<void> => {
   BUNDLE_FILES.forEach(name => {
     fs.writeFileSync(path.join(bundleDir, name), generated.find(file => file.filename === name)!.content);
   });
-  // Layers reference assets as @omniverse-assets/...@ relative to the bundle root.
-  fs.symlinkSync(path.join(repoRoot, 'examples', 'omniverse-assets'), path.join(bundleDir, 'omniverse-assets'), 'dir');
+  // The bundle carries the asset files its layers refer to, as a download from Studio does.
+  generated.filter(file => file.filename.startsWith('omniverse-assets/')).forEach(file => {
+    const target = path.join(bundleDir, file.filename);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, file.kind === 'packed' ? Buffer.from(file.content, 'base64') : file.content);
+  });
   const layoutPath = path.join(bundleDir, 'warehouse_layout.json');
   const authoredPath = path.join(bundleDir, 'authored.jsonl');
   runPython([

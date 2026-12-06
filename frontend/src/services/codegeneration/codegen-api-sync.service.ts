@@ -41,7 +41,7 @@ export class CodegenApiSyncService {
       try {
         if (this.syncedToDb.has(project.id)) {
           // Already in DB, use PUT
-          await apiClient.put(`${API_ENDPOINTS.CODEGEN_PROJECTS}/${project.id}`, project);
+          await apiClient.put(`${API_ENDPOINTS.CODEGEN_PROJECTS}/${project.id}`, { ...project, assets: project.assets ?? null });
         } else {
           // New project, use POST with the project's ID
           await apiClient.post(API_ENDPOINTS.CODEGEN_PROJECTS, {
@@ -50,6 +50,7 @@ export class CodegenApiSyncService {
             description: project.description,
             targetMetamodelId: project.targetMetamodelId,
             templates: project.templates,
+            ...(project.assets && { assets: project.assets }),
             isExample: project.isExample
           });
           this.syncedToDb.add(project.id);

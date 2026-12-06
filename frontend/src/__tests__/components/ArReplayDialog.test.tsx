@@ -50,9 +50,10 @@ const choose = (file: File) => fireEvent.change(screen.getByLabelText('Choose a 
 
 beforeEach(() => {
   jest.mocked(codeGenerationService.getAllProjectsAsync).mockResolvedValue([arConfiguration]);
-  jest.mocked(codeGenerationService.generateProjectCodeFromModel).mockResolvedValue([
-    { filename: 'warehouse_ar.usda', content: '#usda 1.0' },
-  ]);
+  jest.mocked(codeGenerationService.generateProjectCodeFromModel).mockResolvedValue({
+    files: [{ filename: 'warehouse_ar.usda', content: '#usda 1.0' }],
+    warnings: [],
+  });
 });
 
 it('replays the run recording over the project AR scene, with the starter robot matched to the recording', async () => {
