@@ -568,6 +568,9 @@ model CodeGenerationProject {
   // templates: CodeGenerationTemplate[]
   templates Json @default("[]")
 
+  // 3D assets bound to classes and elements: an asset manifest (AssetBindings)
+  assets Json?
+
   // Owner
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)

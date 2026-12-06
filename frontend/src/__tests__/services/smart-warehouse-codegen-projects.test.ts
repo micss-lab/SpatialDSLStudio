@@ -6,6 +6,7 @@ import Handlebars from 'handlebars';
 import smartWarehouseMetamodel from '../../examples/data/smart-warehouse-metamodel.json';
 import smartWarehouseModel from '../../examples/data/smart-warehouse-model.json';
 import { Diagram, Metamodel, Model } from '../../models/types';
+import { AssetBindings } from '../../services/codegeneration/packaging/scene-assets';
 import { CodegenContextBuilderService } from '../../services/codegeneration/codegen-context-builder.service';
 import { CodegenHandlebarsService } from '../../services/codegeneration/codegen-handlebars.service';
 
@@ -15,12 +16,14 @@ interface ProjectTemplateFixture {
   templateContent: string;
   outputPattern: string;
   targetMetamodelId?: string;
+  settings?: Record<string, unknown>;
 }
 
 interface ProjectFixture {
   name: string;
   targetMetamodelId: string;
   templates: ProjectTemplateFixture[];
+  assets?: AssetBindings;
 }
 
 const projectPath = (filename: string): string => path.resolve(
@@ -35,7 +38,7 @@ function loadProject(filename: string): ProjectFixture {
   return JSON.parse(fs.readFileSync(projectPath(filename), 'utf8')) as ProjectFixture;
 }
 
-function buildContext(model: Model, metamodel: Metamodel): Record<string, any> {
+function buildContext(model: Model, metamodel: Metamodel, assets?: AssetBindings): Record<string, any> {
   const contextBuilder = new CodegenContextBuilderService();
   const virtualDiagram: Diagram = {
     id: 'smart-warehouse-codegen-test',
@@ -58,7 +61,9 @@ function buildContext(model: Model, metamodel: Metamodel): Record<string, any> {
   });
 
   return {
-    ...contextBuilder.prepareMultiElementContext(model.elements, virtualDiagram, metamodel),
+    ...contextBuilder.prepareMultiElementContext(
+      model.elements, virtualDiagram, metamodel, contextBuilder.planSceneAssets(model.elements, metamodel, assets)
+    ),
     elements: preparedElements,
     currentElement: {},
     metamodel: {
@@ -78,9 +83,10 @@ function buildContext(model: Model, metamodel: Metamodel): Record<string, any> {
 function renderProject(project: ProjectFixture): Record<string, string> {
   const model = smartWarehouseModel as unknown as Model;
   const metamodel = smartWarehouseMetamodel as Metamodel;
-  const context = buildContext(model, metamodel);
+  const modelContext = buildContext(model, metamodel, project.assets);
 
   return Object.fromEntries(project.templates.map(template => {
+    const context = { ...modelContext, settings: template.settings || {} };
     const filename = Handlebars.compile(template.outputPattern, { noEscape: true })(context);
     const content = Handlebars.compile(template.templateContent, { noEscape: true })(context);
     return [filename, content];
@@ -211,10 +217,9 @@ describe('Smart Warehouse code generation project fixtures', () => {
       .flat()
       .forEach((record: any) => expect(Number.isFinite(record.z)).toBe(true));
     expect(outputs['generate_warehouse_usd.py']).toContain('Usd.Stage.CreateNew');
-    expect(outputs['generate_warehouse_usd.py']).toContain('ASSET_MAP = {');
-    expect(outputs['generate_warehouse_usd.py']).toContain(
-      'cc0-mini-vehicle-kit/demo_forklift.usda'
-    );
+    expect(outputs['generate_warehouse_usd.py']).not.toContain('ASSET_MAP');
+    const embeddedManifest = outputs['generate_warehouse_usd.py'].match(/EMBEDDED_ASSET_MANIFEST = json\.loads\(r'''(.*)'''\)/)!;
+    expect(JSON.parse(embeddedManifest[1]).defaults.MobileRobot.asset).toBe('nvidia-f1tenth-amr/f1tenth_amr_collision.usda');
     expect(outputs['generate_warehouse_usd.py']).toContain('GetReferences().AddReference');
     expect(outputs['generate_warehouse_usd.py']).toContain('Asset not found; using placeholder');
     expect(outputs['generate_warehouse_usd.py']).toContain('Referenced assets: ');
@@ -240,6 +245,10 @@ describe('Smart Warehouse code generation project fixtures', () => {
     );
     expect(outputs['warehouse_physics.usda']).toContain('def PhysicsScene "PhysicsScene"');
     expect(outputs['warehouse_physics.usda']).toContain('bool physics:kinematicEnabled = true');
+    expect(outputs['warehouse_physics.usda'].match(/float physics:mass = 3\.1\n/g)).toHaveLength(2);
+    expect(outputs['warehouse_physics.usda'].match(/float physics:mass = 1\.5\n/g)).toHaveLength(2);
+    expect(generatedLayout.robots[0]).toEqual(expect.objectContaining({ massKg: 3.1, wheelRadiusM: 0.057, wheelSeparationM: 0.324 }));
+    expect(generatedLayout.obstacles[0].asset).toBe('warehouse-kit/storage_rack.usda');
     expect(outputs['warehouse_physics.usda']).toContain('over "InspectionDrone"');
     expect(outputs['warehouse_physics.usda']).toContain(
       'custom string spatialDsl:bodyMode = "kinematic-aerial-placement"'

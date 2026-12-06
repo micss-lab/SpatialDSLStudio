@@ -27,6 +27,7 @@ const mockProjectRow = {
   isExample: false,
   targetMetamodelId: 'mm-uuid-1',
   templates: [],
+  assets: null,
   userId: 'user-uuid-1',
   projectId: null,
   createdAt: new Date(),

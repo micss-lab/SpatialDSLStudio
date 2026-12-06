@@ -12,9 +12,9 @@ const libraryRoot = path.join(repoRoot, 'examples/omniverse-assets');
 const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
 const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
 const warehouse = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
-const arTemplates = readJson('examples/codegen-projects/smart-warehouse-ar-project.json').templates as CodeGenerationTemplate[];
-const omniverseTemplates = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json')
-  .templates as CodeGenerationTemplate[];
+const arProject = readJson('examples/codegen-projects/smart-warehouse-ar-project.json');
+const arTemplates = arProject.templates as CodeGenerationTemplate[];
+const omniverseProject = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json');
 
 // The validator ships without type declarations.
 const { validateBytes } = require('gltf-validator') as {
@@ -99,7 +99,7 @@ const referencedClosure = (generated: Record<string, string>, root: string): str
   return [...found];
 };
 
-const generateAr = () => codeGenerationEngine.generate(warehouse, metamodel, arTemplates);
+const generateAr = () => codeGenerationEngine.generate(warehouse, metamodel, arTemplates, { assets: arProject.assets });
 
 describe('usdz writer', () => {
   const entries = [
@@ -131,14 +131,17 @@ describe('Smart Warehouse AR generation', () => {
   it('writes the layers, the AR scene, and both packed files', async () => {
     const files = await generateAr();
 
-    expect(files.map(file => [file.filename, file.kind || 'text'])).toEqual([
+    expect(files.slice(0, 5).map(file => [file.filename, file.kind || 'text'])).toEqual([
       ['warehouse_layout.usda', 'text'],
       ['warehouse_assets.usda', 'text'],
       ['warehouse_ar.usda', 'text'],
       ['warehouse_ar.usdz', 'packed'],
       ['warehouse_ar.glb', 'packed'],
     ]);
-    const omniverse = await codeGenerationEngine.generate(warehouse, metamodel, omniverseTemplates);
+    expect(files.slice(5).every(file => file.filename.startsWith('omniverse-assets/'))).toBe(true);
+    const omniverse = await codeGenerationEngine.generate(
+      warehouse, metamodel, omniverseProject.templates, { assets: omniverseProject.assets }
+    );
     ['warehouse_layout.usda', 'warehouse_assets.usda'].forEach(name => {
       expect(files.find(file => file.filename === name)!.content).toBe(omniverse.find(file => file.filename === name)!.content);
     });
@@ -182,7 +185,7 @@ describe('Smart Warehouse AR generation', () => {
       template.packages ? { ...template, settings: { scale: '0.02' } } : template
     ));
     const [first, second] = await Promise.all([generateAr(), generateAr()]);
-    const lifeSized = await codeGenerationEngine.generate(warehouse, metamodel, life);
+    const lifeSized = await codeGenerationEngine.generate(warehouse, metamodel, life, { assets: arProject.assets });
     const { size } = sceneBounds(readGlb(base64Decode(lifeSized.find(file => file.filename === 'warehouse_ar.glb')!.content)));
 
     expect(first.map(file => file.contentHash)).toEqual(second.map(file => file.contentHash));
@@ -190,13 +193,12 @@ describe('Smart Warehouse AR generation', () => {
   });
 
   it('names the template and the missing file when the library lacks a referenced model', async () => {
-    const templates = arTemplates.map(template => (
-      template.outputPattern === 'warehouse_assets.usda'
-        ? { ...template, templateContent: template.templateContent.replace('warehouse-kit/dock.usda', 'warehouse-kit/missing.usda') }
-        : template
-    ));
+    const assets = {
+      ...arProject.assets,
+      defaults: { ...arProject.assets.defaults, Dock: { asset: 'warehouse-kit/missing.usda', scaleMode: 'fit' } },
+    };
 
-    await expect(codeGenerationEngine.generate(warehouse, metamodel, templates)).rejects.toMatchObject({
+    await expect(codeGenerationEngine.generate(warehouse, metamodel, arTemplates, { assets })).rejects.toMatchObject({
       statusCode: 422,
       message: expect.stringContaining("Generate AR Scene: warehouse_ar.usda: Studio's 3D model library has no omniverse-assets/warehouse-kit/missing.usda"),
     });
@@ -225,7 +227,8 @@ describe('packScene', () => {
       readModelLibraryFile: read,
     });
 
-    await expect(pack('def Xform "World"\n{\n    def Mesh "Body"\n    {\n    }\n}')).rejects.toThrow('/World/Body is a Mesh');
+    await expect(pack('def Xform "World"\n{\n    def Capsule "Body"\n    {\n    }\n}')).rejects.toThrow('/World/Body is a Capsule');
+    await expect(pack('def Xform "World"\n{\n    def Mesh "Body"\n    {\n    }\n}')).rejects.toThrow('/World/Body is a Mesh without points');
     await expect(pack('def Xform "World" (\n    payload = @./heavy.usda@\n)\n{\n}')).rejects.toThrow('uses payload');
   });
 });

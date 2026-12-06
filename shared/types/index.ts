@@ -1,3 +1,5 @@
+import type { AssetBindings } from '../packaging/scene-assets';
+
 // ===========================================
 // Shared Types between Frontend and Backend
 // ===========================================
@@ -937,6 +939,8 @@ export interface CodeGenerationProject {
   description?: string;
   targetMetamodelId: string;
   templates: CodeGenerationTemplate[];
+  /** 3D assets bound to classes and elements; generation bundles the files they refer to. */
+  assets?: AssetBindings;
   createdAt: number;
   updatedAt: number;
   isExample?: boolean;
@@ -1367,6 +1371,7 @@ export interface CreateProjectRequest {
   description?: string;
   targetMetamodelId: string;
   templates?: CodeGenerationTemplate[];
+  assets?: AssetBindings;
   isExample?: boolean;
 }
 
@@ -1374,6 +1379,8 @@ export interface UpdateProjectRequest {
   name?: string;
   description?: string;
   templates?: CodeGenerationTemplate[];
+  /** null removes the configuration's 3D assets. */
+  assets?: AssetBindings | null;
 }
 
 export interface FileUploadResponse {

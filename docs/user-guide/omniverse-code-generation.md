@@ -21,8 +21,7 @@ target.
   `examples/codegen-projects/smart-warehouse-omniverse-project.json`
 - Project-starter copy:
   `frontend/src/examples/data/smart-warehouse-omniverse-project.json`
-- Versioned asset manifest and schema:
-  `examples/omniverse-assets/asset-manifest.json`,
+- Schema of a configuration's 3D assets and of a bundle's asset manifest:
   `examples/omniverse-assets/asset-manifest.schema.json`
 - Warehouse prop assets (authored, CC0, one per physical class):
   `examples/omniverse-assets/warehouse-kit/`
@@ -67,11 +66,11 @@ The generated Python script creates a `.usda` USD stage with:
   - `StorageRack`
   - `Dock`
   - `InspectionDrone`
-- a referenced USD asset for each physical class the manifest maps, when the
-  asset root is available: reviewed `warehouse-kit` props for conveyors,
+- a referenced USD asset for each physical class the configuration binds:
+  reviewed `warehouse-kit` props for conveyors,
   charging stations, output locations, pathway areas, storage racks, and docks,
   and the normalized NVIDIA F1TENTH AMR for each `MobileRobot`
-- a placeholder cube only for unmapped classes or unavailable asset files
+- a placeholder box only for classes with no bound or uploaded asset
 - source metadata attributes such as `spatialDsl:sourceName`,
   `spatialDsl:className`, and source coordinates in millimeters
 - in the layered layout layer and `warehouse_layout.json`, the ID of the model
@@ -81,7 +80,7 @@ The generated Python script creates a `.usda` USD stage with:
 
 The legacy Python builder remains useful for its explicit missing-asset cube
 fallback. The layered root adds a real physics scene, proxy colliders, robot
-mass/body schemas, and separated asset opinions. Robot movement, planning, and
+mass and body schemas from the model, and separated asset opinions. Robot movement, planning, and
 OPC UA remain in the external brain/Isaac bridge.
 
 ## Asset References And Fallback Geometry
@@ -101,30 +100,28 @@ Persisted extents map X=`widthMm`, Y=`heightMm`, Z=`depthMm`. Fitted/fallback
 geometry is centered at `(baseZMm + depthMm / 2) / 1000`; a base-normalized
 referenced asset is translated to `baseZMm / 1000`.
 
-The template maps those values into OpenUSD transforms. Which asset each element
-references is resolved through a versioned asset manifest rather than a hard-coded
-map, so you can retarget assets without editing the template.
+The template maps those values into OpenUSD transforms. Which 3D asset each
+element is drawn with comes from the generator configuration, not from the
+templates, so you can change assets without editing a template.
 
-### Asset Manifest
+### 3D Assets Of A Generator Configuration
 
-`examples/omniverse-assets/asset-manifest.json` holds the class-to-asset mapping:
+A generator configuration has a **3D assets** field (in its configuration
+dialog, as JSON). It binds DSL classes, and single elements, to USD assets from
+Studio's 3D model library:
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "defaults": {
     "MobileRobot": {
       "asset": "nvidia-f1tenth-amr/f1tenth_amr_collision.usda",
       "articulationAsset": "nvidia-f1tenth-amr/f1tenth_amr_articulation.usda",
       "uniformScale": 1,
-      "rotateXDeg": 0,
-      "zOffsetM": 0.0,
       "license": "MIT",
       "metersPerUnit": 1,
       "upAxis": "Z",
       "forwardAxis": "+X",
-      "bodyMode": "kinematic",
-      "massKg": 3.1,
       "wheelRadiusM": 0.057,
       "wheelSeparationM": 0.324,
       "leftWheelJoint": "Drive/LeftWheelJoint",
@@ -139,22 +136,60 @@ map, so you can retarget assets without editing the template.
 }
 ```
 
-- `defaults` maps a class name to an asset mapping (asset path relative to the
-  asset root, plus optional scale settings).
-- `overrides` maps a specific element name to an asset mapping, and takes
-  precedence over the class default. Use it when one instance needs a different
-  asset from the rest of its class.
+- `defaults` maps a class name to an asset (its path in the model library, plus
+  optional scale settings).
+- `overrides` maps a single element name to an asset, and wins over its class.
 - `scaleMode` chooses how the asset is scaled:
-  - `fit` (used by the `warehouse-kit` props) scales a 1 m unit asset to each
-    element's modeled length, width, and height, so instances match their
-    modeled dimensions. Author `fit` assets normalized to a 1 x 1 x 1 m box
-    centered on XY with the base at `z = -0.5`.
-  - `uniform` (the default, used by the normalized AMR) applies `uniformScale` and
-    `rotateXDeg` to a pre-sized asset without stretching it.
-- `asset-manifest.schema.json` is the draft-07 JSON Schema for the manifest.
-- `zOffsetM` corrects an asset's authored pivot after modeled base elevation is
-  applied. It is not instance elevation and must not be used to make a grounded
-  model appear airborne.
+  - `fit` (used by the `warehouse-kit` props) stretches a 1 m asset to each
+    element's modelled length, width, and height. Author `fit` assets as a
+    1 x 1 x 1 m box centred on the origin.
+  - `uniform` (the default, used by the AMR) applies `uniformScale` and
+    `rotateXDeg` to an asset that already has its real size.
+- `zOffsetM` corrects an asset's authored pivot after the modelled base
+  elevation is applied. It is not the element's elevation.
+- `wheelRadiusM` and `wheelSeparationM` describe the asset as it is built. They
+  are not the robot's values: those come from the model (see below).
+- `examples/omniverse-assets/asset-manifest.schema.json` is the JSON Schema of
+  this field.
+
+Each element gets its asset in this order: the configuration's binding for the
+element, then its binding for the class, then a 3D model uploaded as the
+element's appearance, then a 3D model uploaded for its class in the metamodel.
+An element with none of these is drawn as a box, and **Generated Files** shows a
+warning naming the class. Uploaded `.glb` models are converted to USD meshes
+(colours kept, textures left out, scaled to a 1 m box and fitted to the
+element's size).
+
+Templates read the chosen asset from `{{sceneAsset}}` on each element
+(`sceneAsset.found`, `sceneAsset.path`, `sceneAsset.fit`,
+`sceneAsset.articulationPath`), loop over `placedElementsByClassName` (the
+elements that have a 3D position, grouped by class), and can embed the whole
+mapping with `{{json assetManifest}}`. A new class with an uploaded model
+therefore appears in the scene without any template change.
+
+### Physical Values Come From The Model
+
+Robot mass and wheel geometry are attributes of the metamodel
+(`MobileRobot.MassKg`, `WheelRadiusMm`, `WheelSeparationMm`, and
+`InspectionDrone.MassKg`), set on each element. The physics layer writes
+`physics:mass` from `MassKg`, and `warehouse_layout.json` carries `massKg`,
+`wheelRadiusM`, and `wheelSeparationM` for the Isaac Sim bridge and the Unity
+sample. When the model's wheel geometry differs from the bound asset's by more
+than 1%, generation warns. The constants in `run_warehouse_sim.py` and
+`RobotDrive.cs` are only fallbacks for layouts generated before these
+attributes existed.
+
+Simulator choices are template settings of `warehouse_physics.usda`:
+`robotBodyMode` (`kinematic` or `dynamic`), `staticFriction`,
+`dynamicFriction`, and `restitution`.
+
+### Self-Contained Download
+
+Generation adds every asset file the scene refers to under `omniverse-assets/`,
+following references inside the assets too, plus
+`omniverse-assets/asset-manifest.json` with the bindings the scene used. **Download
+All** keeps those folders, so the ZIP opens in Isaac Sim without a copy of this
+repository. Files that cannot be found are listed as warnings.
 
 The project-authored `warehouse-kit/inspection_drone.usda` is metre-scale,
 Z-up, and base-normalized. Generated layout, asset, and physics layers place
@@ -164,25 +199,17 @@ separate proxy colliders, so gravity does not drop them when Play starts.
 This preserves modeled aerial placement only: it does not simulate rotors,
 flight dynamics, sensors, autonomous navigation, or a drone control loop.
 
-The frontend exposes `validateAssetManifest` and `resolveAssetForElement` in
-`frontend/src/services/codegeneration/asset-manifest.service.ts` for validating a
-manifest and resolving an element to its mapping (override first, then class
-default).
-
-At generation time the manifest values are also embedded in the generated script.
-When the script runs, it loads `asset-manifest.json` from the asset root if
-present and otherwise uses the embedded copy, so a locally edited manifest wins
-over the baked-in defaults. By default every physical class is mapped: robots
-reference the normalized F1TENTH AMR, and the other classes reference reviewed
-`warehouse-kit` props. Any class without a mapping uses deterministic cube
-geometry. If the asset root is missing, mapped elements also fall back to cubes,
-and the script prints a warning naming the element and class.
+The generated script embeds the same mapping. When it runs, it loads
+`asset-manifest.json` from the asset root if present and otherwise uses the
+embedded copy. Its default asset root is the `omniverse-assets` folder beside
+it, which is where the download puts it.
 
 The F1TENTH directory records its upstream NVIDIA revision and MIT terms, uses
 metre/Z-up/+X-forward normalization, and separates materials, visuals, collision,
 and optional articulation. The CC0 vehicle remains a legacy composition fixture.
-Run `validate_asset_manifest.py` to verify manifest roots and every local USDA
-dependency resolve inside the asset root.
+Run `validate_asset_manifest.py` to check that every asset the example
+configuration binds, and every USDA file those refer to, resolves inside the
+asset root. Pass `--manifest` to check a bundle's `asset-manifest.json` instead.
 
 ## Import The Project
 
@@ -234,6 +261,9 @@ the importer regenerates IDs to avoid overwriting existing work.
 
    `generate_warehouse_usd.py` is also emitted as the backwards-compatible
    single-stage builder with visible cube fallbacks for missing assets.
+
+   The ZIP also holds `omniverse-assets/`: every asset file the scene uses and
+   `asset-manifest.json`. Keep it beside the layers.
 
 If generation returns no files, check that the Smart Warehouse model and
 metamodel are loaded and that the imported project targets the Smart Warehouse
@@ -287,9 +317,9 @@ used.
 
 ## Validate And Run The Layered Root
 
-Keep the generated four `.usda` files together and place or link the repository's
-`examples/omniverse-assets` directory beside them as `omniverse-assets`. Validate
-the complete composition before opening Isaac Sim:
+Unzip the download and keep its files together: the four `.usda` layers refer
+to the `omniverse-assets` folder beside them. Validate the complete composition
+before opening Isaac Sim:
 
 ```bash
 usdchecker warehouse_layout.usda
@@ -302,7 +332,8 @@ usdcat -l warehouse_simulation.usda
 Open `warehouse_simulation.usda` directly for inspection. For the live OPC UA
 simulation, pass it to the bridge with `--scene`; select kinematic control by
 default, `--control-mode dynamic` for rigid-body velocity control, or
-`--articulation` for the manifest-defined differential wheel drives. The bridge
+`--articulation` for differential wheel drives, with the joints the asset names
+and the wheel geometry from the model. The bridge
 authors runtime changes into a session layer, so generated layers stay reusable.
 
 ## Run With Isaac Sim Python
@@ -315,15 +346,14 @@ Python environment before running the packaged interpreter. On Windows, use
 From your Isaac Sim installation directory:
 
 ```bash
-./python.sh /absolute/path/to/generate_warehouse_usd.py \
-  /absolute/path/to/warehouse_scene.usda \
-  /absolute/path/to/SpatialDSLStudio/examples/omniverse-assets
+./python.sh /absolute/path/to/download/generate_warehouse_usd.py \
+  /absolute/path/to/warehouse_scene.usda
 ```
 
 On Windows:
 
 ```powershell
-python.bat C:\path\to\generate_warehouse_usd.py C:\path\to\warehouse_scene.usda C:\path\to\SpatialDSLStudio\examples\omniverse-assets
+python.bat C:\path\to\download\generate_warehouse_usd.py C:\path\to\warehouse_scene.usda
 ```
 
 Expected terminal output:
@@ -337,9 +367,9 @@ Referenced assets: 28
 The element count excludes the root `WarehouseSystem` object because the template
 generates geometry for physical warehouse assets only.
 
-The asset-root argument is optional. Without it, the script looks for an
-`omniverse-assets` directory beside the generated script and uses cube fallbacks
-when the mapped file is unavailable.
+An optional third argument names another asset root. Without it, the script
+uses the `omniverse-assets` folder beside it, and draws a cube when a bound
+file is missing.
 
 ## Verify The Generated USD File
 
@@ -393,22 +423,22 @@ Fix: run the generated script with Isaac Sim's `python.sh` or `python.bat`.
 
 ### Everything looks like plain boxes
 
-Cause: the asset root was not passed (or is wrong), so no `warehouse-kit` or F1TENTH
-assets resolved and every element fell back to a cube.
+Cause: the `omniverse-assets` folder of the download is not beside the script
+(or a different asset root was passed), so no asset resolved and every element
+fell back to a cube.
 
-Fix: pass `examples/omniverse-assets` as the third script argument. Every physical
-class is mapped by default, so with a valid asset root you should see props, not
-bare boxes. To change a class's geometry, edit its entry in `asset-manifest.json`
-under `defaults` (per class) or `overrides` (per element).
+Fix: keep the unzipped download together. Every physical class of the example
+is bound, so you should see props, not bare boxes. To change a class's
+geometry, edit the configuration's 3D assets (`defaults` per class, `overrides`
+per element) or upload a 3D model for the class, and generate again.
 
 ### `Asset not found; using placeholder`
 
-Cause: the asset-root argument does not point to
-`examples/omniverse-assets`, or the asset directory was not copied beside the
-generated script.
+Cause: the asset root does not hold the bound file: the `omniverse-assets`
+folder was not kept beside the script, or another asset root was passed.
 
-Fix: pass the repository asset directory as the second script argument. Keep the
-vendored directory structure intact because its layers use relative references.
+Fix: keep the download's folder structure intact, because the asset layers use
+relative references.
 
 ### The scene opens far from the camera
 
@@ -432,7 +462,7 @@ The current project JSON is meant to be edited or copied for other targets.
 Common next changes:
 
 - Replace remaining placeholder cubes with references to reviewed USD assets.
-- Extend `asset-manifest.json` with more class defaults or per-element overrides.
+- Bind more classes or single elements in the configuration's 3D assets.
 - Emit physics APIs and collision approximations.
 - Emit a second script for robot motion or event logic.
 - Generate separate USD layers, for example:

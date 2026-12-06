@@ -88,7 +88,7 @@ const main = async (): Promise<void> => {
     // One warm-up pass (JIT, Handlebars template compilation caches) before the timed runs.
     evaluateSpatialRules(metamodel, model);
     modelValidationEngine.validate(model, metamodel);
-    await codeGenerationEngine.generate(model, metamodel, templates);
+    await codeGenerationEngine.generate(model, metamodel, templates, { assets: omniverseProject.assets });
 
     for (let run = 0; run < RUNS; run += 1) {
       const rules = timeMs(() => evaluateSpatialRules(metamodel, model));
@@ -102,7 +102,7 @@ const main = async (): Promise<void> => {
         throw new Error(`Validation engine reported ${ruleIssueCount} rule issues, evaluator ${spatialIssues}`);
       }
 
-      const generation = await timeMsAsync(() => codeGenerationEngine.generate(model, metamodel, templates));
+      const generation = await timeMsAsync(() => codeGenerationEngine.generate(model, metamodel, templates, { assets: omniverseProject.assets }));
       generationTimes.push(generation.ms);
       generatedBytes = generation.result.reduce((sum, file) => sum + Buffer.byteLength(file.content), 0);
     }

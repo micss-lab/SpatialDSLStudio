@@ -74,7 +74,7 @@ namespace SpatialDsl.Warehouse
             foreach (var (element, placed) in layout.Elements.Zip(elements, (element, placed) => (element, placed)).Where(pair => pair.element.IsRobot))
             {
                 var body = placed.GetComponent<RobotBody>();
-                body.Configure(ControlMode);
+                body.Configure(ControlMode, element);
                 var status = placed.GetComponent<RobotStatusView>();
                 status.Initialise(element.Name, element.BatteryCapacity);
                 robots.Add((body, status));

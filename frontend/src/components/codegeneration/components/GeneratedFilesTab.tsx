@@ -4,6 +4,7 @@
 
 import React from 'react';
 import {
+  Alert,
   Box,
   Typography,
   List,
@@ -22,6 +23,8 @@ import { CodeGenerationResult } from '../../../models/types';
 
 interface GeneratedFilesTabProps {
   files: CodeGenerationResult[];
+  /** Things to know about the output, such as elements drawn as boxes. */
+  warnings?: string[];
   selectedIndex: number | null;
   onSelectFile: (index: number) => void;
   onDownloadFile: (file: CodeGenerationResult) => void;
@@ -33,6 +36,11 @@ interface GeneratedFilesTabProps {
 const PACKED_DESCRIPTIONS: Record<string, string> = {
   usdz: 'AR package for iPhone and iPad. Open it on the device to place the scene with AR Quick Look.',
   glb: 'Binary glTF scene for Android phones and web viewers.',
+  usd: 'Binary USD file the generated scene refers to, copied from Studio\'s 3D model library.',
+  usdc: 'Binary USD file the generated scene refers to, copied from Studio\'s 3D model library.',
+  jpg: 'Texture the generated scene refers to, copied from Studio\'s 3D model library.',
+  jpeg: 'Texture the generated scene refers to, copied from Studio\'s 3D model library.',
+  png: 'Texture the generated scene refers to, copied from Studio\'s 3D model library.',
 };
 
 const PackedFileSummary: React.FC<{ file: CodeGenerationResult }> = ({ file }) => {
@@ -62,6 +70,7 @@ const PackedFileSummary: React.FC<{ file: CodeGenerationResult }> = ({ file }) =
  */
 export const GeneratedFilesTab: React.FC<GeneratedFilesTabProps> = ({
   files,
+  warnings = [],
   selectedIndex,
   onSelectFile,
   onDownloadFile,
@@ -78,6 +87,13 @@ export const GeneratedFilesTab: React.FC<GeneratedFilesTabProps> = ({
 
   return (
     <Box sx={{ display: 'flex', height: '100%', flexDirection: 'column' }}>
+      {warnings.length > 0 && (
+        <Alert severity="warning" sx={{ mb: 1 }}>
+          <Box component="ul" sx={{ m: 0, pl: 2 }}>
+            {warnings.map(warning => <li key={warning}>{warning}</li>)}
+          </Box>
+        </Alert>
+      )}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
         {onViewOnPhone && (
           <Button variant="contained" startIcon={<PhoneIphoneIcon />} onClick={onViewOnPhone} sx={{ mr: 2 }}>

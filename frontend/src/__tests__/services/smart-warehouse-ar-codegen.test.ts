@@ -72,17 +72,18 @@ describe('Smart Warehouse AR generation in the browser', () => {
   });
 
   it('writes the layers, the AR scene, and aligned .usdz and binary glTF files', async () => {
-    const files = await codegenModelGenerationService.generateProjectCodeFromModel(
+    const { files } = await codegenModelGenerationService.generateProjectCodeFromModel(
       smartWarehouseModel.id, project.id, readLibrary
     );
 
-    expect(files.map(file => [file.filename, file.kind || 'text'])).toEqual([
+    expect(files.slice(0, 5).map(file => [file.filename, file.kind || 'text'])).toEqual([
       ['warehouse_layout.usda', 'text'],
       ['warehouse_assets.usda', 'text'],
       ['warehouse_ar.usda', 'text'],
       ['warehouse_ar.usdz', 'packed'],
       ['warehouse_ar.glb', 'packed'],
     ]);
+    expect(files.slice(5).map(file => file.filename)).toContain('omniverse-assets/asset-manifest.json');
     expect(files[2].content).toContain('double3 xformOp:scale = (0.01, 0.01, 0.01)');
     const stored = readUsdz(base64Decode(files[3].content));
     expect(stored.map(entry => entry.path)).toEqual(files[3].entries);

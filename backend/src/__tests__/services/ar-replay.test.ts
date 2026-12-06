@@ -13,7 +13,8 @@ const repoRoot = path.resolve(__dirname, '../../../..');
 const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
 const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
 const warehouse = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
-const templates = readJson('examples/codegen-projects/smart-warehouse-ar-project.json').templates as CodeGenerationTemplate[];
+const arProject = readJson('examples/codegen-projects/smart-warehouse-ar-project.json');
+const templates = arProject.templates as CodeGenerationTemplate[];
 
 // The validator ships without type declarations.
 const { validateBytes } = require('gltf-validator') as {
@@ -45,7 +46,7 @@ const readLibrary = async (relativePath: string) => (await modelLibraryService.r
 
 describe('AR replay of a recorded run', () => {
   it('moves only what moved, from the generated scene to the last recorded pose, at 30 frames per second', async () => {
-    const files = await codeGenerationEngine.generate(warehouse, metamodel, templates);
+    const files = await codeGenerationEngine.generate(warehouse, metamodel, templates, { assets: arProject.assets });
     const { replay, packed } = await packReplay({ recording: recording(), files, readModelLibraryFile: readLibrary });
 
     expect(packed.map(file => file.filename)).toEqual(['warehouse_replay.usdz', 'warehouse_replay.glb']);
@@ -75,7 +76,7 @@ describe('AR replay of a recorded run', () => {
   });
 
   it('writes one glTF animation that drives the moving robot', async () => {
-    const files = await codeGenerationEngine.generate(warehouse, metamodel, templates);
+    const files = await codeGenerationEngine.generate(warehouse, metamodel, templates, { assets: arProject.assets });
     const { packed } = await packReplay({ recording: recording(), files, readModelLibraryFile: readLibrary, formats: ['glb'] });
     const glb = packed[0].bytes;
     const view = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
@@ -92,7 +93,7 @@ describe('AR replay of a recorded run', () => {
   it('maps recorded element IDs to renamed model elements', async () => {
     const renamed = JSON.parse(JSON.stringify(warehouse)) as Model;
     renamed.elements.forEach(element => { element.id = `project-${element.id}`; });
-    const files = await codeGenerationEngine.generate(renamed, metamodel, templates);
+    const files = await codeGenerationEngine.generate(renamed, metamodel, templates, { assets: arProject.assets });
     const { replay } = await packReplay({
       recording: recording(), files, readModelLibraryFile: readLibrary, formats: ['usdz'],
       resolveElementId: recordedId => `project-${recordedId}`,
@@ -115,8 +116,8 @@ describe('AR replay of a recorded run', () => {
   });
 
   it('needs a packed AR scene to replay the run over', async () => {
-    const omniverse = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json').templates as CodeGenerationTemplate[];
-    const files = await codeGenerationEngine.generate(warehouse, metamodel, omniverse);
+    const omniverse = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json');
+    const files = await codeGenerationEngine.generate(warehouse, metamodel, omniverse.templates, { assets: omniverse.assets });
 
     await expect(packReplay({ recording: recording(), files, readModelLibraryFile: readLibrary }))
       .rejects.toThrow('no packed AR scene');
@@ -125,7 +126,7 @@ describe('AR replay of a recorded run', () => {
 
 describe('packed replay content', () => {
   it('keeps the robot motion in the .usdz as time samples', async () => {
-    const files = await codeGenerationEngine.generate(warehouse, metamodel, templates);
+    const files = await codeGenerationEngine.generate(warehouse, metamodel, templates, { assets: arProject.assets });
     const { packed } = await packReplay({ recording: recording(), files, readModelLibraryFile: readLibrary, formats: ['usdz'] });
     const root = utf8Decode(readUsdz(packed[0].bytes)[0].data);
 

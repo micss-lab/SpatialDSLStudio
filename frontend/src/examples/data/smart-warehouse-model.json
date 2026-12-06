@@ -359,7 +359,10 @@
         "Location": "",
         "Target": "",
         "BatteryLevel": 100,
-        "HasProduct": false
+        "HasProduct": false,
+        "MassKg": 3.1,
+        "WheelRadiusMm": 57,
+        "WheelSeparationMm": 324
       },
       "references": {
         "assignedStation": "20000000-0000-4000-8000-000000000007"
@@ -451,7 +454,10 @@
         "Location": "",
         "Target": "",
         "BatteryLevel": 10,
-        "HasProduct": false
+        "HasProduct": false,
+        "MassKg": 3.1,
+        "WheelRadiusMm": 57,
+        "WheelSeparationMm": 324
       },
       "references": {
         "assignedStation": "20000000-0000-4000-8000-000000000008"
@@ -1275,7 +1281,8 @@
         "name": "Inspection Drone Alpha",
         "Status": "Airborne",
         "BatteryLevel": 82,
-        "MaxAltitudeMm": 10000
+        "MaxAltitudeMm": 10000,
+        "MassKg": 1.5
       },
       "references": {},
       "presentation": {
@@ -1307,7 +1314,8 @@
         "name": "Inspection Drone Beta",
         "Status": "Landed",
         "BatteryLevel": 96,
-        "MaxAltitudeMm": 10000
+        "MaxAltitudeMm": 10000,
+        "MassKg": 1.5
       },
       "references": {},
       "presentation": {

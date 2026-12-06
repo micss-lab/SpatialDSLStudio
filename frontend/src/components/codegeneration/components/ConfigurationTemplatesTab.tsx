@@ -182,9 +182,10 @@ export const ConfigurationTemplatesTab: React.FC<ConfigurationTemplatesTabProps>
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [view, setView] = useState<'code' | 'values'>('code');
   const templates = project?.templates;
+  const assets = project?.assets;
   const previews = useMemo<Array<TemplatePreview | undefined>>(
-    () => (templates || []).map(template => (inputModel ? codeGenerationService.previewTemplate(inputModel.id, template) : undefined)),
-    [templates, inputModel]
+    () => (templates || []).map(template => (inputModel ? codeGenerationService.previewTemplate(inputModel.id, template, assets) : undefined)),
+    [templates, assets, inputModel]
   );
 
   if (!project || !templates) {

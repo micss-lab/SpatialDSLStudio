@@ -22,14 +22,17 @@ const outDir = path.join(resultsDir, 'ar-package');
 const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
 const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
 const model = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
-const templates = readJson('examples/codegen-projects/smart-warehouse-ar-project.json').templates as CodeGenerationTemplate[];
+const arProject = readJson('examples/codegen-projects/smart-warehouse-ar-project.json');
+const templates = arProject.templates as CodeGenerationTemplate[];
 
 const main = async (): Promise<void> => {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
-  const files = await codeGenerationEngine.generate(model, metamodel, templates);
+  const files = await codeGenerationEngine.generate(model, metamodel, templates, { assets: arProject.assets });
   files.forEach(file => {
-    fs.writeFileSync(path.join(outDir, file.filename), file.kind === 'packed' ? Buffer.from(file.content, 'base64') : file.content);
+    const target = path.join(outDir, file.filename);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, file.kind === 'packed' ? Buffer.from(file.content, 'base64') : file.content);
   });
   const usdz = path.join(outDir, 'warehouse_ar.usdz');
   const usdzEntries = files.find(file => file.filename === 'warehouse_ar.usdz')?.entries || [];

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Validate portable asset paths and local USD composition dependencies."""
+"""Validate portable asset paths and local USD composition dependencies.
+
+Checks a generated bundle's omniverse-assets/asset-manifest.json, or the 3D
+assets of a generator configuration exported from Studio (its "assets"),
+against an asset root.
+"""
 
 from __future__ import annotations
 
@@ -128,6 +133,11 @@ def validate_manifest(manifest_path: Path, asset_root: Optional[Path] = None) ->
     if not isinstance(manifest, dict):
         result.errors.append("manifest must be a JSON object")
         return result
+    if isinstance(manifest.get("templates"), list):
+        manifest = manifest.get("assets")
+        if not isinstance(manifest, dict):
+            result.errors.append("generator configuration has no 3D assets")
+            return result
 
     mappings = list(iter_mappings(manifest))
     if not mappings:
@@ -161,7 +171,12 @@ def validate_manifest(manifest_path: Path, asset_root: Optional[Path] = None) ->
 def parse_args() -> argparse.Namespace:
     here = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, default=here / "asset-manifest.json")
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=here.parent / "codegen-projects" / "smart-warehouse-omniverse-project.json",
+        help="a bundle's asset-manifest.json or a generator configuration exported from Studio",
+    )
     parser.add_argument("--asset-root", type=Path)
     parser.add_argument("--json", action="store_true", help="emit a machine-readable report")
     return parser.parse_args()
@@ -169,7 +184,10 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    result = validate_manifest(args.manifest, args.asset_root)
+    asset_root = args.asset_root
+    if asset_root is None and args.manifest.name != "asset-manifest.json":
+        asset_root = Path(__file__).resolve().parent
+    result = validate_manifest(args.manifest, asset_root)
     if args.json:
         print(json.dumps(result.as_dict(), indent=2))
     else:

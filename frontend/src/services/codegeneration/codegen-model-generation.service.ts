@@ -6,10 +6,18 @@ import { codegenContextBuilderService } from './codegen-context-builder.service'
 import { codegenInheritanceUtilsService } from './codegen-inheritance-utils.service';
 import { codegenProjectCrudService } from './codegen-project-crud.service';
 import { codegenTemplateCrudService } from './codegen-template-crud.service';
-import { readModelLibraryFile } from './model-library.service';
-import { base64Encode } from './packaging/bytes';
-import { ReadModelLibraryFile, packScene } from './packaging/ar-package';
+import { readModelLibraryFile, readUploadedModel } from './model-library.service';
+import { base64Encode, utf8Decode } from './packaging/bytes';
+import { MODEL_LIBRARY_PREFIX, ReadModelLibraryFile, packScene } from './packaging/ar-package';
+import { ASSET_MANIFEST_PATH, AssetBindings, SceneAssetPlan, assetManifestText, bundleSceneAssets } from './packaging/scene-assets';
+import { isTextUsdLayer } from './packaging/usda';
 import { TemplateValue, inspectTemplate } from './template-inspection';
+
+export interface CodeGenerationRun {
+  files: CodeGenerationResult[];
+  /** Things the user should know about the output, such as elements drawn as boxes for want of a 3D asset. */
+  warnings: string[];
+}
 
 export interface TemplatePreview {
   filename: string;
@@ -25,7 +33,7 @@ export class CodegenModelGenerationService {
   /**
    * Generate code from a model using a template (no diagram required)
    */
-  generateCodeFromModel(modelId: string, templateId: string): CodeGenerationResult[] {
+  generateCodeFromModel(modelId: string, templateId: string, assets?: AssetBindings): CodeGenerationResult[] {
     console.log('Generating code with template:', templateId, 'for model:', modelId);
     
     const template = codegenTemplateCrudService.getTemplateById(templateId)
@@ -49,7 +57,7 @@ export class CodegenModelGenerationService {
 
     const compiledTemplate = Handlebars.compile(template.templateContent, { noEscape: true });
     const filenameTemplate = Handlebars.compile(template.outputPattern, { noEscape: true });
-    const context = this.buildTemplateContext(model, template);
+    const context = this.buildTemplateContext(model, template, assets);
 
     // Generate code
     try {
@@ -71,14 +79,14 @@ export class CodegenModelGenerationService {
    * Shows what one template does with a model without generating anything:
    * the file it writes, the model values it reads, and any error it raises.
    */
-  previewTemplate(modelId: string, template: CodeGenerationTemplate): TemplatePreview {
+  previewTemplate(modelId: string, template: CodeGenerationTemplate, assets?: AssetBindings): TemplatePreview {
     const preview: TemplatePreview = { filename: template.outputPattern, content: '', values: [] };
     try {
       const model = modelService.getModelById(modelId);
       if (!model) {
         throw new Error(`Model with ID ${modelId} not found`);
       }
-      const context = this.buildTemplateContext(model, template);
+      const context = this.buildTemplateContext(model, template, assets);
       preview.filename = Handlebars.compile(template.outputPattern, { noEscape: true })(context);
       preview.values = inspectTemplate(template.templateContent, context);
       preview.content = Handlebars.compile(template.templateContent, { noEscape: true })(context);
@@ -91,13 +99,16 @@ export class CodegenModelGenerationService {
   /**
    * Generate code for a project from a model (no diagram required). Templates
    * that list packed formats also yield those files, built from the rendered
-   * layer, the other files of this run, and Studio's 3D model library.
+   * layer, the other files of this run, and Studio's 3D model library. A
+   * configuration with 3D assets also yields every asset file its output
+   * refers to and the asset manifest, so the output opens on its own.
    */
   async generateProjectCodeFromModel(
     modelId: string,
     projectId: string,
-    readLibraryFile: ReadModelLibraryFile = readModelLibraryFile
-  ): Promise<CodeGenerationResult[]> {
+    readLibraryFile: ReadModelLibraryFile = readModelLibraryFile,
+    readUploaded: (fileId: string) => Promise<Uint8Array | undefined> = readUploadedModel
+  ): Promise<CodeGenerationRun> {
     const project = codegenProjectCrudService.getProjectById(projectId);
     if (!project) {
       throw new Error(`Project with ID ${projectId} not found`);
@@ -111,13 +122,25 @@ export class CodegenModelGenerationService {
     const rendered: Array<{ template: CodeGenerationTemplate; files: CodeGenerationResult[] }> = [];
     for (const template of project.templates) {
       try {
-        rendered.push({ template, files: this.generateCodeFromModel(modelId, template.id) });
+        rendered.push({ template, files: this.generateCodeFromModel(modelId, template.id, project.assets) });
       } catch (error) {
         console.error(`Error generating code for template ${template.name}:`, error);
       }
     }
 
     const textFiles = Object.fromEntries(rendered.flatMap(({ files }) => files.map(file => [file.filename, file.content])));
+    const metamodel = metamodelService.getMetamodelById(project.targetMetamodelId);
+    const plan: SceneAssetPlan | undefined = metamodel
+      ? codegenContextBuilderService.planSceneAssets(model.elements, metamodel, project.assets)
+      : undefined;
+    const bundle = plan
+      ? await bundleSceneAssets({ plan, generatedFiles: textFiles, readModelLibraryFile: readLibraryFile, readUploadedModel: readUploaded })
+      : { files: [], warnings: [] };
+    const bundled = new Map(bundle.files.map(file => [file.path, file.bytes]));
+    const readForPacking: ReadModelLibraryFile = async relativePath => (
+      bundled.get(`${MODEL_LIBRARY_PREFIX}${relativePath}`) ?? readLibraryFile(relativePath)
+    );
+
     const results: CodeGenerationResult[] = [];
     for (const { template, files } of rendered) {
       results.push(...files);
@@ -128,7 +151,7 @@ export class CodegenModelGenerationService {
           rootText: files[0].content,
           formats: template.packages,
           generatedFiles: textFiles,
-          readModelLibraryFile: readLibraryFile,
+          readModelLibraryFile: readForPacking,
         });
         results.push(...packed.map(file => ({
           filename: file.filename,
@@ -140,21 +163,28 @@ export class CodegenModelGenerationService {
         throw new Error(`Template ${template.name}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    return results;
+
+    if (plan && (project.assets || bundle.files.length > 0)) {
+      results.push({ filename: ASSET_MANIFEST_PATH, content: assetManifestText(plan.manifest) });
+      bundle.files.forEach(file => results.push(isTextUsdLayer(file.bytes)
+        ? { filename: file.path, content: utf8Decode(file.bytes) }
+        : { filename: file.path, content: base64Encode(file.bytes), kind: 'packed' }));
+    }
+    return { files: results, warnings: [...(plan?.warnings || []), ...bundle.warnings] };
   }
 
-  private buildTemplateContext(model: Model, template: CodeGenerationTemplate): Record<string, any> {
+  private buildTemplateContext(model: Model, template: CodeGenerationTemplate, assets?: AssetBindings): Record<string, any> {
     const metamodel = metamodelService.getMetamodelById(template.targetMetamodelId);
     if (!metamodel) {
       throw new Error('Metamodel not found');
     }
-    return { ...this.buildModelContext(model, metamodel), settings: template.settings || {} };
+    return { ...this.buildModelContext(model, metamodel, assets), settings: template.settings || {} };
   }
 
   /**
    * Build context for model-based generation
    */
-  private buildModelContext(model: any, metamodel: any): any {
+  private buildModelContext(model: any, metamodel: any, assets?: AssetBindings): any {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const emptyDiagram: Diagram = {
       id: 'virtual-diagram',
@@ -166,7 +196,8 @@ export class CodegenModelGenerationService {
     const allElementsContext = codegenContextBuilderService.prepareMultiElementContext(
       model.elements,
       emptyDiagram,
-      metamodel
+      metamodel,
+      codegenContextBuilderService.planSceneAssets(model.elements, metamodel, assets)
     );
     const elementContext = {};
 

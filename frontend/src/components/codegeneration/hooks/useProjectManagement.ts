@@ -6,7 +6,21 @@ import { useState, useCallback } from 'react';
 import { SelectChangeEvent } from '@mui/material';
 import { CodeGenerationProject } from '../../../models/types';
 import { codeGenerationService } from '../../../services/codegeneration';
+import { AssetBindings, validateAssetBindings } from '../../../services/codegeneration/packaging/scene-assets';
 import { ProjectTemplate } from '../types';
+
+/** Reads the 3D assets typed into the configuration dialog; empty text means none. */
+export const parseProjectAssets = (text: string): { assets?: AssetBindings; error?: string } => {
+  if (!text.trim()) return {};
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    return { error: `The 3D assets are not valid JSON: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  const validation = validateAssetBindings(value);
+  return validation.valid ? { assets: value as AssetBindings } : { error: `Invalid 3D assets: ${validation.errors.join('; ')}` };
+};
 
 /**
  * Hook return type
@@ -19,6 +33,8 @@ export interface UseProjectManagementReturn {
   projectName: string;
   projectDescription: string;
   projectTarget: string;
+  /** The configuration's 3D assets as JSON text, empty for none. */
+  projectAssets: string;
   isProjectDialogOpen: boolean;
   setProjects: (projects: CodeGenerationProject[]) => void;
   setExampleProjects: (projects: CodeGenerationProject[]) => void;
@@ -26,6 +42,7 @@ export interface UseProjectManagementReturn {
   setProjectName: (name: string) => void;
   setProjectDescription: (description: string) => void;
   setProjectTarget: (target: string) => void;
+  setProjectAssets: (assets: string) => void;
   setIsProjectDialogOpen: (open: boolean) => void;
   handleProjectChange: (event: SelectChangeEvent<string>) => void;
   handleCreateProject: (templates: ProjectTemplate[]) => void;
@@ -48,6 +65,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
   const [projectName, setProjectName] = useState('');
   const [projectDescription, setProjectDescription] = useState('');
   const [projectTarget, setProjectTarget] = useState('');
+  const [projectAssets, setProjectAssets] = useState('');
 
   /**
    * Handle project selection change
@@ -69,6 +87,11 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
       alert('Please select a target metamodel');
       return;
     }
+    const { assets, error } = parseProjectAssets(projectAssets);
+    if (error) {
+      alert(error);
+      return;
+    }
     
     try {
       // Create the project
@@ -77,6 +100,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
         projectTarget,
         projectDescription
       );
+      if (assets) codeGenerationService.updateProject(newProject.id, { assets });
       
       // Add templates to the project
       templates.forEach(template => {
@@ -102,7 +126,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
       console.error('Error creating project:', error);
       alert(`Error creating project: ${error instanceof Error ? error.message : String(error)}`);
     }
-  }, [projectName, projectTarget, projectDescription]);
+  }, [projectName, projectTarget, projectDescription, projectAssets]);
 
   /**
    * Update an existing project
@@ -112,6 +136,11 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
       alert('Please provide a generator configuration name and target metamodel');
       return;
     }
+    const { assets, error } = parseProjectAssets(projectAssets);
+    if (error) {
+      alert(error);
+      return;
+    }
     
     codeGenerationService.updateProject(
       selectedProjectForEditing.id,
@@ -119,6 +148,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
         name: projectName,
         description: projectDescription,
         targetMetamodelId: projectTarget,
+        assets,
         updatedAt: Date.now()
       }
     );
@@ -151,7 +181,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
     
     setIsProjectDialogOpen(false);
     setSelectedProjectForEditing(null);
-  }, [selectedProjectForEditing, projectName, projectDescription, projectTarget]);
+  }, [selectedProjectForEditing, projectName, projectDescription, projectTarget, projectAssets]);
 
   /**
    * Import a project from a JSON file.
@@ -190,6 +220,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
     setProjectName(project.name);
     setProjectDescription(project.description || '');
     setProjectTarget(project.targetMetamodelId);
+    setProjectAssets(project.assets ? JSON.stringify(project.assets, null, 2) : '');
     
     // Set up template tabs
     const templates: ProjectTemplate[] = project.templates.map(t => ({
@@ -247,6 +278,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
     setProjectName('');
     setProjectDescription('');
     setProjectTarget('');
+    setProjectAssets('');
     setSelectedProjectForEditing(null);
     
     // Return initial template
@@ -268,6 +300,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
     projectName,
     projectDescription,
     projectTarget,
+    projectAssets,
     isProjectDialogOpen,
     setProjects,
     setExampleProjects,
@@ -275,6 +308,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
     setProjectName,
     setProjectDescription,
     setProjectTarget,
+    setProjectAssets,
     setIsProjectDialogOpen,
     handleProjectChange,
     handleCreateProject,

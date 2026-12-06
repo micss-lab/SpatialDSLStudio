@@ -106,8 +106,8 @@ configuration, open that template, and change the value under **Settings**:
   or through other layers: the two generated layers and the 3D model files from
   Studio's model library. Its files are stored uncompressed, each starting on a
   64-byte boundary, as Apple's viewers require.
-- The `.glb` is the same scene converted to glTF. Each box, cylinder, sphere and
-  cone becomes a mesh, colours and `UsdPreviewSurface` materials become glTF
+- The `.glb` is the same scene converted to glTF. Each box, cylinder, sphere,
+  cone and polygon mesh (such as an uploaded 3D model) becomes a glTF mesh, colours and `UsdPreviewSurface` materials become glTF
   materials, and the scene is turned from OpenUSD's Z-up to glTF's Y-up.
 - The robot model is MIT-licensed. Its notice travels inside both files: in the
   robot's layer of the `.usdz` and in the `copyright` field of the `.glb`.
@@ -122,11 +122,12 @@ every generated file with a **Download** button. See the
 ## When generation stops with an error
 
 - **"Studio's 3D model library has no …":** a layer names a 3D model file that
-  is not in the library. Check the asset paths in the assets template.
+  is not in the library. Check the configuration's 3D assets; for an uploaded
+  model, Generated Files also shows why it could not be converted.
 - **"… refers to …, which this generator does not write":** a layer names a file
   that neither this configuration nor the library provides.
-- **"… is a Mesh; the glTF export reads Cube, Sphere, Cylinder and Cone shapes":**
-  the `.glb` export reads simple shapes only. The `.usdz` alone still works:
+- **"… is a Capsule; the glTF export reads Cube, Sphere, Cylinder, Cone and Mesh shapes":**
+  the `.glb` export reads those shapes only. The `.usdz` alone still works:
   untick the `.glb` option under **Packed files**.
 
 ## Terms

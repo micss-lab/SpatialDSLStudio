@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://spatialdsl-studio/schemas/omniverse-asset-manifest.schema.json",
   "title": "Omniverse Asset Manifest",
-  "description": "Versioned manifest mapping DSL classes and elements to referenced Omniverse USD assets.",
+  "description": "The asset manifest Studio writes to omniverse-assets/asset-manifest.json in a generated bundle, and the shape of a generator configuration's 3D assets: which USD asset each DSL class and element is drawn with. Physical values of the thing modelled, such as a robot's mass, belong to the model, and simulator choices to the templates' settings.",
   "type": "object",
   "required": ["version", "defaults"],
   "additionalProperties": false,
@@ -37,7 +37,7 @@
           "type": "string",
           "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$",
           "minLength": 1,
-          "description": "Safe POSIX path to the USD asset, relative to and contained by the asset root."
+          "description": "Safe POSIX path to the USD asset, relative to and contained by the asset root (omniverse-assets/ in a bundle)."
         },
         "articulationAsset": {
           "type": "string",
@@ -101,25 +101,15 @@
           "enum": ["+X", "-X", "+Y", "-Y"],
           "description": "Authored asset forward axis after normalization."
         },
-        "bodyMode": {
-          "type": "string",
-          "enum": ["static", "kinematic", "dynamic"],
-          "description": "Default physics body mode when the asset is instantiated."
-        },
-        "massKg": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "description": "Reviewed rigid-body mass in kilograms."
-        },
         "wheelRadiusM": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Differential-drive wheel radius in metres."
+          "description": "Wheel radius the asset is built with, in metres. Generation warns when the model's WheelRadiusMm differs."
         },
         "wheelSeparationM": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "Distance between differential-drive wheel centers in metres."
+          "description": "Distance between the asset's wheel centres, in metres. Generation warns when the model's WheelSeparationMm differs."
         },
         "leftWheelJoint": {
           "type": "string",

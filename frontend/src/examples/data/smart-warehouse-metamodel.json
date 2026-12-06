@@ -278,6 +278,33 @@
           "required": false,
           "many": false,
           "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000301",
+          "name": "MassKg",
+          "type": "number",
+          "defaultValue": 3.1,
+          "required": false,
+          "many": false,
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000302",
+          "name": "WheelRadiusMm",
+          "type": "number",
+          "defaultValue": 57,
+          "required": false,
+          "many": false,
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000303",
+          "name": "WheelSeparationMm",
+          "type": "number",
+          "defaultValue": 324,
+          "required": false,
+          "many": false,
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
         }
       ],
       "references": [
@@ -772,6 +799,15 @@
           "required": true,
           "many": false,
           "defaultValue": 10000
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000304",
+          "name": "MassKg",
+          "type": "number",
+          "defaultValue": 1.5,
+          "required": false,
+          "many": false,
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
         }
       ],
       "references": [],

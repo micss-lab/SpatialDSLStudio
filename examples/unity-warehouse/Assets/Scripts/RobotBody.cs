@@ -20,12 +20,22 @@ namespace SpatialDsl.Warehouse
         private ArticulationBody leftWheel;
         private ArticulationBody rightWheel;
         private RobotPose pose;
+        private double massKg = RobotDrive.MassKg;
+        private double wheelRadius = RobotDrive.WheelRadius;
+        private double wheelSeparation = RobotDrive.WheelSeparation;
 
         public ControlMode Mode => mode;
 
-        public void Configure(ControlMode controlMode)
+        /// <summary>Sets the control mode, and the mass and wheel geometry the model gives the robot.</summary>
+        public void Configure(ControlMode controlMode, LayoutElement element = null)
         {
             mode = controlMode;
+            if (element != null)
+            {
+                massKg = element.MassKg;
+                wheelRadius = element.WheelRadius;
+                wheelSeparation = element.WheelSeparation;
+            }
             pose = new RobotPose(transform.position.x, transform.position.z, ModelAxes.HeadingOf(transform));
             var chassisCollider = gameObject.AddComponent<BoxCollider>();
             chassisCollider.center = ChassisCentre;
@@ -37,7 +47,7 @@ namespace SpatialDsl.Warehouse
                 return;
             }
             body = gameObject.AddComponent<Rigidbody>();
-            body.mass = (float)RobotDrive.MassKg;
+            body.mass = (float)massKg;
             body.isKinematic = mode == ControlMode.Kinematic;
             body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
             // The commanded velocity stands for rolling wheels, so the body glides rather than drags on the floor.
@@ -70,7 +80,7 @@ namespace SpatialDsl.Warehouse
                     break;
                 case ControlMode.Articulation:
                     var drive = RobotDrive.Velocity(Pose, command);
-                    var (left, right) = RobotDrive.WheelSpeeds(drive.Linear, drive.AngularDegPerS);
+                    var (left, right) = RobotDrive.WheelSpeeds(drive.Linear, drive.AngularDegPerS, wheelRadius, wheelSeparation);
                     leftWheel.SetDriveTargetVelocity(ArticulationDriveAxis.X, (float)(left * Mathf.Rad2Deg));
                     rightWheel.SetDriveTargetVelocity(ArticulationDriveAxis.X, (float)(right * Mathf.Rad2Deg));
                     break;
@@ -80,9 +90,9 @@ namespace SpatialDsl.Warehouse
         private void BuildArticulation()
         {
             var chassis = gameObject.AddComponent<ArticulationBody>();
-            chassis.mass = (float)RobotDrive.MassKg;
-            leftWheel = AddWheel("LeftWheel", RobotDrive.WheelSeparation / 2);
-            rightWheel = AddWheel("RightWheel", -RobotDrive.WheelSeparation / 2);
+            chassis.mass = (float)massKg;
+            leftWheel = AddWheel("LeftWheel", wheelSeparation / 2);
+            rightWheel = AddWheel("RightWheel", -wheelSeparation / 2);
         }
 
         /// <summary>The front and rear wheel proxies of the robot's collision model, as frictionless supports.</summary>
@@ -93,7 +103,7 @@ namespace SpatialDsl.Warehouse
             {
                 var caster = gameObject.AddComponent<SphereCollider>();
                 caster.center = ModelAxes.ToUnity(offset, 0, WheelHeight);
-                caster.radius = (float)RobotDrive.WheelRadius;
+                caster.radius = (float)wheelRadius;
                 caster.sharedMaterial = slippery;
             }
         }
@@ -111,7 +121,7 @@ namespace SpatialDsl.Warehouse
             wheel.transform.SetParent(transform, false);
             wheel.transform.localPosition = ModelAxes.ToUnity(0, lateral, WheelHeight);
             var collider = wheel.AddComponent<SphereCollider>();
-            collider.radius = (float)RobotDrive.WheelRadius;
+            collider.radius = (float)wheelRadius;
             var joint = wheel.AddComponent<ArticulationBody>();
             joint.jointType = ArticulationJointType.RevoluteJoint;
             joint.mass = 0.2f;

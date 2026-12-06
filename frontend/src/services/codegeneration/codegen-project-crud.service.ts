@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { apiClient, API_ENDPOINTS } from '../core';
 import { codegenApiSyncService } from './codegen-api-sync.service';
 import { PACKED_FORMATS } from './packaging/ar-package';
+import { validateAssetBindings } from './packaging/scene-assets';
 
 export const TEMPLATE_SETTING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -176,6 +177,11 @@ export class CodegenProjectCrudService {
       throw new Error('Imported project is missing a templates array');
     }
 
+    if (project.assets !== undefined) {
+      const validation = validateAssetBindings(project.assets);
+      if (!validation.valid) throw new Error(`Imported project has invalid 3D assets: ${validation.errors.join('; ')}`);
+    }
+
     const projectId = project.id && !this.projects.some(existing => existing.id === project.id)
       ? project.id
       : uuidv4();
@@ -242,6 +248,7 @@ export class CodegenProjectCrudService {
       description: typeof project.description === 'string' ? project.description : '',
       targetMetamodelId: project.targetMetamodelId,
       templates,
+      ...(project.assets && { assets: project.assets }),
       createdAt: typeof project.createdAt === 'number' ? project.createdAt : Date.now(),
       updatedAt: Date.now(),
       isExample: false

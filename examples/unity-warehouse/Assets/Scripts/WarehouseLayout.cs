@@ -24,6 +24,12 @@ namespace SpatialDsl.Warehouse
         public double Width;
         public double Height;
         public double BatteryCapacity;
+        /// <summary>The robot's mass from the model, in kilograms.</summary>
+        public double MassKg = RobotDrive.MassKg;
+        /// <summary>The robot's wheel radius from the model, in metres.</summary>
+        public double WheelRadius = RobotDrive.WheelRadius;
+        /// <summary>The distance between the robot's wheel centres from the model, in metres.</summary>
+        public double WheelSeparation = RobotDrive.WheelSeparation;
 
         public bool IsRobot => Group == WarehouseLayout.RobotGroup;
 
@@ -68,6 +74,7 @@ namespace SpatialDsl.Warehouse
                 foreach (var record in root[group] as JArray ?? new JArray())
                 {
                     double Number(string key) => record[key]?.Type is JTokenType.Float or JTokenType.Integer ? (double)record[key] : 0.0;
+                    double Positive(string key, double fallback) => Number(key) > 0 ? Number(key) : fallback;
                     elements.Add(new LayoutElement
                     {
                         Id = (string)record["id"],
@@ -82,6 +89,9 @@ namespace SpatialDsl.Warehouse
                         Width = Number("width") * scale,
                         Height = Number("height") * scale,
                         BatteryCapacity = Number("batteryLevel") > 0 ? Number("batteryLevel") : 100.0,
+                        MassKg = Positive("massKg", RobotDrive.MassKg),
+                        WheelRadius = Positive("wheelRadiusM", RobotDrive.WheelRadius),
+                        WheelSeparation = Positive("wheelSeparationM", RobotDrive.WheelSeparation),
                     });
                 }
             }

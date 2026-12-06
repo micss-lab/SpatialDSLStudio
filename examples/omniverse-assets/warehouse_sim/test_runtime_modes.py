@@ -5,9 +5,15 @@ import unittest
 from pathlib import Path
 
 from run_warehouse_sim import (
+    DRONE_MASS_KG,
+    ROBOT_MASS_KG,
+    WHEEL_SEPARATION_M,
+    default_asset_root,
     differential_wheel_speeds,
+    drone_mass_kg,
     load_drone_asset_config,
     load_robot_asset_config,
+    robot_physics,
     wrap_degrees,
 )
 
@@ -43,7 +49,6 @@ class RuntimeControlModeTests(unittest.TestCase):
                             "MobileRobot": {
                                 "asset": "robot.usda",
                                 "articulationAsset": "robot_articulation.usda",
-                                "massKg": 4.2,
                                 "wheelRadiusM": 0.08,
                             }
                         }
@@ -55,30 +60,47 @@ class RuntimeControlModeTests(unittest.TestCase):
             config = load_robot_asset_config(str(root))
 
             self.assertEqual(config["articulationAsset"], "robot_articulation.usda")
-            self.assertEqual(config["massKg"], 4.2)
             self.assertEqual(config["wheelRadiusM"], 0.08)
-            self.assertTrue(math.isfinite(config["wheelSeparationM"]))
+            self.assertEqual(config["leftWheelJoint"], "Drive/LeftWheelJoint")
 
-    def test_manifest_supplies_kinematic_drone_contract(self):
+    def test_manifest_supplies_drone_asset(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             (root / "asset-manifest.json").write_text(
-                json.dumps({
-                    "defaults": {
-                        "InspectionDrone": {
-                            "asset": "inspection_drone.usda",
-                            "massKg": 2.0,
-                            "bodyMode": "kinematic",
-                        }
-                    }
-                }),
+                json.dumps({"defaults": {"InspectionDrone": {"asset": "inspection_drone.usda"}}}),
                 encoding="utf-8",
             )
 
             config = load_drone_asset_config(str(root))
             self.assertEqual(config["asset"], "inspection_drone.usda")
-            self.assertEqual(config["massKg"], 2.0)
-            self.assertEqual(config["bodyMode"], "kinematic")
+
+    def test_asset_root_is_the_bundle_folder_beside_the_layout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp).resolve()
+            layout = bundle / "warehouse_layout.json"
+            self.assertEqual(default_asset_root(str(layout)), str(Path(__file__).resolve().parent.parent))
+            (bundle / "omniverse-assets").mkdir()
+            self.assertEqual(default_asset_root(str(layout)), str(bundle / "omniverse-assets"))
+
+    def test_robot_physics_comes_from_the_model(self):
+        physics = robot_physics(
+            {"massKg": 4.2, "wheelRadiusM": 0.06, "wheelSeparationM": 0.3},
+            {"wheelRadiusM": 0.08, "wheelSeparationM": 0.5},
+        )
+
+        self.assertEqual(physics, {"massKg": 4.2, "wheelRadiusM": 0.06, "wheelSeparationM": 0.3})
+
+    def test_robot_physics_falls_back_to_the_asset_then_the_defaults(self):
+        physics = robot_physics({"massKg": 0}, {"wheelRadiusM": 0.08})
+
+        self.assertEqual(physics["massKg"], ROBOT_MASS_KG)
+        self.assertEqual(physics["wheelRadiusM"], 0.08)
+        self.assertEqual(physics["wheelSeparationM"], WHEEL_SEPARATION_M)
+        self.assertTrue(math.isfinite(physics["wheelRadiusM"]))
+
+    def test_drone_mass_comes_from_the_model(self):
+        self.assertEqual(drone_mass_kg({"massKg": 2.0}), 2.0)
+        self.assertEqual(drone_mass_kg({}), DRONE_MASS_KG)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,165 @@
+import fs from 'fs';
+import path from 'path';
+import { CodeGenerationTemplate, Metamodel, Model } from '../../../../shared/types';
+import { base64Decode, utf8Encode } from '../../../../shared/packaging/bytes';
+import { AssetBindings } from '../../../../shared/packaging/scene-assets';
+import { usdAssetPaths } from '../../../../shared/packaging/usda';
+import { resolveAssetPath } from '../../../../shared/packaging/paths';
+import { codeGenerationEngine } from '../../services/pipeline/code-generation.engine';
+
+const repoRoot = path.resolve(__dirname, '../../../..');
+const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
+const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
+const warehouse = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
+const project = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json');
+const templates = project.templates as CodeGenerationTemplate[];
+const assets = project.assets as AssetBindings;
+
+// The validator ships without type declarations.
+const { validateBytes } = require('gltf-validator') as {
+  validateBytes(data: Uint8Array): Promise<{ issues: { numErrors: number; numWarnings: number } }>;
+};
+
+/** A binary glTF holding one triangle. */
+const triangleGlb = (): Uint8Array => {
+  const bin = new Uint8Array(44);
+  bin.set(new Uint8Array(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer), 0);
+  bin.set(new Uint8Array(new Uint16Array([0, 1, 2]).buffer), 36);
+  let json = JSON.stringify({
+    asset: { version: '2.0' },
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] },
+      { bufferView: 1, componentType: 5123, count: 3, type: 'SCALAR' },
+    ],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 6 }],
+    buffers: [{ byteLength: 44 }],
+  });
+  while (json.length % 4) json += ' ';
+  const bytes = new Uint8Array(28 + json.length + bin.length);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(0, 0x46546c67, true);
+  view.setUint32(4, 2, true);
+  view.setUint32(8, bytes.length, true);
+  view.setUint32(12, json.length, true);
+  view.setUint32(16, 0x4e4f534a, true);
+  bytes.set(utf8Encode(json), 20);
+  view.setUint32(20 + json.length, bin.length, true);
+  view.setUint32(24 + json.length, 0x004e4942, true);
+  bytes.set(bin, 28 + json.length);
+  return bytes;
+};
+
+const FORKLIFT_CLASS = '10000000-0000-4000-8000-0000000001f1';
+const PALLET_CLASS = '10000000-0000-4000-8000-0000000001f2';
+
+/** The warehouse with two new placed classes: one with an uploaded 3D model, one without. */
+const extendedWarehouse = (): { model: Model; metamodel: Metamodel } => {
+  const extendedMetamodel = JSON.parse(JSON.stringify(metamodel)) as Metamodel;
+  const fixedEquipment = extendedMetamodel.classes.find(metaClass => metaClass.name === 'FixedEquipment')!;
+  extendedMetamodel.classes.push(
+    { ...fixedEquipment, id: FORKLIFT_CLASS, name: 'Forklift', abstract: false, superTypes: [fixedEquipment.id], attributes: [], references: [],
+      concreteSyntax: { three_d: { modelFileId: 'forklift-model' } } } as any,
+    { ...fixedEquipment, id: PALLET_CLASS, name: 'Pallet', abstract: false, superTypes: [fixedEquipment.id], attributes: [], references: [] } as any,
+  );
+  const placed = (id: string, modelElementId: string, name: string, x: number) => ({
+    id, modelElementId, style: { name }, references: {},
+    presentation: { position3D: { x, y: 2000, z: 0 }, rotationZ: 0, size3D: { widthMm: 1200, heightMm: 800, depthMm: 1500 } },
+  });
+  const model = JSON.parse(JSON.stringify(warehouse)) as Model;
+  model.elements.push(
+    placed('30000000-0000-4000-8000-000000000001', FORKLIFT_CLASS, 'Forklift One', 3000) as any,
+    placed('30000000-0000-4000-8000-000000000002', PALLET_CLASS, 'Pallet One', 6000) as any,
+  );
+  return { model, metamodel: extendedMetamodel };
+};
+
+describe('Self-contained Omniverse bundles', () => {
+  it('bundles every asset the layers refer to, plus the asset manifest', async () => {
+    const run = await codeGenerationEngine.generateRun(warehouse, metamodel, templates, { assets });
+    const files = new Map(run.files.map(file => [file.filename, file]));
+
+    expect(run.warnings).toEqual([]);
+    expect(JSON.parse(files.get('omniverse-assets/asset-manifest.json')!.content)).toEqual(
+      expect.objectContaining({ version: 3, defaults: expect.objectContaining({ MobileRobot: assets.defaults.MobileRobot }) })
+    );
+    const unresolved: string[] = [];
+    run.files.filter(file => file.filename.endsWith('.usda')).forEach(file => {
+      usdAssetPaths(file.content, file.filename).forEach(assetPath => {
+        const target = resolveAssetPath(file.filename, assetPath);
+        if (!files.has(target)) unresolved.push(`${file.filename} -> ${assetPath}`);
+      });
+    });
+    expect(unresolved).toEqual([]);
+    run.files.filter(file => file.filename.startsWith('omniverse-assets/')).forEach(file => expect(file.contentHash).toBeTruthy());
+  });
+
+  it('draws a new class with an uploaded 3D model from that model, with no template change', async () => {
+    const { model, metamodel: extendedMetamodel } = extendedWarehouse();
+    const readUploadedModel = jest.fn(async (fileId: string) => (fileId === 'forklift-model' ? triangleGlb() : undefined));
+
+    const run = await codeGenerationEngine.generateRun(model, extendedMetamodel, templates, { assets, readUploadedModel });
+    const files = new Map(run.files.map(file => [file.filename, file.content]));
+
+    expect(readUploadedModel).toHaveBeenCalledWith('forklift-model');
+    expect(files.get('warehouse_layout.usda')).toContain('def Xform "Forklift"');
+    expect(files.get('warehouse_assets.usda')).toContain('prepend references = @omniverse-assets/uploads/forklift-model.usda@');
+    expect(files.get('omniverse-assets/uploads/forklift-model.usda')).toContain('def Xform "Asset"');
+    expect(JSON.parse(files.get('omniverse-assets/asset-manifest.json')!).defaults.Forklift.asset).toBe('uploads/forklift-model.usda');
+    expect(files.get('generate_warehouse_usd.py')).toContain('"class_name": "Forklift"');
+
+    expect(files.get('warehouse_assets.usda')).toMatch(/over "Pallet_One_0"\s*\{\s*def Cube "PlaceholderBox"/);
+    expect(run.warnings).toEqual([
+      'Pallet has no 3D asset in this configuration and no uploaded 3D model, so Pallet One is drawn as a box.',
+    ]);
+  });
+
+  it('packs an uploaded model into the AR files', async () => {
+    const { model, metamodel: extendedMetamodel } = extendedWarehouse();
+    const ar = readJson('examples/codegen-projects/smart-warehouse-ar-project.json');
+
+    const files = await codeGenerationEngine.generate(model, extendedMetamodel, ar.templates, {
+      assets: ar.assets,
+      readUploadedModel: async () => triangleGlb(),
+    });
+
+    expect(files.find(file => file.filename === 'warehouse_ar.usdz')!.entries).toContain('omniverse-assets/uploads/forklift-model.usda');
+    const glb = base64Decode(files.find(file => file.filename === 'warehouse_ar.glb')!.content);
+    expect((await validateBytes(glb)).issues).toEqual(expect.objectContaining({ numErrors: 0, numWarnings: 0 }));
+  });
+
+  it('takes robot mass and wheel geometry from the model and warns when the asset disagrees', async () => {
+    const model = JSON.parse(JSON.stringify(warehouse)) as Model;
+    const robotClass = metamodel.classes.find(metaClass => metaClass.name === 'MobileRobot')!.id;
+    const robot = model.elements.find(element => element.modelElementId === robotClass)!;
+    robot.style = { ...robot.style, MassKg: 4.2, WheelRadiusMm: 80 };
+
+    const run = await codeGenerationEngine.generateRun(model, metamodel, templates, { assets });
+    const files = new Map(run.files.map(file => [file.filename, file.content]));
+    const layout = JSON.parse(files.get('warehouse_layout.json')!);
+
+    expect(files.get('warehouse_physics.usda')).toContain('float physics:mass = 4.2');
+    expect(layout.robots[0]).toEqual(expect.objectContaining({ massKg: 4.2, wheelRadiusM: 0.08, wheelSeparationM: 0.324 }));
+    expect(run.warnings).toEqual([
+      `${robot.style.name}: the model's wheel radius is 80 mm but its 3D asset nvidia-f1tenth-amr/f1tenth_amr_collision.usda is built for 57 mm.`,
+    ]);
+  });
+
+  it('bundles uploaded models without bindings, and adds nothing to a scene that refers to no files', async () => {
+    const withUploads = await codeGenerationEngine.generateRun(warehouse, metamodel, templates, {
+      readUploadedModel: async () => triangleGlb(),
+    });
+    const bundled = withUploads.files.map(file => file.filename).filter(name => name.startsWith('omniverse-assets/'));
+    expect(bundled[0]).toBe('omniverse-assets/asset-manifest.json');
+    expect(bundled.slice(1)).toHaveLength(25);
+    bundled.slice(1).forEach(name => expect(name).toMatch(/^omniverse-assets\/uploads\/model_\w+\.usda$/));
+
+    const plain = JSON.parse(JSON.stringify(warehouse)) as Model;
+    plain.elements.forEach(element => { delete (element as any).presentation?.appearance; });
+    const run = await codeGenerationEngine.generateRun(plain, metamodel, templates);
+    expect(run.files.map(file => file.filename)).toEqual(templates.map(template => template.outputPattern));
+    expect(run.warnings).toEqual([]);
+  });
+});

@@ -344,6 +344,11 @@ Base: `/api/codegen`
 - `PUT /projects/:id/templates/:templateId`
 - `DELETE /projects/:id/templates/:templateId`
 
+A project's optional `assets` field holds its 3D asset bindings
+(`{ version, defaults, overrides }`, the shape of
+`examples/omniverse-assets/asset-manifest.schema.json`). `POST` and `PUT`
+reject invalid bindings with `400`; `PUT` with `"assets": null` removes them.
+
 ## Testing endpoints
 
 Base: `/api/tests`

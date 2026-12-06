@@ -144,6 +144,8 @@ describe('HeadlessPipelineService', () => {
       ['fleet.usda', undefined],
       ['fleet.usdz', 'packed'],
       ['fleet.glb', 'packed'],
+      ['omniverse-assets/asset-manifest.json', undefined],
+      ['omniverse-assets/warehouse-kit/dock.usda', undefined],
     ]);
     expect(files[1].entries).toEqual(['fleet.usda', 'omniverse-assets/warehouse-kit/dock.usda']);
     expect((await headlessPipelineService.run(projectId, definition, userId)).contentHash).toBe(run.contentHash);
