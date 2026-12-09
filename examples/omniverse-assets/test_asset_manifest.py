@@ -26,6 +26,7 @@ class AssetManifestPathTests(unittest.TestCase):
             "nvidia-f1tenth-amr/f1tenth_amr_articulation.usda",
             result.resolved,
         )
+        self.assertIn("warehouse_sim/warehouse_brain.py", result.resolved)
 
     def test_missing_manifest_asset_is_an_error(self):
         with tempfile.TemporaryDirectory() as temp_dir:

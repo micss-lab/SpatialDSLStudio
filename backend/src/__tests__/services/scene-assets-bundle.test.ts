@@ -101,6 +101,20 @@ describe('Self-contained Omniverse bundles', () => {
     run.files.filter(file => file.filename.startsWith('omniverse-assets/')).forEach(file => expect(file.contentHash).toBeTruthy());
   });
 
+  it('carries the robot brain and the Isaac Sim bridge as text, unchanged', async () => {
+    const run = await codeGenerationEngine.generateRun(warehouse, metamodel, templates, { assets });
+    const files = new Map(run.files.map(file => [file.filename, file]));
+
+    assets.programs!.forEach(program => {
+      const file = files.get(`omniverse-assets/${program}`);
+      expect(file).toEqual(expect.objectContaining({
+        content: fs.readFileSync(path.join(repoRoot, 'examples/omniverse-assets', program), 'utf8'),
+      }));
+      expect(file!.kind).toBeUndefined();
+    });
+    expect(JSON.parse(files.get('omniverse-assets/asset-manifest.json')!.content).programs).toEqual(assets.programs);
+  });
+
   it('draws a new class with an uploaded 3D model from that model, with no template change', async () => {
     const { model, metamodel: extendedMetamodel } = extendedWarehouse();
     const readUploadedModel = jest.fn(async (fileId: string) => (fileId === 'forklift-model' ? { bytes: triangleGlb() } : undefined));
@@ -135,7 +149,7 @@ describe('Self-contained Omniverse bundles', () => {
     expect((await validateBytes(glb)).issues).toEqual(expect.objectContaining({ numErrors: 0, numWarnings: 0 }));
   });
 
-  it('takes robot mass and wheel geometry from the model and warns when the asset disagrees', async () => {
+  it('takes robot mass, wheel geometry, speed and safe distance from the model and warns when the asset disagrees', async () => {
     const model = JSON.parse(JSON.stringify(warehouse)) as Model;
     const robotClass = metamodel.classes.find(metaClass => metaClass.name === 'MobileRobot')!.id;
     const robot = model.elements.find(element => element.modelElementId === robotClass)!;
@@ -146,7 +160,9 @@ describe('Self-contained Omniverse bundles', () => {
     const layout = JSON.parse(files.get('warehouse_layout.json')!);
 
     expect(files.get('warehouse_physics.usda')).toContain('float physics:mass = 4.2');
-    expect(layout.robots[0]).toEqual(expect.objectContaining({ massKg: 4.2, wheelRadiusM: 0.08, wheelSeparationM: 0.324 }));
+    expect(layout.robots[0]).toEqual(expect.objectContaining({
+      massKg: 4.2, wheelRadiusM: 0.08, wheelSeparationM: 0.324, maxSpeedMps: 1.2, safeDistanceM: 1,
+    }));
     expect(run.warnings).toEqual([
       `${robot.style.name}: the model's wheel radius is 80 mm but its 3D asset nvidia-f1tenth-amr/f1tenth_amr_collision.usda is built for 57 mm.`,
     ]);

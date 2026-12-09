@@ -20,8 +20,16 @@ describe('model library routes', () => {
     expect(response.text).toContain('def Xform "F1TenthAMR"');
   });
 
+  it('serves a warehouse simulation program as text', async () => {
+    const response = await request(buildApp()).get('/api/model-library/warehouse_sim/warehouse_brain.py');
+
+    expect(response.status).toBe(200);
+    expect(response.headers['content-type']).toBe('text/x-python; charset=utf-8');
+    expect(response.text).toContain('class WarehouseMAS');
+  });
+
   it.each([
-    '/api/model-library/warehouse_sim/warehouse_brain.py',
+    '/api/model-library/warehouse_sim/warehouse_layout.json',
     '/api/model-library/warehouse-kit/%2e%2e/%2e%2e/backend/package.json',
     '/api/model-library/warehouse-kit/missing.usda',
   ])('answers 404 for %s', async url => {

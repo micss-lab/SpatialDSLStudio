@@ -18,8 +18,10 @@ simulator over OPC UA.
   "Generate Warehouse Layout" code generation template from a Smart Warehouse
   model. Both processes read the same file. Every spatial record carries
   `[x, y, z]` in the declared units, with `z` the base elevation, and a `yaw`
-  in degrees. The `walkways` group lists the pathway areas, which the brain
-  does not plan around; simulators that build the scene from this file use it.
+  in degrees. The `walkways` group lists the pathway areas. If the layout has
+  walkways, the brain plans and avoids on them only. It refuses to start if a
+  robot, pickup, drop-off or charger is not on a walkway. Without walkways, the
+  whole floor is drivable.
 
 Inspection drones are rendered at their modeled X/Y/Z/yaw pose and receive a
 kinematic rigid body so gravity does not move them. They are intentionally absent
@@ -80,6 +82,11 @@ The brain drains `BatteryLevel` as a robot moves and, when it drops below the
 robot's `lowBattery` threshold (from the model), routes the robot to the nearest
 charging station and recharges at its `chargeRate` before resuming tasks.
 
+Each robot's speed limit and the least distance between robot centres also come
+from the model: `maxSpeedMps` from `MaxSpeed` (mm/s) and `safeDistanceM` from
+`SafeDistance` (mm). The brain keeps robot centres at least `safeDistanceM`
+apart, and never closer than two robot radii.
+
 ## Run it
 
 Both programs need `asyncua`. Install it with the Python that runs each
@@ -89,7 +96,7 @@ program. On the Brev Kit Launchable, use `/isaac-sim/python.sh` for both:
 /isaac-sim/python.sh -m pip install asyncua
 ```
 
-The [Brev walkthrough](../../../docs/user-guide/end-to-end-omniverse.md#step-5-start-isaac-sim-on-nvidia-brev)
+The [Brev walkthrough](https://github.com/micss-lab/SpatialDSLStudio/blob/main/docs/user-guide/end-to-end-omniverse.md#step-5-start-isaac-sim-on-nvidia-brev)
 covers the Kit Launchable, the streaming ports, and the `/workspace` upload
 folder. On Brev, accept the license with `export ACCEPT_EULA=Y` in the bridge
 terminal. Set `PRIVACY_CONSENT=Y` only if you choose to share usage data with
@@ -99,9 +106,12 @@ Use the default kinematic mode for the warehouse example on Isaac Sim 6.2.0.
 The articulation run on 6.2.0 left the robots in place. Dynamic mode still
 needs a run on that version.
 
-1. Generate the layout from your model (Code Generation, "Generate Warehouse
-   Layout" template) and place `warehouse_layout.json` here, or use the sample
-   already in this folder.
+1. Generate the code from your model with the Smart Warehouse Omniverse
+   configuration and download it. The download carries this folder as
+   `omniverse-assets/warehouse_sim/`, so run the commands below from there with
+   `--layout ../../warehouse_layout.json` and `--scene
+   ../../warehouse_simulation.usda`. In the repository, this folder also holds a
+   sample `warehouse_layout.json`.
 2. Start the brain. On Brev, use `/isaac-sim/python.sh` in place of `python3`:
    ```bash
    python3 warehouse_brain.py --layout warehouse_layout.json
@@ -118,8 +128,9 @@ needs a run on that version.
    a WebRTC streaming client at the speed it is simulated. Add either
    `--control-mode dynamic` or `--articulation` to exercise PhysX control.
 
-The robots plan paths around the racks and dock and yield to each other at
-crossings; the brain reassigns pickup/drop-off goals as they arrive.
+The robots keep to the walkways, plan paths around the racks and dock, and
+yield to each other at crossings; the brain reassigns pickup/drop-off goals as
+they arrive.
 
 ## Recording a run
 
@@ -153,9 +164,13 @@ python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_obse
 ```
 
 - `test_nav.py`: A* routes around obstacles / returns None when walled off;
-  robots (head-on and a 4-way crossing) avoid each other and still reach goals.
+  paths keep to drivable areas, rotated ones included; robots (head-on and a
+  4-way crossing) avoid each other, keep their safe distance, and still reach
+  goals.
 - `test_brain.py`: the brain's state-out / command-in control loop makes robots
-  ferry tasks and keep clearance, exercising the exact contract OPC UA carries.
+  ferry tasks and keep clearance, exercising the exact contract OPC UA carries;
+  robots stay on the walkways, a goal off every walkway is named, and each
+  robot uses the speed and safe distance of the model.
 - `test_runtime_modes.py`: rigid/articulation control math, manifest-provided
   joint paths, mass and wheel geometry from the model, and the bundle's asset
   folder.
@@ -167,7 +182,7 @@ python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_obse
 
 ## Other simulators
 
-[`examples/unity-warehouse`](../../unity-warehouse/README.md) runs the same
+[`examples/unity-warehouse`](https://github.com/micss-lab/SpatialDSLStudio/tree/main/examples/unity-warehouse) runs the same
 brain and node contract in Unity, builds the scene from
 `warehouse_layout.json`, and writes the same observation log.
 

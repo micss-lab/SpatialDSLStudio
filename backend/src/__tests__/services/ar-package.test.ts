@@ -242,10 +242,16 @@ describe('ModelLibraryService', () => {
     expect(utf8Decode(file!.data)).toContain('#usda 1.0');
   });
 
+  it('reads the warehouse simulation programs', async () => {
+    const file = await library.read('warehouse_sim/nav.py');
+    expect(file?.mediaType).toBe('text/x-python; charset=utf-8');
+    expect(utf8Decode(file!.data)).toContain('class OccupancyGrid');
+  });
+
   it.each([
     '../backend/.env',
     'warehouse-kit/../../backend/.env',
-    'warehouse_sim/warehouse_brain.py',
+    'warehouse_sim/warehouse_layout.json',
     'nvidia-f1tenth-amr/LICENSE',
     'warehouse-kit/.hidden.usda',
     'warehouse-kit/missing.usda',

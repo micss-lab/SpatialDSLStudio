@@ -18,6 +18,7 @@ COPY shared ./shared
 COPY examples/omniverse-assets/warehouse-kit ./examples/omniverse-assets/warehouse-kit
 COPY examples/omniverse-assets/nvidia-f1tenth-amr ./examples/omniverse-assets/nvidia-f1tenth-amr
 COPY examples/omniverse-assets/cc0-mini-vehicle-kit ./examples/omniverse-assets/cc0-mini-vehicle-kit
+COPY examples/omniverse-assets/warehouse_sim ./examples/omniverse-assets/warehouse_sim
 
 WORKDIR /app/backend
 RUN npx prisma generate

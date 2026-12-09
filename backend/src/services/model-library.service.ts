@@ -2,7 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import config from '../config';
 
-const KITS = ['warehouse-kit', 'nvidia-f1tenth-amr', 'cc0-mini-vehicle-kit'];
+const KITS = ['warehouse-kit', 'nvidia-f1tenth-amr', 'cc0-mini-vehicle-kit', 'warehouse_sim'];
 
 const MEDIA_TYPES: Record<string, string> = {
   '.usda': 'text/plain; charset=utf-8',
@@ -11,6 +11,8 @@ const MEDIA_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.py': 'text/x-python; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
 };
 
 export interface ModelLibraryFile {
@@ -20,8 +22,9 @@ export interface ModelLibraryFile {
 
 /**
  * Studio's 3D model library: the robot and prop model kits that generated
- * USD layers reference under `omniverse-assets/`. Only model and image files
- * inside the kits are readable.
+ * USD layers reference under `omniverse-assets/`, and the warehouse simulation
+ * programs that configurations ship beside them. Only model, image and program
+ * files inside these folders are readable.
  */
 export class ModelLibraryService {
   constructor(private readonly root: string = config.modelLibraryDir) {}

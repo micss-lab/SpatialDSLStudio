@@ -36,13 +36,27 @@ DEFAULT_CHARGE_RATE = 10.0  # percent per second while charging
 RESUME_FRACTION = 0.95      # leave the charger once battery reaches this fraction
 
 
+def check_on_walkways(layout, walkways):
+    """Robots drive only on the walkways, so every robot and goal must start on one."""
+    off = ["%s %r" % (kind, rec["name"])
+           for group, kind in (("robots", "robot"), ("pickups", "pickup"), ("dropoffs", "drop-off"),
+                               ("chargers", "charger"))
+           for rec in layout.get(group, [])
+           if not any(nav.in_area(w, rec["x"], rec["y"]) for w in walkways)]
+    if off:
+        raise ValueError("Not on any walkway in the model: %s. Move them onto a walkway, or extend a "
+                         "walkway to reach them." % ", ".join(off))
+
+
 class WarehouseMAS:
     """Task- and battery-coordinating controller. No transport concerns.
 
     update(reported) takes the simulator's ground-truth poses and returns, per
     robot, the next target plus status (state, HasProduct, BatteryLevel). Robots
     ferry between pickups and drop-offs, and divert to a charging station when
-    the battery falls below the robot's low-battery threshold.
+    the battery falls below the robot's low-battery threshold. When the layout
+    has walkways, robots plan and avoid on the walkways only; a layout without
+    walkways leaves the whole floor drivable.
     """
 
     def __init__(self, layout, *, bounds=None, cell=0.5, radius=0.7, max_speed=1.4,
@@ -50,8 +64,15 @@ class WarehouseMAS:
         if bounds is None:
             bounds = scene_bounds(layout)
         obstacles = [(o["x"], o["y"], o["length"] / 2.0, o["width"] / 2.0) for o in layout["obstacles"]]
-        self.grid = nav.OccupancyGrid(bounds[0], bounds[1], bounds[2], bounds[3], cell, obstacles, inflate=radius)
-        self.robots = [nav.Robot(r["name"], r["x"], r["y"], radius=radius, max_speed=max_speed)
+        walkways = [(w["x"], w["y"], w["length"] / 2.0, w["width"] / 2.0, w.get("yaw", 0.0))
+                    for w in layout.get("walkways", [])]
+        if walkways:
+            check_on_walkways(layout, walkways)
+        self.grid = nav.OccupancyGrid(bounds[0], bounds[1], bounds[2], bounds[3], cell, obstacles,
+                                      inflate=radius, drivable=walkways)
+        self.robots = [nav.Robot(r["name"], r["x"], r["y"], radius=radius,
+                                 max_speed=r.get("maxSpeedMps") or max_speed,
+                                 safe_distance=r.get("safeDistanceM") or 0.0)
                        for r in layout["robots"]]
         self.controller = nav.NavController(self.grid, self.robots, goal_tol=goal_tol)
         self.pickups = [(p["x"], p["y"]) for p in layout["pickups"]] or [(bounds[0] + 1, bounds[1] + 1)]
@@ -206,9 +227,13 @@ def parse_args():
 def main():
     args = parse_args()
     layout = load_layout(args.layout)
-    mas = WarehouseMAS(layout)
-    print("[brain] %d robots, %d obstacles, %d pickups, %d dropoffs, %d chargers"
-          % (len(mas.robots), len(layout["obstacles"]), len(mas.pickups), len(mas.dropoffs), len(mas.chargers)))
+    try:
+        mas = WarehouseMAS(layout)
+    except ValueError as error:
+        raise SystemExit("[brain] %s" % error)
+    print("[brain] %d robots, %d obstacles, %d pickups, %d dropoffs, %d chargers, %d walkways"
+          % (len(mas.robots), len(layout["obstacles"]), len(mas.pickups), len(mas.dropoffs), len(mas.chargers),
+             len(layout["walkways"])))
     serve(mas, args.endpoint, args.hz)
 
 

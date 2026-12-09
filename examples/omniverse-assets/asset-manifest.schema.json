@@ -25,6 +25,15 @@
       "additionalProperties": {
         "$ref": "#/definitions/assetMapping"
       }
+    },
+    "programs": {
+      "type": "array",
+      "description": "Files the bundle carries unchanged, relative to the asset root, such as the robot brain that reads the generated layout.",
+      "items": {
+        "type": "string",
+        "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$",
+        "minLength": 1
+      }
     }
   },
   "definitions": {
