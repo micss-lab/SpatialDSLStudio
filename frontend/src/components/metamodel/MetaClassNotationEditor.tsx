@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Alert,
   Box,
+  Button,
   Divider,
   FormControl,
   InputLabel,
@@ -12,6 +13,7 @@ import {
   Typography
 } from '@mui/material';
 import { MetaClass, MetaReference, Metamodel } from '../../models/types';
+import { fileStorageService } from '../../services/core';
 import { metamodelService } from '../../services/metamodel';
 import { validateConcreteSyntaxVerticalPlacement } from '../../services/spatial';
 import ColorSwatchField from '../common/ColorSwatchField';
@@ -25,6 +27,8 @@ interface MetaClassNotationEditorProps {
   onUpdateSelectedClass: (updatedClass: MetaClass | null) => void;
   onUpdateSelectedReference: (updatedReference: { sourceClass: MetaClass; reference: MetaReference } | null) => void;
 }
+
+const MAX_MODEL_BYTES = 10 * 1024 * 1024;
 
 const shapeOptions = ['rectangle', 'circle', 'ellipse', 'diamond', 'triangle', 'star', 'custom-image', 'custom-3d-model'];
 const labelPositionOptions = ['below', 'inside', 'hidden'];
@@ -41,6 +45,7 @@ export const MetaClassNotationEditor: React.FC<MetaClassNotationEditorProps> = (
   onUpdateSelectedReference
 }) => {
   const [verticalPlacementError, setVerticalPlacementError] = React.useState('');
+  const [modelUploadError, setModelUploadError] = React.useState('');
 
   React.useEffect(() => {
     setVerticalPlacementError('');
@@ -86,6 +91,24 @@ export const MetaClassNotationEditor: React.FC<MetaClassNotationEditorProps> = (
     setVerticalPlacementError('');
     metamodelService.updateMetaClass(metamodel.id, selectedClass.id, { concreteSyntax });
     refreshClassSelection(selectedClass.id);
+  };
+
+  const handleModelUpload = async (file?: File) => {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.glb')) {
+      setModelUploadError('Upload a .glb 3D model file.');
+      return;
+    }
+    if (file.size > MAX_MODEL_BYTES) {
+      setModelUploadError('The 3D model file must be 10 MB or less.');
+      return;
+    }
+    try {
+      updateClassNotation('three_d', 'modelFileId', await fileStorageService.uploadFile(file, 'model'));
+      setModelUploadError('');
+    } catch (error) {
+      setModelUploadError(`The 3D model could not be uploaded: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
 
   const updateClassNestedNotation = (path: 'two_d' | 'three_d', key: string, nestedValue: Record<string, any>) => {
@@ -233,6 +256,34 @@ export const MetaClassNotationEditor: React.FC<MetaClassNotationEditorProps> = (
         <Divider />
         <Typography variant="subtitle2">3D</Typography>
         <TextField label="Model URL" size="small" value={threeD.modelUrl || ''} disabled={readOnly} onChange={(event) => updateClassNotation('three_d', 'modelUrl', event.target.value || undefined)} />
+        <Typography variant="caption" color="text.secondary">
+          A .glb uploaded for the class draws it in 3D views and in generated scenes, before the generator configuration&apos;s 3D assets.
+        </Typography>
+        {!readOnly && (
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Button size="small" variant="outlined" component="label">
+              Upload GLB
+              <input
+                type="file"
+                hidden
+                accept=".glb,model/gltf-binary"
+                onChange={(event) => {
+                  handleModelUpload(event.target.files?.[0]);
+                  event.target.value = '';
+                }}
+              />
+            </Button>
+            {threeD.modelFileId && (
+              <>
+                <Typography variant="caption" color="text.secondary">Uploaded model {threeD.modelFileId.slice(0, 8)}...</Typography>
+                <Button size="small" color="error" onClick={() => updateClassNotation('three_d', 'modelFileId', undefined)}>
+                  Remove upload
+                </Button>
+              </>
+            )}
+          </Stack>
+        )}
+        {modelUploadError && <Alert severity="error" onClose={() => setModelUploadError('')}>{modelUploadError}</Alert>}
         <FormControl size="small">
           <InputLabel>Fallback</InputLabel>
           <Select

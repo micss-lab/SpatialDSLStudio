@@ -12,7 +12,12 @@ import {
   ListItemText,
   ListItemButton,
   IconButton,
-  Button
+  Button,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import PhoneIphoneIcon from '@mui/icons-material/PhoneIphone';
@@ -20,11 +25,14 @@ import CodeMirror from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import { okaidia } from '@uiw/codemirror-theme-okaidia';
 import { CodeGenerationResult } from '../../../models/types';
+import { SceneAssetChoice } from '../../../services/codegeneration/packaging/scene-assets';
 
 interface GeneratedFilesTabProps {
   files: CodeGenerationResult[];
   /** Things to know about the output, such as elements drawn as boxes. */
   warnings?: string[];
+  /** The 3D asset of every class, and of every element with an asset of its own. */
+  assets?: SceneAssetChoice[];
   selectedIndex: number | null;
   onSelectFile: (index: number) => void;
   onDownloadFile: (file: CodeGenerationResult) => void;
@@ -42,6 +50,38 @@ const PACKED_DESCRIPTIONS: Record<string, string> = {
   jpeg: 'Texture the generated scene refers to, copied from Studio\'s 3D model library.',
   png: 'Texture the generated scene refers to, copied from Studio\'s 3D model library.',
 };
+
+const ASSET_SOURCES: Record<SceneAssetChoice['source'], string> = {
+  'element-upload': '3D model uploaded for the element',
+  element: 'Configuration, for the element',
+  'class-upload': '3D model uploaded for the class',
+  class: 'Configuration, for the class',
+  none: 'None: drawn as a box',
+};
+
+const AssetChoices: React.FC<{ assets: SceneAssetChoice[] }> = ({ assets }) => (
+  <Box sx={{ mb: 1, maxHeight: 220, overflowY: 'auto', flexShrink: 0 }}>
+    <Typography variant="subtitle2">3D assets</Typography>
+    <Table size="small" stickyHeader aria-label="3D assets">
+      <TableHead>
+        <TableRow>
+          <TableCell>Class or element</TableCell>
+          <TableCell>Asset</TableCell>
+          <TableCell>From</TableCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {assets.map(choice => (
+          <TableRow key={`${choice.element ? 'element' : 'class'}:${choice.name}`}>
+            <TableCell>{choice.element ? `${choice.name} (${choice.className})` : choice.name}</TableCell>
+            <TableCell sx={{ fontFamily: 'monospace', fontSize: 13 }}>{choice.asset || '-'}</TableCell>
+            <TableCell>{ASSET_SOURCES[choice.source]}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  </Box>
+);
 
 const PackedFileSummary: React.FC<{ file: CodeGenerationResult }> = ({ file }) => {
   const extension = file.filename.slice(file.filename.lastIndexOf('.') + 1);
@@ -71,6 +111,7 @@ const PackedFileSummary: React.FC<{ file: CodeGenerationResult }> = ({ file }) =
 export const GeneratedFilesTab: React.FC<GeneratedFilesTabProps> = ({
   files,
   warnings = [],
+  assets = [],
   selectedIndex,
   onSelectFile,
   onDownloadFile,
@@ -94,6 +135,7 @@ export const GeneratedFilesTab: React.FC<GeneratedFilesTabProps> = ({
           </Box>
         </Alert>
       )}
+      {assets.length > 0 && <AssetChoices assets={assets} />}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
         {onViewOnPhone && (
           <Button variant="contained" startIcon={<PhoneIphoneIcon />} onClick={onViewOnPhone} sx={{ mr: 2 }}>

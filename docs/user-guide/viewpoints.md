@@ -166,6 +166,11 @@ Representation descriptions can override:
 
 Use metaclass notation for defaults that apply everywhere. Use representation notation when one viewpoint needs a different appearance for the same semantic concept.
 
+A 3D model URL, or a `.glb` uploaded in a viewpoint, changes the views only.
+Generated scenes use the `.glb` uploaded for the element or for its metaclass,
+and otherwise the generator configuration's 3D assets. To show a model in both,
+upload it for the metaclass or the element.
+
 2D node names are drawn according to `labelPosition`: `below` the shape (the
 default), `inside` it, or `hidden`. Containers always show their name on the
 title bar.
@@ -228,7 +233,13 @@ material-flow, and `Aerial Inspection` diagrams; an editable `Robot Fleet
 Inventory` table; and an expandable `Warehouse Resource Hierarchy` tree. The
 aerial representation gives `InspectionDrone` adjustable placement from 0 to
 10,000 mm with a 3,000 mm creation default and 100 mm step. Its two saved drone
-instances demonstrate landed Z=0 and airborne Z=4,500 mm placement.
+instances demonstrate landed Z=0 and airborne Z=4,500 mm placement. Its 3D
+notation draws each class with the `.glb` copy of the library model that the
+Omniverse configuration binds to it (`frontend/public/models/library`), so the
+3D view and the generated scene show the same models. A new Smart Warehouse
+project also uploads a model for the `ChargingStation` class and one for the
+`Conveyor #2` element; both win over the library models, in the view and in the
+generated scene.
 
 The UML Activity example includes a `UML Activity` viewpoint with an executable `Activity Diagram` representation, containment-driven activity containers, semantic input/output pins, object flows, and an editable `Activity Node Inventory` table. Its notation draws decision and merge nodes as diamonds, fork and join nodes as thin vertical bars (a black rectangle with a 10 x 100 default size), action names inside the action, and only guard labels on flows. The bundled views are laid out left to right without edge crossings.
 

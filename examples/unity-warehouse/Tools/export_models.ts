@@ -1,9 +1,11 @@
 /**
  * Writes the warehouse kit and robot 3D models of examples/omniverse-assets as
- * .glb files into Assets/Models, with the same USD to glTF conversion Studio
- * uses for Android AR, so Unity shows the models the other simulators show.
+ * .glb files into Assets/Models, or into the folder given, with the same USD
+ * to glTF conversion Studio uses for Android AR, so Unity shows the models the
+ * other simulators show. Studio's starter 3D view uses the same files, from
+ * frontend/public/models/library.
  *
- *   ../../backend/node_modules/.bin/ts-node --transpile-only --project ../../backend/tsconfig.json Tools/export_models.ts
+ *   ../../backend/node_modules/.bin/ts-node --transpile-only --project ../../backend/tsconfig.json Tools/export_models.ts [folder]
  */
 import fs from 'fs';
 import path from 'path';
@@ -11,7 +13,7 @@ import { composeStage } from '../../../shared/packaging/usd-stage';
 import { stageToGlb } from '../../../shared/packaging/gltf';
 
 const assetRoot = path.resolve(__dirname, '../../omniverse-assets');
-const modelDir = path.resolve(__dirname, '../Assets/Models');
+const modelDir = path.resolve(process.argv[2] || path.join(__dirname, '../Assets/Models'));
 const MODELS = [
   'nvidia-f1tenth-amr/f1tenth_amr.usda',
   'warehouse-kit/charging_station.usda',

@@ -75,8 +75,31 @@ export interface SceneElementInput {
   attributes: Record<string, unknown>;
 }
 
+/** Which asset a class, or an element with an asset of its own, is drawn with, for the generation report. */
+export interface SceneAssetChoice {
+  /** The class name, or the element name when the element has an asset of its own. */
+  name: string;
+  className: string;
+  /** Whether the choice is one element's own rather than its class's. */
+  element: boolean;
+  source: SceneAsset['source'];
+  /** The asset's path below the asset root; none for a box. */
+  asset?: string;
+}
+
+export interface PlanSceneAssetsOptions {
+  /**
+   * The uploaded 3D models that can be read. When given, an upload missing
+   * from it is left out, as Studio's 3D view leaves it out, and the element
+   * gets the next asset in order.
+   */
+  readableUploads?: ReadonlySet<string>;
+}
+
 export interface SceneAssetPlan {
   assets: Map<string, SceneAsset>;
+  /** One entry per class with placed elements, and one per element with an asset of its own. */
+  choices: SceneAssetChoice[];
   manifest: AssetBindings;
   /** Uploaded models the scene uses, by their path below the asset root. */
   uploads: Record<string, string>;
@@ -246,46 +269,84 @@ const uploadBinding = (fileId: string): AssetBinding => ({
   upAxis: 'Z',
 });
 
+const hasWheelJoints = (binding: AssetBinding | undefined): binding is AssetBinding => (
+  Boolean(binding?.leftWheelJoint || binding?.rightWheelJoint)
+);
+
 /**
- * Picks the 3D asset of every element. The configuration's binding for the
- * element wins, then its binding for the class, then a 3D model uploaded for
- * the element, then one uploaded for the class. Elements with none are drawn
- * as boxes. Also builds the asset manifest of the scene and, when the
- * configuration has 3D assets, warns about boxes and about model values that
- * disagree with the asset.
+ * Picks the 3D asset of every element. What the model says wins over the
+ * configuration: a 3D model uploaded for the element, then the configuration's
+ * binding for the element, then a 3D model uploaded for the class, then the
+ * configuration's binding for the class. Elements with none are drawn as
+ * boxes. Also builds the asset manifest of the scene, reports the choice for
+ * every class and every element with an asset of its own, and warns about
+ * uploads that replace an asset with wheel joints. When the configuration has
+ * 3D assets, it also warns about boxes and about model values that disagree
+ * with the asset.
  */
-export const planSceneAssets = (bindings: AssetBindings | undefined, elements: SceneElementInput[]): SceneAssetPlan => {
+export const planSceneAssets = (
+  bindings: AssetBindings | undefined,
+  elements: SceneElementInput[],
+  options: PlanSceneAssetsOptions = {}
+): SceneAssetPlan => {
   const assets = new Map<string, SceneAsset>();
   const manifest: AssetBindings = { version: ASSET_MANIFEST_VERSION, defaults: {}, overrides: {} };
   const uploads: Record<string, string> = {};
   const warnings: string[] = [];
   const boxes = new Map<string, string[]>();
+  const elementChoices: SceneAssetChoice[] = [];
+  const classChoices = new Map<string, SceneAssetChoice>();
+  const lostJoints = new Map<string, string>();
+  const unreadable = new Set<string>();
+  const readable = (fileId: string | undefined, owner: string, placed: boolean): string | undefined => {
+    if (!fileId || !options.readableUploads || options.readableUploads.has(fileId)) return fileId;
+    if (placed) unreadable.add(owner);
+    return undefined;
+  };
 
   elements.forEach(element => {
     const override = bindings?.overrides?.[element.name];
     const classBinding = bindings?.defaults?.[element.className];
+    const elementUpload = readable(element.modelFileId, element.name, element.placed);
+    const classUpload = readable(element.classModelFileId, `class ${element.className}`, element.placed);
     let asset: SceneAsset;
-    if (override) {
+    if (elementUpload) {
+      const binding = uploadBinding(elementUpload);
+      asset = sceneAsset(binding, 'element-upload', elementUpload);
+      uploads[binding.asset] = elementUpload;
+      manifest.overrides![element.name] = binding;
+      const replaced = override || classBinding;
+      if (element.placed && hasWheelJoints(replaced)) lostJoints.set(element.name, replaced.asset);
+    } else if (override) {
       asset = sceneAsset(override, 'element');
       manifest.overrides![element.name] = override;
+    } else if (classUpload) {
+      const binding = uploadBinding(classUpload);
+      asset = sceneAsset(binding, 'class-upload', classUpload);
+      uploads[binding.asset] = classUpload;
+      manifest.defaults[element.className] = binding;
+      if (element.placed && hasWheelJoints(classBinding)) lostJoints.set(element.className, classBinding.asset);
     } else if (classBinding) {
       asset = sceneAsset(classBinding, 'class');
       manifest.defaults[element.className] = classBinding;
-    } else if (element.modelFileId) {
-      const binding = uploadBinding(element.modelFileId);
-      asset = sceneAsset(binding, 'element-upload', element.modelFileId);
-      uploads[binding.asset] = element.modelFileId;
-      manifest.overrides![element.name] = binding;
-    } else if (element.classModelFileId) {
-      const binding = uploadBinding(element.classModelFileId);
-      asset = sceneAsset(binding, 'class-upload', element.classModelFileId);
-      uploads[binding.asset] = element.classModelFileId;
-      manifest.defaults[element.className] = binding;
     } else {
       asset = { found: false, fit: true, source: 'none' };
       if (element.placed) boxes.set(element.className, [...(boxes.get(element.className) || []), element.name]);
     }
     assets.set(element.id, asset);
+
+    if (element.placed) {
+      const own = asset.source === 'element' || asset.source === 'element-upload';
+      const choice: SceneAssetChoice = {
+        name: own ? element.name : element.className,
+        className: element.className,
+        element: own,
+        source: asset.source,
+        ...(asset.asset && { asset: asset.asset }),
+      };
+      if (own) elementChoices.push(choice);
+      else if (!classChoices.has(element.className)) classChoices.set(element.className, choice);
+    }
 
     if (!bindings || !element.placed) return;
     SHARED_VALUES.forEach(({ attribute, binding, label }) => {
@@ -298,13 +359,50 @@ export const planSceneAssets = (bindings: AssetBindings | undefined, elements: S
     });
   });
 
+  if (unreadable.size > 0) {
+    const owners = Array.from(unreadable);
+    const list = owners.length === 1 ? owners[0] : `${owners.slice(0, -1).join(', ')} and ${owners[owners.length - 1]}`;
+    warnings.push(`The uploaded 3D model${owners.length === 1 ? '' : 's'} of ${list} cannot be read, so ${owners.length === 1 ? 'it is' : 'they are'} left out.`);
+  }
+  lostJoints.forEach((asset, name) => {
+    warnings.push(`${name}: the uploaded 3D model replaces ${asset}, which has wheel joints, so --articulation cannot drive ${name}.`);
+  });
   if (bindings) {
     boxes.forEach((names, className) => {
       const which = names.length === 1 ? names[0] : `${names.length} elements`;
       warnings.push(`${className} has no 3D asset in this configuration and no uploaded 3D model, so ${which} ${names.length === 1 ? 'is drawn as a box' : 'are drawn as boxes'}.`);
     });
   }
-  return { assets, manifest, uploads, warnings };
+  const choices = [...Array.from(classChoices.values()), ...elementChoices]
+    .sort((left, right) => left.className.localeCompare(right.className) || Number(left.element) - Number(right.element) || left.name.localeCompare(right.name));
+  return { assets, choices, manifest, uploads, warnings };
+};
+
+/**
+ * Reads the uploaded 3D models that placed elements and their classes name,
+ * once each, keeping those that can be read. Pass their IDs to
+ * planSceneAssets as readableUploads, and read the bytes from the result
+ * when bundling.
+ */
+export const readSceneUploads = async (
+  elements: SceneElementInput[],
+  readUploadedModel?: (fileId: string) => Promise<Uint8Array | undefined>
+): Promise<Map<string, Uint8Array>> => {
+  const fileIds = new Set<string>();
+  elements.filter(element => element.placed).forEach(element => {
+    if (element.modelFileId) fileIds.add(element.modelFileId);
+    if (element.classModelFileId) fileIds.add(element.classModelFileId);
+  });
+  const files = new Map<string, Uint8Array>();
+  for (const fileId of Array.from(fileIds)) {
+    try {
+      const bytes = readUploadedModel ? await readUploadedModel(fileId) : undefined;
+      if (bytes) files.set(fileId, bytes);
+    } catch {
+      // An upload that cannot be read is left out; planSceneAssets warns about it.
+    }
+  }
+  return files;
 };
 
 /**

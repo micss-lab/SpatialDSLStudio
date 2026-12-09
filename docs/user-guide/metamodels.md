@@ -133,7 +133,8 @@ Use the Notation tab to define how instances of a metaclass should appear by def
 Metaclass notation can include:
 
 - 2D shape, fill, stroke, font, image, and default node size
-- 3D model URL/file, fallback shape/color, and default millimeter size
+- 3D model URL or uploaded `.glb` (**Upload GLB**), fallback shape/color, and
+  default millimeter size
 - reference edge style such as line color, width, dash pattern, and arrowhead
 
 Views resolve appearance in this order:
@@ -145,6 +146,12 @@ Views resolve appearance in this order:
 5. built-in defaults
 
 This keeps fallback notation centralized on the metamodel while allowing viewpoints and representation descriptions to specialize appearance for a specific modeling perspective.
+
+A `.glb` uploaded for a model element or for its metaclass is the model that
+generated scenes use too, so the 3D view and the generated scene show the same
+model. A model URL, or a `.glb` uploaded in a viewpoint, changes the views only.
+See [Omniverse Code Generation](omniverse-code-generation.md) for the order in
+which generation picks an asset.
 
 ## Inheritance behavior
 

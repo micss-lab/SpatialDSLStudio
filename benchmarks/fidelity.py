@@ -175,6 +175,26 @@ def unresolved_dependencies(path):
     return sorted(unresolved)
 
 
+SOURCE_LABELS = {
+    "element-upload": "3D model uploaded for the element",
+    "element": "configuration, for the element",
+    "class-upload": "3D model uploaded for the class",
+    "class": "configuration, for the class",
+    "none": "none (box)",
+}
+
+
+def missing_uploads(manifest, edit_dir):
+    """Starter uploads that the scene does not use, or whose converted file is not in the bundle."""
+    used = {choice["asset"] for choice in manifest["sceneAssets"] if choice["source"].endswith("upload")}
+    missing = []
+    for upload in manifest["starterUploads"]:
+        asset = next((path for path in used if path.startswith(f"uploads/{upload['fileId'].replace('.', '_')}")), None)
+        if asset is None or not (edit_dir / "omniverse-assets" / asset).is_file():
+            missing.append(upload["file"])
+    return missing
+
+
 def main():
     edits = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     seed = int(sys.argv[2]) if len(sys.argv) > 2 else 20261011
@@ -197,6 +217,7 @@ def main():
     checks = [compliance(edit_dirs[0] / "warehouse_simulation.usda"), compliance(edit_dirs[-1] / "warehouse_simulation.usda")]
     unresolved = {edit_dir.name: unresolved_dependencies(edit_dir / "warehouse_simulation.usda")
                   for edit_dir in (edit_dirs[0], edit_dirs[-1])}
+    uploads_missing = missing_uploads(manifest, edit_dirs[0])
     checks[0]["edit"] = edit_dirs[0].name
     checks[1]["edit"] = edit_dirs[-1].name
     by_target = {}
@@ -220,6 +241,8 @@ def main():
         "determinism": manifest["determinism"],
         "compliance": checks,
         "unresolvedAssetPaths": unresolved,
+        "sceneAssets": manifest["sceneAssets"],
+        "starterUploadsMissing": uploads_missing,
         "usdVersion": importlib.metadata.version("usd-core"),
         "python": platform.python_version(),
         "platform": f"{platform.system()} {platform.release()} ({platform.machine()})",
@@ -270,6 +293,21 @@ def main():
         f"{sum(len(paths) for paths in unresolved.values())} unresolved asset paths in "
         f"{', '.join(unresolved)}" + (": " + ", ".join(path for paths in unresolved.values() for path in paths) if any(unresolved.values()) else ".") ,
         "",
+        "## 3D assets",
+        "",
+        "The model carries the starter's uploaded 3D models, as a new project does: "
+        f"{', '.join(upload['file'] for upload in manifest['starterUploads'])}. "
+        "Generation picks each asset as Studio does: an element's upload, the configuration's binding for the element, "
+        "the class's upload, then the configuration's binding for the class.",
+        "",
+        "| Class or element | Asset | From |",
+        "| --- | --- | --- |",
+        *[f"| {choice['name']}{' (' + choice['className'] + ')' if choice['element'] else ''} | `{choice.get('asset', '-')}` | "
+          f"{SOURCE_LABELS[choice['source']]} |" for choice in manifest["sceneAssets"]],
+        "",
+        f"Starter uploads missing from the scene or the bundle: {len(uploads_missing)}"
+        + (f" ({', '.join(uploads_missing)})." if uploads_missing else "."),
+        "",
         "## Determinism",
         "",
         f"Generating the unedited model twice gives byte-identical outputs: **{manifest['determinism']['byteIdentical']}** "
@@ -287,7 +325,7 @@ def main():
     print("\n".join(lines))
     passed = (not tally.mismatches and manifest["determinism"]["byteIdentical"]
               and all(compliance_passed(check) for check in checks)
-              and not any(unresolved.values()))
+              and not any(unresolved.values()) and not uploads_missing)
     return 0 if passed else 1
 
 

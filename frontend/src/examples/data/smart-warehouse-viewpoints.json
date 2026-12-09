@@ -72,7 +72,7 @@
                 "heightMm": 650,
                 "depthMm": 900
               },
-              "modelUrl": "/models/mobile_robot.glb"
+              "modelUrl": "/models/library/f1tenth_amr.glb"
             }
           },
           "10000000-0000-4000-8000-000000000103": {
@@ -94,7 +94,7 @@
                 "heightMm": 400,
                 "depthMm": 900
               },
-              "modelUrl": "/models/conveyor_1.glb"
+              "modelUrl": "/models/library/conveyor.glb"
             }
           },
           "10000000-0000-4000-8000-000000000104": {
@@ -116,7 +116,7 @@
                 "heightMm": 900,
                 "depthMm": 1200
               },
-              "modelUrl": "/models/conveyor_2.glb"
+              "modelUrl": "/models/library/output_location.glb"
             }
           },
           "10000000-0000-4000-8000-000000000105": {
@@ -138,7 +138,7 @@
                 "heightMm": 3000,
                 "depthMm": 4000
               },
-              "modelUrl": "/models/charging_station.glb"
+              "modelUrl": "/models/library/charging_station.glb"
             }
           },
           "10000000-0000-4000-8000-000000000106": {
@@ -160,7 +160,7 @@
                 "heightMm": 80,
                 "depthMm": 900
               },
-              "modelUrl": "/models/pathway_area.glb"
+              "modelUrl": "/models/library/pathway_area.glb"
             }
           },
           "10000000-0000-4000-8000-00000000010c": {
@@ -188,7 +188,38 @@
                 "minBaseZMm": 0,
                 "maxBaseZMm": 10000,
                 "stepMm": 100
-              }
+              },
+              "modelUrl": "/models/library/inspection_drone.glb"
+            }
+          },
+          "10000000-0000-4000-8000-00000000010a": {
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#b45309",
+              "defaultSizeMm": {
+                "widthMm": 2000,
+                "heightMm": 1000,
+                "depthMm": 2500
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              },
+              "modelUrl": "/models/library/storage_rack.glb"
+            }
+          },
+          "10000000-0000-4000-8000-00000000010b": {
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#64748b",
+              "defaultSizeMm": {
+                "widthMm": 5000,
+                "heightMm": 3000,
+                "depthMm": 500
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              },
+              "modelUrl": "/models/library/dock.glb"
             }
           }
         },
@@ -376,7 +407,7 @@
                 "heightMm": 650,
                 "depthMm": 900
               },
-              "modelUrl": "/models/mobile_robot.glb"
+              "modelUrl": "/models/library/f1tenth_amr.glb"
             }
           },
           "10000000-0000-4000-8000-000000000105": {
@@ -398,7 +429,7 @@
                 "heightMm": 3000,
                 "depthMm": 4000
               },
-              "modelUrl": "/models/charging_station.glb"
+              "modelUrl": "/models/library/charging_station.glb"
             }
           }
         },
@@ -517,7 +548,7 @@
                 "heightMm": 420,
                 "depthMm": 900
               },
-              "modelUrl": "/models/conveyor_1.glb"
+              "modelUrl": "/models/library/conveyor.glb"
             }
           },
           "10000000-0000-4000-8000-000000000104": {
@@ -539,7 +570,7 @@
                 "heightMm": 900,
                 "depthMm": 1200
               },
-              "modelUrl": "/models/conveyor_2.glb"
+              "modelUrl": "/models/library/output_location.glb"
             }
           },
           "10000000-0000-4000-8000-000000000106": {
@@ -561,7 +592,7 @@
                 "heightMm": 80,
                 "depthMm": 900
               },
-              "modelUrl": "/models/pathway_area.glb"
+              "modelUrl": "/models/library/pathway_area.glb"
             }
           }
         },
@@ -737,7 +768,8 @@
                 "minBaseZMm": 0,
                 "maxBaseZMm": 10000,
                 "stepMm": 100
-              }
+              },
+              "modelUrl": "/models/library/inspection_drone.glb"
             }
           },
           "10000000-0000-4000-8000-00000000010a": {
@@ -761,7 +793,8 @@
               },
               "verticalPlacement": {
                 "mode": "grounded"
-              }
+              },
+              "modelUrl": "/models/library/storage_rack.glb"
             }
           },
           "10000000-0000-4000-8000-00000000010b": {
@@ -785,7 +818,8 @@
               },
               "verticalPlacement": {
                 "mode": "grounded"
-              }
+              },
+              "modelUrl": "/models/library/dock.glb"
             }
           },
           "10000000-0000-4000-8000-000000000105": {
@@ -809,7 +843,8 @@
               },
               "verticalPlacement": {
                 "mode": "grounded"
-              }
+              },
+              "modelUrl": "/models/library/charging_station.glb"
             }
           }
         },
@@ -867,7 +902,7 @@
                 "heightMm": 650,
                 "depthMm": 900
               },
-              "modelUrl": "/models/mobile_robot.glb"
+              "modelUrl": "/models/library/f1tenth_amr.glb"
             }
           },
           "10000000-0000-4000-8000-000000000103": {
@@ -889,7 +924,7 @@
                 "heightMm": 420,
                 "depthMm": 900
               },
-              "modelUrl": "/models/conveyor_1.glb"
+              "modelUrl": "/models/library/conveyor.glb"
             }
           },
           "10000000-0000-4000-8000-000000000105": {
@@ -911,7 +946,7 @@
                 "heightMm": 1800,
                 "depthMm": 2200
               },
-              "modelUrl": "/models/charging_station.glb"
+              "modelUrl": "/models/library/charging_station.glb"
             }
           }
         },
@@ -1028,7 +1063,7 @@
                 "heightMm": 900,
                 "depthMm": 1200
               },
-              "modelUrl": "/models/conveyor_2.glb"
+              "modelUrl": "/models/library/output_location.glb"
             }
           },
           "10000000-0000-4000-8000-000000000106": {
@@ -1050,7 +1085,7 @@
                 "heightMm": 80,
                 "depthMm": 900
               },
-              "modelUrl": "/models/pathway_area.glb"
+              "modelUrl": "/models/library/pathway_area.glb"
             }
           }
         },

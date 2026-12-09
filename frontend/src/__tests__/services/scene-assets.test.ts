@@ -122,31 +122,82 @@ describe('planSceneAssets', () => {
     overrides: { 'Special Robot': { asset: 'kit/special.usda', scaleMode: 'fit' } },
   };
 
-  it('uses the element binding, then the class binding, then the element upload, then the class upload', () => {
+  it('uses the element upload, then the element binding, then the class upload, then the class binding', () => {
     const plan = planSceneAssets(bindings, [
-      element({ id: '1', name: 'Special Robot', className: 'Robot', modelFileId: 'ignored' }),
-      element({ id: '2', name: 'Robot A', className: 'Robot', modelFileId: 'ignored' }),
-      element({ id: '3', name: 'Cart A', className: 'Cart', modelFileId: 'cart-a', classModelFileId: 'cart' }),
-      element({ id: '4', name: 'Cart B', className: 'Cart', classModelFileId: 'cart' }),
+      element({ id: '1', name: 'Special Robot', className: 'Robot', modelFileId: 'special-upload', classModelFileId: 'robot-upload' }),
+      element({ id: '2', name: 'Special Robot', className: 'Robot', classModelFileId: 'robot-upload' }),
+      element({ id: '3', name: 'Robot A', className: 'Robot', classModelFileId: 'robot-upload' }),
+      element({ id: '4', name: 'Cart A', className: 'Cart' }),
     ]);
 
-    expect(['1', '2', '3', '4'].map(id => plan.assets.get(id)?.source)).toEqual(['element', 'class', 'element-upload', 'class-upload']);
-    expect(plan.assets.get('1')).toEqual(expect.objectContaining({ found: true, fit: true, path: 'omniverse-assets/kit/special.usda' }));
-    expect(plan.assets.get('2')).toEqual(expect.objectContaining({
+    expect(['1', '2', '3', '4'].map(id => plan.assets.get(id)?.source)).toEqual(['element-upload', 'element', 'class-upload', 'none']);
+    expect(plan.assets.get('1')).toEqual(expect.objectContaining({ found: true, fit: true, path: 'omniverse-assets/uploads/special-upload.usda' }));
+    expect(plan.assets.get('2')).toEqual(expect.objectContaining({ found: true, fit: true, path: 'omniverse-assets/kit/special.usda' }));
+    expect(plan.assets.get('3')).toEqual(expect.objectContaining({ fit: true, path: 'omniverse-assets/uploads/robot-upload.usda', modelFileId: 'robot-upload' }));
+    expect(plan.uploads).toEqual({ 'uploads/special-upload.usda': 'special-upload', 'uploads/robot-upload.usda': 'robot-upload' });
+  });
+
+  it('lets an uploaded model replace the configuration binding of its class', () => {
+    const plan = planSceneAssets(bindings, [
+      element({ id: '1', name: 'Robot A', className: 'Robot', classModelFileId: 'robot-upload' }),
+      element({ id: '2', name: 'Robot B', className: 'Robot', modelFileId: 'robot-b-upload' }),
+    ]);
+
+    expect(plan.manifest).toEqual({
+      version: ASSET_MANIFEST_VERSION,
+      defaults: { Robot: expect.objectContaining({ asset: 'uploads/robot-upload.usda', scaleMode: 'fit' }) },
+      overrides: { 'Robot B': expect.objectContaining({ asset: 'uploads/robot-b-upload.usda' }) },
+    });
+    expect(plan.manifest.defaults.Robot.articulationAsset).toBeUndefined();
+  });
+
+  it('keeps the configuration binding of a class without an uploaded model', () => {
+    const plan = planSceneAssets(bindings, [element({ id: '1', name: 'Robot A', className: 'Robot' })]);
+
+    expect(plan.assets.get('1')).toEqual(expect.objectContaining({
+      source: 'class',
       fit: false,
       path: 'omniverse-assets/kit/robot.usda',
       articulationPath: 'omniverse-assets/kit/robot_drive.usda',
     }));
-    expect(plan.uploads).toEqual({ 'uploads/cart-a.usda': 'cart-a', 'uploads/cart.usda': 'cart' });
-    expect(plan.manifest).toEqual({
-      version: ASSET_MANIFEST_VERSION,
-      defaults: { Robot: bindings.defaults.Robot, Cart: expect.objectContaining({ asset: 'uploads/cart.usda', scaleMode: 'fit' }) },
-      overrides: {
-        'Special Robot': bindings.overrides!['Special Robot'],
-        'Cart A': expect.objectContaining({ asset: 'uploads/cart-a.usda' }),
-      },
-    });
+    expect(plan.manifest.defaults).toEqual({ Robot: bindings.defaults.Robot });
     expect(plan.warnings).toEqual([]);
+  });
+
+  it('reports the asset of every class with placed elements and of every element with its own', () => {
+    const plan = planSceneAssets(bindings, [
+      element({ id: '1', name: 'Special Robot', className: 'Robot' }),
+      element({ id: '2', name: 'Robot A', className: 'Robot' }),
+      element({ id: '3', name: 'Cart A', className: 'Cart', modelFileId: 'cart-a' }),
+      element({ id: '4', name: 'Cart B', className: 'Cart', classModelFileId: 'cart' }),
+      element({ id: '5', name: 'Pallet', className: 'Pallet' }),
+      element({ id: '6', name: 'Order', className: 'Task', placed: false }),
+    ]);
+
+    expect(plan.choices).toEqual([
+      { name: 'Cart', className: 'Cart', element: false, source: 'class-upload', asset: 'uploads/cart.usda' },
+      { name: 'Cart A', className: 'Cart', element: true, source: 'element-upload', asset: 'uploads/cart-a.usda' },
+      { name: 'Pallet', className: 'Pallet', element: false, source: 'none' },
+      { name: 'Robot', className: 'Robot', element: false, source: 'class', asset: 'kit/robot.usda' },
+      { name: 'Special Robot', className: 'Robot', element: true, source: 'element', asset: 'kit/special.usda' },
+    ]);
+  });
+
+  it('warns when an upload replaces an asset with wheel joints', () => {
+    const jointed: AssetBindings = {
+      version: 3,
+      defaults: { Robot: { asset: 'kit/robot.usda', leftWheelJoint: 'Drive/Left', rightWheelJoint: 'Drive/Right' } },
+    };
+    const plan = planSceneAssets(jointed, [
+      element({ id: '1', name: 'Robot A', className: 'Robot', classModelFileId: 'robot-upload' }),
+      element({ id: '2', name: 'Robot B', className: 'Robot', classModelFileId: 'robot-upload' }),
+      element({ id: '3', name: 'Robot C', className: 'Robot', modelFileId: 'robot-c' }),
+    ]);
+
+    expect(plan.warnings).toEqual([
+      'Robot: the uploaded 3D model replaces kit/robot.usda, which has wheel joints, so --articulation cannot drive Robot.',
+      'Robot C: the uploaded 3D model replaces kit/robot.usda, which has wheel joints, so --articulation cannot drive Robot C.',
+    ]);
   });
 
   it('draws placed elements without an asset as boxes and says so once per class', () => {

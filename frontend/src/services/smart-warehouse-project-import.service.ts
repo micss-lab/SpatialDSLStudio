@@ -4,10 +4,12 @@ import {
   EPackage,
   Metamodel,
   Model,
+  ModelElement,
   Viewpoint,
 } from '../models/types';
-import { apiClient, API_ENDPOINTS } from './core';
-import { ExampleBundle, exampleDataService } from './metamodel/exampleData.service';
+import { apiClient, API_ENDPOINTS, fileStorageService } from './core';
+import { base64Encode } from './codegeneration/packaging/bytes';
+import { ExampleBundle, StarterUpload, exampleDataService } from './metamodel/exampleData.service';
 import { normalizeModelElementSpatial } from './spatial';
 
 export interface SmartWarehouseImportSummary {
@@ -21,6 +23,34 @@ export interface SmartWarehouseImportSummary {
 const existingIds = <T extends { id: string }>(items: T[]): Set<string> => (
   new Set(items.map(item => item.id))
 );
+
+const readPublicFile = async (file: string): Promise<string> => {
+  const response = await fetch(`${process.env.PUBLIC_URL || ''}${file}`);
+  if (!response.ok) throw new Error(`Could not load the starter 3D model ${file} (${response.status})`);
+  return `data:model/gltf-binary;base64,${base64Encode(new Uint8Array(await response.arrayBuffer()))}`;
+};
+
+const withClassModel = (metamodel: Metamodel, fileIds: Map<StarterUpload, string>): Metamodel => ({
+  ...metamodel,
+  classes: metamodel.classes.map(metaClass => {
+    const upload = Array.from(fileIds.keys()).find(candidate => candidate.metaClassId === metaClass.id);
+    if (!upload) return metaClass;
+    const concreteSyntax = metaClass.concreteSyntax || {};
+    return { ...metaClass, concreteSyntax: { ...concreteSyntax, three_d: { ...concreteSyntax.three_d, modelFileId: fileIds.get(upload) } } };
+  }),
+});
+
+const withElementModel = (element: ModelElement, fileIds: Map<StarterUpload, string>): ModelElement => {
+  const upload = Array.from(fileIds.keys()).find(candidate => candidate.elementId === element.id);
+  if (!upload) return element;
+  return {
+    ...element,
+    presentation: {
+      ...element.presentation,
+      appearance: { type: 'custom-3d-model', shape: 'custom-3d-model', modelFileId: fileIds.get(upload) },
+    },
+  };
+};
 
 /**
  * Installs a connected example starter graph (Smart Warehouse by default, Smart
@@ -51,10 +81,16 @@ class SmartWarehouseProjectImportService {
 
       const currentMetamodels = await apiClient.get<Metamodel[]>(API_ENDPOINTS.METAMODELS);
       const metamodelIds = existingIds(currentMetamodels);
+      const modelIds = existingIds(await apiClient.get<Model[]>(API_ENDPOINTS.MODELS));
+      const fileIds = await this.storeUploads((bundle.uploads || []).filter(upload => (
+        bundle.metamodels.some(metamodel => !metamodelIds.has(metamodel.id) && metamodel.classes.some(metaClass => metaClass.id === upload.metaClassId))
+        || bundle.models.some(model => !modelIds.has(model.id) && model.elements.some(element => element.id === upload.elementId))
+      )));
+
       for (const source of bundle.metamodels) {
         if (metamodelIds.has(source.id)) continue;
         await apiClient.post<Metamodel>(API_ENDPOINTS.METAMODELS, {
-          ...source,
+          ...withClassModel(source, fileIds),
           conformsTo: corePackage.id,
           ...(ePackageClassId ? { eClass: ePackageClassId } : {}),
         });
@@ -67,13 +103,11 @@ class SmartWarehouseProjectImportService {
         await apiClient.post<Viewpoint>(API_ENDPOINTS.VIEWPOINTS, viewpoint);
       }
 
-      const currentModels = await apiClient.get<Model[]>(API_ENDPOINTS.MODELS);
-      const modelIds = existingIds(currentModels);
       for (const source of bundle.models) {
         if (modelIds.has(source.id)) continue;
         await apiClient.post<Model>(API_ENDPOINTS.MODELS, {
           ...source,
-          elements: source.elements.map(normalizeModelElementSpatial),
+          elements: source.elements.map(element => normalizeModelElementSpatial(withElementModel(element, fileIds))),
         });
       }
 
@@ -104,6 +138,22 @@ class SmartWarehouseProjectImportService {
     } finally {
       apiClient.setProjectId(previousProjectId);
     }
+  }
+
+  /**
+   * Uploads the starter's 3D models into the project, reusing a file of the
+   * same name that an interrupted import already uploaded.
+   */
+  private async storeUploads(uploads: StarterUpload[]): Promise<Map<StarterUpload, string>> {
+    const fileIds = new Map<StarterUpload, string>();
+    if (uploads.length === 0) return fileIds;
+    const existing = await fileStorageService.getAllFiles('model');
+    for (const upload of uploads) {
+      const filename = upload.file.slice(upload.file.lastIndexOf('/') + 1);
+      const reused = existing.find(file => file.filename === filename);
+      fileIds.set(upload, reused ? reused.id : await fileStorageService.storeFile(await readPublicFile(upload.file), 'model', filename));
+    }
+    return fileIds;
   }
 }
 

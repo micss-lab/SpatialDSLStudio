@@ -11,7 +11,9 @@ import { codegenInheritanceUtilsService } from './codegen-inheritance-utils.serv
 import { normalizePosition3D } from '../spatial';
 import {
   AssetBindings,
+  PlanSceneAssetsOptions,
   SceneAssetPlan,
+  SceneElementInput,
   classModelFileId,
   elementModelFileId,
   planSceneAssets,
@@ -280,9 +282,19 @@ export class CodegenContextBuilderService {
    * Picks the 3D asset of every element from a configuration's 3D assets and
    * the 3D models uploaded for elements and classes.
    */
-  planSceneAssets(elements: Array<DiagramElement | ModelElement>, metamodel: Metamodel, bindings?: AssetBindings): SceneAssetPlan {
+  planSceneAssets(
+    elements: Array<DiagramElement | ModelElement>,
+    metamodel: Metamodel,
+    bindings?: AssetBindings,
+    options?: PlanSceneAssetsOptions
+  ): SceneAssetPlan {
+    return planSceneAssets(bindings, this.sceneElementInputs(elements, metamodel), options);
+  }
+
+  /** What scene asset planning needs to know about each element. */
+  sceneElementInputs(elements: Array<DiagramElement | ModelElement>, metamodel: Metamodel): SceneElementInput[] {
     const classNames = new Map(metamodel.classes.map(cls => [cls.id, cls.name]));
-    return planSceneAssets(bindings, elements.map(element => ({
+    return elements.map(element => ({
       id: element.id,
       name: element.style?.name || element.id,
       className: classNames.get(element.modelElementId) || element.modelElementId,
@@ -290,7 +302,7 @@ export class CodegenContextBuilderService {
       modelFileId: elementModelFileId(element as ModelElement),
       classModelFileId: classModelFileId(metamodel.classes, element.modelElementId),
       attributes: element.style || {},
-    })));
+    }));
   }
 
   /**

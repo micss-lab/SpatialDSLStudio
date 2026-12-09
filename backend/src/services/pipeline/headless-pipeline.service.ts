@@ -161,7 +161,7 @@ export class HeadlessPipelineService {
           },
         }
       );
-      return { files: run.files, warnings: run.warnings };
+      return { files: run.files, warnings: run.warnings, assets: run.assets };
     }
     if (step.kind === 'run-tests') {
       const output = await testExecutionEngine.run(projectId, model, metamodel);
