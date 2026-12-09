@@ -82,13 +82,27 @@ charging station and recharges at its `chargeRate` before resuming tasks.
 
 ## Run it
 
-Requires `asyncua` on both sides (`pip install asyncua`). Isaac Sim's bundled
-Python can install it with `./python.sh -m pip install asyncua`.
+Both programs need `asyncua`. Install it with the Python that runs each
+program. On the Brev Kit Launchable, use `/isaac-sim/python.sh` for both:
+
+```bash
+/isaac-sim/python.sh -m pip install asyncua
+```
+
+The [Brev walkthrough](../../../docs/user-guide/end-to-end-omniverse.md#step-5-start-isaac-sim-on-nvidia-brev)
+covers the Kit Launchable, the streaming ports, and the `/workspace` upload
+folder. On Brev, accept the license with `export ACCEPT_EULA=Y` in the bridge
+terminal. Set `PRIVACY_CONSENT=Y` only if you choose to share usage data with
+NVIDIA. Stop the static viewer's Isaac Sim process before you start the bridge.
+
+Use the default kinematic mode for the warehouse example on Isaac Sim 6.2.0.
+The articulation run on 6.2.0 left the robots in place. Dynamic mode still
+needs a run on that version.
 
 1. Generate the layout from your model (Code Generation, "Generate Warehouse
    Layout" template) and place `warehouse_layout.json` here, or use the sample
    already in this folder.
-2. Start the brain (any Python 3):
+2. Start the brain. On Brev, use `/isaac-sim/python.sh` in place of `python3`:
    ```bash
    python3 warehouse_brain.py --layout warehouse_layout.json
    ```

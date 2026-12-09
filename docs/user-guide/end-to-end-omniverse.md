@@ -75,9 +75,9 @@ use. Check both before you generate.
    - `defaults` sets the model for a class, `overrides` for one element.
    - Paths are files of Studio's 3D model library, such as
      `warehouse-kit/storage_rack.usda`.
-3. For a class with no entry there, Studio uses a `.glb` model you uploaded:
-   set the element's (or its class's) appearance to `Custom 3D Model` and click
-   `Upload 3D Model`. A class with neither is drawn as a box.
+3. To use your own model, set the element or class appearance to
+   `Custom 3D Model` and click `Upload 3D Model`. The upload takes precedence
+   over the configuration. If neither supplies a model, Studio draws a box.
 
 See [Omniverse Code Generation](omniverse-code-generation.md#3d-assets-of-a-generator-configuration)
 for every field.
@@ -96,6 +96,7 @@ one ZIP.
 3. In `Generated Files`, read any warnings at the top. The sample shows none. A
    warning names a class drawn as a box, a 3D model file that could not be
    found, or robot wheel sizes that differ from the robot's 3D model.
+   For example, `The uploaded 3D model charging_station.glb of ChargingStation: textures were left out; each mesh keeps its base colour`.
 4. Click `Download All`. The ZIP holds:
 
    | File | What it is |
@@ -123,27 +124,37 @@ usdchecker warehouse_simulation.usda
 python3 -m py_compile generate_warehouse_usd.py
 ```
 
-No output from the second command means the script is well formed. Running the
-script with your own Python reports `No module named 'pxr'`; that is expected,
-because it runs inside Isaac Sim.
+No output from the second command means the script is well formed. The scene
+builder needs the OpenUSD Python modules (`pxr`) to run.
 
 ## Step 5: Start Isaac Sim on NVIDIA Brev
 
-**Why:** Isaac Sim needs an NVIDIA RTX GPU. Brev rents one in the cloud and
-streams Isaac Sim to your browser.
-
-**Steps:**
-
 1. Go to [NVIDIA Brev](https://developer.nvidia.com/brev), click `Get Started`,
    and sign in with your NVIDIA account.
-2. Deploy the [Isaac Sim Launchable](https://github.com/isaac-sim/isaac-launchable).
-   It comes with Isaac Sim, a VSCode editor, and the streaming client. (To set up
-   an instance by hand instead, follow NVIDIA's
-   [Isaac Sim on Brev guide](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/install_advanced_cloud_setup_brev.html);
-   it suggests a `1x NVIDIA L40S` GPU.)
-3. When asked, open ports `49100`, `47998`, and `8210` to your own IP address
-   only. They carry the live stream; do not open them to everyone.
-4. When the instance is ready, open its terminal.
+2. Deploy the [Isaac Launchable](https://github.com/isaac-sim/isaac-launchable).
+   Select **Kit**. The default **Kitless** image omits Isaac Sim.
+3. Choose a machine with at least 32 GiB of system RAM. The sample ran on an
+   AWS L4 with 32 GiB of system RAM in the Isaac Lab 3.0.0 Kit image.
+   NVIDIA tested this Launchable on AWS. [Isaac Sim requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+4. For a custom Launchable, add a Secure Link named `isaac` on port `80`.
+   In the **TCP/UDP ports** tab, add the streaming ports `1024`, `47998`,
+   and `49100`.
+5. When setup finishes, open the Secure Link and start a terminal in VS Code.
+   Check that `/isaac-sim/python.sh` and `/isaac-sim/runheadless.sh` exist.
+
+If your custom Launchable fails to set up, check the Brev **Logs** tab. If the
+setup did not clone the repository, run these commands in a terminal on the
+Brev host, such as the Jupyter terminal if you enabled it:
+
+```bash
+git clone https://github.com/isaac-sim/isaac-launchable
+cd isaac-launchable/isaac-lab
+./setup.sh kit
+```
+
+If the clone already exists, start with `cd`. Wait for the setup and its
+streaming test to exit. Then open the Secure Link. For a manual deployment, follow the
+[separate NVIDIA Brev guide](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_advanced_cloud_setup_brev.html).
 
 ## Step 6: Put the Bundle and the Robot Brain on the Instance
 
@@ -153,13 +164,14 @@ simulator bridge are programs in this repository, in
 
 **Steps:**
 
-1. Upload the ZIP (for example, drag it into the VSCode file explorer) and
-   unzip it into `~/warehouse-bundle`. Keep its folders as they are.
-2. Get the repository and install the OPC UA library the two programs use:
+1. Drag the ZIP into the VS Code Explorer at `/workspace`. In the VS Code
+   terminal, unzip it to `/workspace/warehouse-bundle`. Keep its folders intact.
+2. In the same terminal, get the repository and install `asyncua`, the OPC UA
+   library that both programs use:
 
    ```bash
-   git clone <your-repo-url> SpatialDSLStudio
-   pip install asyncua
+   cd /workspace
+   git clone https://github.com/micss-lab/SpatialDSLStudio
    /isaac-sim/python.sh -m pip install asyncua
    ```
 
@@ -170,19 +182,28 @@ model found, and every element where the model puts it.
 
 **Steps:**
 
-1. Check the scene; no errors means every file it needs is there:
+1. After you accept the NVIDIA license, start Isaac Sim in the VS Code terminal.
 
    ```bash
-   cd ~/warehouse-bundle
-   usdchecker warehouse_simulation.usda
+   export ACCEPT_EULA=Y
+   /isaac-sim/runheadless.sh
    ```
 
-2. Open the stream (the Launchable's streaming client, or
-   `http://<PUBLIC_IP>:8210` in Chromium for a manual instance).
-3. `File > Open` and select `~/warehouse-bundle/warehouse_simulation.usda`.
-4. Select `/World` and frame it in the viewport. You should see props for every
-   class, not boxes, under `/World/PathwayArea`, `/World/Conveyor`,
-   `/World/MobileRobot`, `/World/StorageRack`, and the other classes.
+   Set `PRIVACY_CONSENT=Y` only if you choose to share usage data with NVIDIA.
+   [Isaac Sim container settings](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html#environment-variables)
+
+2. Wait for `app ready`. The first start can take several minutes.
+3. Open the VS Code Secure Link address with `/viewer` in place of its path.
+4. In the viewer, choose **File > Open**. Open
+   `/workspace/warehouse-bundle/warehouse_simulation.usda`.
+5. Select `/World` and press **F** in the viewport. Check the racks, conveyors,
+   and robots.
+6. Press **Ctrl+C** in the terminal that runs `runheadless.sh`. On the 32 GiB
+   machine, run one Isaac Sim process at a time.
+
+The Launchable does not put `usdchecker` on the terminal's command path.
+Use the local check in Step 4 if you have the OpenUSD tools. In Isaac Sim,
+standalone Python scripts must start `SimulationApp` before they import `pxr`.
 
 ## Step 8: Run the Live Simulation
 
@@ -194,48 +215,43 @@ use the model's layout and robot values.
 
 **Steps:**
 
-1. In one terminal, start the brain:
+1. In one VS Code terminal, start the brain:
 
    ```bash
-   cd ~/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
-   python3 warehouse_brain.py --layout ~/warehouse-bundle/warehouse_layout.json
+   cd /workspace/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
+   /isaac-sim/python.sh warehouse_brain.py \
+       --layout /workspace/warehouse-bundle/warehouse_layout.json
    ```
 
-2. In a second terminal, start the simulator bridge:
+2. In a second VS Code terminal, start the simulator bridge:
 
    ```bash
-   cd ~/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
+   cd /workspace/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
+   export ACCEPT_EULA=Y
    /isaac-sim/python.sh run_warehouse_sim.py \
-       --layout ~/warehouse-bundle/warehouse_layout.json \
-       --scene ~/warehouse-bundle/warehouse_simulation.usda \
-       --articulation \
+       --layout /workspace/warehouse-bundle/warehouse_layout.json \
+       --scene /workspace/warehouse-bundle/warehouse_simulation.usda \
+       --livestream --realtime \
        --endpoint opc.tcp://127.0.0.1:4840/warehouse/mas
    ```
 
-   The bridge finds the 3D models in `omniverse-assets/` beside the layout.
-   Choose how robots move:
+   This uses kinematic control. The bridge sets each robot's position
+   directly. The warehouse run on Isaac Sim 6.2.0 verified this mode.
+   If the bridge does not recognize `--livestream`, update your checkout to
+   a revision that includes livestream support.
+   For a timed run without a viewer, replace `--livestream --realtime` with
+   `--headless --max-seconds 60`.
 
-   | Option | Robots move by |
-   | --- | --- |
-   | (none) | Setting their position each frame; simplest |
-   | `--control-mode dynamic` | Physics velocity, using the model's mass |
-   | `--articulation` | Turning two wheels, using the model's wheel sizes |
-
-   Add `--headless --max-seconds 60` to run without the viewport for a minute.
-
-3. Watch the stream: robots drive between the conveyors and the output, go
-   around racks and the dock, give way at crossings, and go to a charger when
-   their battery runs low. Any OPC UA client can read each robot's state from
-   the nodes `Robot{n}/Location`, `/Target`, `/State`, `/HasProduct`, and
-   `/BatteryLevel`. The node list is in
-   `examples/omniverse-assets/warehouse_sim/README.md`.
-4. When you finish, stop or delete the Brev instance so it stops costing money.
+3. When the bridge connects to the brain, refresh `/viewer` and frame `/World`.
+   Watch the robots drive between the conveyors and the output.
+4. When you finish, press **Ctrl+C** in both terminals. Stop or delete the
+   Brev instance to end the GPU charges.
 
 To test the route planner and the brain without a GPU or OPC UA:
 
 ```bash
-cd ~/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
-python3 -m unittest test_nav test_brain test_runtime_modes
+cd /workspace/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
+/isaac-sim/python.sh -m unittest test_nav test_brain test_runtime_modes test_layout test_observe
 ```
 
 ## Troubleshooting
@@ -245,13 +261,15 @@ python3 -m unittest test_nav test_brain test_runtime_modes
 | Generated Files warns that a class `is drawn as a box` | The class has no 3D model in the configuration and none uploaded | Add it to `3D assets (JSON)` or upload a `.glb` for the class (Step 3), then generate again |
 | Generated Files warns about a robot's `wheel radius` or `wheel separation` | The model's wheel sizes differ from the robot's 3D model | Fix the values in the model, or pick a 3D model built for them |
 | Boxes instead of props in Isaac Sim, or `Asset not found` | The `omniverse-assets/` folder is not beside the scene | Unzip the download again and keep its folders together |
-| `No module named 'pxr'` | The script ran with your own Python | Run it with Isaac Sim's `/isaac-sim/python.sh` |
-| `No module named 'asyncua'` | OPC UA library missing | Install it on both sides (Step 6) |
+| `No module named 'pxr'` | The OpenUSD modules are unavailable | Run the bridge with `/isaac-sim/python.sh`. The bridge starts `SimulationApp` before loading `pxr`. |
+| `No module named 'asyncua'` | OPC UA library missing | Install it with `/isaac-sim/python.sh` (Step 6). |
+| The viewer waits for a stream | Kit is still starting or another Isaac Sim process is using the stream | Stop the other process, wait for startup, and refresh `/viewer` in one tab. |
+| The scene has no robot or drone prim for a layout element ID | The scene and layout files differ, or the bundle lacks model element IDs | Generate the bundle again and use the scene and layout from the same ZIP. |
 | The bridge cannot connect to the brain | The brain is not running, or the addresses differ | Start the brain first and use the same `--endpoint` on both |
 | The scene is far from the camera | The warehouse is tens of metres wide | Select `/World` and frame it |
 | Fewer scene elements than model elements | Only elements with a 3D position are drawn; the controller, tasks, and products are not | Expected |
 
-## Terms
+## Glossary
 
 | Term | Plain meaning |
 | --- | --- |
@@ -265,6 +283,10 @@ python3 -m unittest test_nav test_brain test_runtime_modes
 | Simulator bridge | `run_warehouse_sim.py`: runs inside Isaac Sim and moves the robots the brain commands |
 | OPC UA | An industrial protocol the brain and the bridge use to exchange robot positions and targets |
 | NVIDIA Brev | NVIDIA's service for renting a cloud GPU instance |
+| Launchable | A saved Brev setup that installs software on a new instance |
+| Kit, Kitless | The Launchable options with and without Isaac Sim |
+| Secure Link | The Brev address that opens VS Code and the browser viewer |
+| Prim | An object in an OpenUSD scene |
 
 ## References
 
