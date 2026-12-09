@@ -1,355 +1,299 @@
 # End-to-End Walkthrough: Smart Warehouse to Isaac Sim on NVIDIA Brev
 
-This walkthrough runs the Smart Warehouse sample through the entire pipeline, from
-importing the domain language to running the generated scene in NVIDIA Isaac Sim
-on a cloud GPU:
+This walkthrough takes the Smart Warehouse sample from a model in SpatialDSL
+Studio to robots driving in NVIDIA Isaac Sim on a cloud GPU.
 
-1. Import the metamodel (the domain language).
-2. Create the model (instances of the language).
-3. Create a view (2D/3D projection of the model).
-4. Generate the Omniverse/OpenUSD layered scene, legacy builder, and warehouse layout.
-5. Register on NVIDIA Brev and launch Isaac Sim.
-6. Upload the generated files and asset directory to the instance.
-7. Validate/open the layered scene and inspect its physics composition.
-8. Run the live navigation simulation in kinematic, rigid-body, or articulation mode.
+You get a warehouse scene with pathway areas, conveyors, output locations,
+charging stations, storage racks, a dock, two mobile robots, and two inspection
+drones (one landed, one in the air). Studio generates it as OpenUSD files and
+downloads it as one ZIP that holds every 3D model the scene uses, so it opens
+without a copy of this repository. Robot mass and wheel sizes come from the
+model. A separate program, the robot brain, plans the robots' routes and drives
+them over OPC UA.
 
-Each stage links to the deeper reference guide for that feature. The goal here is
-one continuous path that goes from the model to robots navigating a live scene.
+## Before You Start
 
-## Quick Path (TL;DR)
+- SpatialDSL Studio, hosted or running locally (see
+  [Local Setup](../getting-started/local-setup.md) or
+  [Docker Setup](../getting-started/docker-setup.md)).
+- An NVIDIA account for [NVIDIA Brev](https://developer.nvidia.com/brev). NVIDIA
+  bills the GPU time, so check the current price before you start an instance.
+- A Chromium-based browser, for the Isaac Sim live stream.
 
-In SpatialDSL Studio, the shortest path is to create a project with `Include
-Smart Warehouse starter`, then open Code Generation. For a manual import into an
-existing project:
+## Step 1: Load the Smart Warehouse Sample
 
-1. `Metamodels > Import` -> `frontend/src/examples/data/smart-warehouse-metamodel.json`
-2. `Models > Import` -> `frontend/src/examples/data/smart-warehouse-model.json`
-3. `Code Generation > Projects > Import Project` ->
-   `examples/codegen-projects/smart-warehouse-omniverse-project.json`
-4. Select the project, model `WarehouseModel`, click `Generate`, and download all
-   outputs as a ZIP: `warehouse_layout.json`, the four `warehouse_*.usda` layers,
-   and the `omniverse-assets/` folder with every 3D asset they use.
+**Why:** the sample gives you a ready warehouse language (the metamodel) and a
+warehouse built in it (the model). Every element already has a 3D position,
+rotation, and size, and the example generator configurations target this
+metamodel.
 
-On [NVIDIA Brev](https://developer.nvidia.com/brev): deploy the
-[Isaac Sim Launchable](https://github.com/isaac-sim/isaac-launchable), open the
-terminal, then:
+**Steps:**
 
-```bash
-git clone <your-repo-url> SpatialDSLStudio
-cd SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
-# unzip the downloaded bundle into ~/warehouse-bundle
-/isaac-sim/python.sh -m pip install asyncua
+1. On the project list, create a project and tick `Include Smart Warehouse
+   starter`. This adds the metamodel, the model `WarehouseModel`, its views, and
+   the example generator configurations. Go to Step 2.
+2. To add the sample to an existing project instead:
+   1. `Metamodels > Import`: `frontend/src/examples/data/smart-warehouse-metamodel.json`.
+   2. `Models > Import`: `frontend/src/examples/data/smart-warehouse-model.json`.
+   3. `Code Generation > Configurations > Import Configuration`:
+      `examples/codegen-projects/smart-warehouse-omniverse-project.json`.
 
-# composed scene check
-usdchecker ~/warehouse-bundle/warehouse_simulation.usda
-# -> File > Open warehouse_simulation.usda in the streamed viewer
+See [Metamodels](metamodels.md) and [Models](models.md) for details.
 
-# live simulation (two terminals)
-python3 warehouse_brain.py --layout ~/warehouse-bundle/warehouse_layout.json   # terminal 1
-/isaac-sim/python.sh run_warehouse_sim.py --layout ~/warehouse-bundle/warehouse_layout.json \
-  --scene ~/warehouse-bundle/warehouse_simulation.usda \
-  --articulation --endpoint opc.tcp://127.0.0.1:4840/warehouse/mas            # terminal 2
-```
+## Step 2: Check the Layout in a 3D View
 
-Robots ferry between conveyors and the output, avoid each other, and divert to
-chargers when low. Details for every step are below.
+**Why:** the scene is generated from the positions in the model. A view shows
+you that layout before you generate, and moving an element there changes the
+model, so you can fix placement in one place.
 
-## What You Will Build
+**Steps:**
 
-The sample generates a `.usda` USD stage of a warehouse with a floor, pathway
-areas, conveyors, output locations, charging stations, mobile robots, storage
-racks, a loading dock, and landed/airborne inspection drones. Every physical class resolves to a referenced USD
-asset (the normalized MIT NVIDIA F1TENTH AMR for robots, reviewed
-`warehouse-kit` props for the rest). The generator configuration binds those
-assets to classes, and the download includes the asset files, so it opens on
-its own; a class with no bound or uploaded asset is drawn as a box, with a
-warning. Robot mass and wheel geometry come from the model. The model also
-carries
-a control layer (a `WarehouseController`, `Task`, and `Product` entities) that
-enriches the model and the generated MAS configuration but is not rendered as
-scene geometry. Physics and collision are generated in a separate layer;
-navigation remains in the external MAS bridge. Drones are kinematic placement
-examples and are deliberately excluded from the ground navigation/control loop.
-See
-[Omniverse Code Generation](omniverse-code-generation.md) for the boundaries.
+1. Open `Views`. With the starter, open its view; otherwise click `Create View`,
+   select `WarehouseModel`, and click `Add all`.
+2. Click `3D Mode` and check that elements sit where you expect.
+3. Drag an element to move it. Its new position is saved to the model.
 
-## Prerequisites
+This step is optional: you can generate straight from the model. See
+[Views (2D and 3D)](diagrams.md).
 
-- SpatialDSL Studio running (see [Local Setup](../getting-started/local-setup.md)
-  or [Docker Setup](../getting-started/docker-setup.md)).
-- A local clone of this repository, for the sample files and the simulation
-  bridge in `examples/omniverse-assets/warehouse_sim/`. The generated download
-  carries its own 3D assets.
-- An NVIDIA account for [NVIDIA Brev](https://developer.nvidia.com/brev). Cloud
-  GPU time is billed by NVIDIA, so review current pricing before you deploy.
-- A Chromium-based browser (Isaac Sim livestreaming targets Chromium).
+## Step 3: Check the 3D Models and Robot Values
 
-## Sample Files
+**Why:** two things decide what you see and how the robots move in Isaac Sim.
+The generator configuration says which 3D model draws each class. The model
+holds each robot's mass and wheel sizes, which the physics and the simulator
+use. Check both before you generate.
 
-- Target metamodel: `frontend/src/examples/data/smart-warehouse-metamodel.json`
-- Source model: `frontend/src/examples/data/smart-warehouse-model.json`
-- Codegen project: `examples/codegen-projects/smart-warehouse-omniverse-project.json`
-- Studio's 3D model library: `examples/omniverse-assets/`
-  - Schema of the configuration's 3D assets: `examples/omniverse-assets/asset-manifest.schema.json`
-  - Production AMR: `examples/omniverse-assets/nvidia-f1tenth-amr/`
+**Steps:**
 
-## Stage 1: Import the Metamodel
+1. Robot values: in the model, select a mobile robot and check `MassKg`,
+   `WheelRadiusMm`, and `WheelSeparationMm` (the sample uses 3.1 kg, 57 mm, and
+   324 mm). Inspection drones have `MassKg`.
+2. 3D models: the example configuration `Smart Warehouse Omniverse USD` already
+   gives every class in the sample a 3D model. To change them, import your own
+   copy of the configuration (Step 1, item 2.3), click its edit button, and
+   change `3D assets (JSON)`:
+   - `defaults` sets the model for a class, `overrides` for one element.
+   - Paths are files of Studio's 3D model library, such as
+     `warehouse-kit/storage_rack.usda`.
+3. To use your own model, set the element or class appearance to
+   `Custom 3D Model` and click `Upload 3D Model`. The upload takes precedence
+   over the configuration. If neither supplies a model, Studio draws a box.
 
-The metamodel is the domain language for the warehouse. Reference:
-[Metamodels](metamodels.md).
+See [Omniverse Code Generation](omniverse-code-generation.md#3d-assets-of-a-generator-configuration)
+for every field.
 
-1. Open `Metamodels` from navigation.
-2. Click `Import` on the metamodels list panel.
-3. Select `frontend/src/examples/data/smart-warehouse-metamodel.json`.
-4. Confirm the import and open the metamodel to review its classes. Physical
-   classes: `WarehouseSystem`, `Conveyor`, `MobileRobot`, `PathwayArea`,
-   `OutputLocation`, `ChargingStation`, `StorageRack`, and `Dock`. Control-layer
-   classes: `WarehouseController`, `Task`, and `Product`.
+## Step 4: Generate and Download the Bundle
 
-The metamodel ID used by the sample is
-`10000000-0000-4000-8000-000000000100`. The codegen project targets this ID, so
-importing this metamodel is what makes the project generate output later.
+**Why:** generation turns the model into the files Isaac Sim opens and the
+robot brain reads. `Download All` puts them, with every 3D model they use, in
+one ZIP.
 
-## Stage 2: Create the Model
-
-The model holds the instances that become scene elements. Reference:
-[Models](models.md).
-
-1. Open `Models` from navigation.
-2. Click `Import` and select
-   `frontend/src/examples/data/smart-warehouse-model.json`.
-3. Confirm the import. The model `WarehouseModel` appears in the list and
-   conforms to the Smart Warehouse metamodel from Stage 1.
-
-Each element already carries the spatial data the scene needs: 3D position, Z
-rotation, and size in millimeters, stored on the element presentation. You can
-open the model to inspect or adjust element attributes before generating.
-
-## Stage 3: Create a View
-
-A view is a 2D/3D projection of the model. It is where you arrange placement and
-confirm the layout before generating. Reference: [Views (2D and 3D)](diagrams.md).
-
-1. Open `Views` from navigation.
-2. Click `Create View`.
-3. Enter a name, select the `WarehouseModel` model, and open the view.
-4. Use `Add all` to include every model element, or drag elements from the
-   palette.
-5. Switch to `3D Mode` to check spatial placement. Dragging a node writes its
-   position back to the model element, so the layout you see here is the layout
-   the generated scene uses.
-
-A view is optional for generation (you can generate directly from the model),
-but it is the recommended way to confirm placement, and you can open code
-generation directly from a view card.
-
-## Stage 4: Generate the Omniverse Bundle
-
-Reference: [Code Generation](code-generation.md) and
-[Omniverse Code Generation](omniverse-code-generation.md).
+**Steps:**
 
 1. Open `Code Generation`.
-2. Open the `Projects` tab and click `Import Project`.
-3. Select `examples/codegen-projects/smart-warehouse-omniverse-project.json`. The
-   project appears as `Smart Warehouse Omniverse USD`.
-4. Select the `Smart Warehouse Omniverse USD` project and confirm the available
-   model is `WarehouseModel`.
-5. Click `Generate`.
-6. In the `Generated Files` tab, use `Download All` to get one ZIP with the six
-   generated files and the `omniverse-assets/` folder:
-   - `generate_warehouse_usd.py` (legacy single-stage builder with fallbacks),
-   - `warehouse_layout.json` (model data read by both runtime processes),
-   - `warehouse_layout.usda`, `warehouse_assets.usda`, and
-     `warehouse_physics.usda` (separable scene concerns), and
-   - `warehouse_simulation.usda` (the composed root to open/run).
+2. Under `Generator Configuration`, select `Smart Warehouse Omniverse USD` (or
+   your copy) and click `Generate Code`.
+3. In `Generated Files`, read any warnings at the top. The sample shows none. A
+   warning names a class drawn as a box, a 3D model file that could not be
+   found, or robot wheel sizes that differ from the robot's 3D model.
+   For example, `The uploaded 3D model charging_station.glb of ChargingStation: textures were left out; each mesh keeps its base colour`.
+4. Click `Download All`. The ZIP holds:
 
-The `omniverse-assets/` folder holds every 3D asset the scene uses and
-`asset-manifest.json`, the bindings the scene was generated with. Keep it
-beside the layers and the script. The navigation brain and Isaac Sim bridge
-used in Stage 8 are in the repository, in `examples/omniverse-assets/warehouse_sim/`.
+   | File | What it is |
+   | --- | --- |
+   | `warehouse_simulation.usda` | The scene to open; it stacks the three layers below |
+   | `warehouse_layout.usda` | Where each element is |
+   | `warehouse_assets.usda` | Which 3D model draws each element |
+   | `warehouse_physics.usda` | Physics: colliders, masses, friction |
+   | `warehouse_layout.json` | The layout and robot values, read by the robot brain and the simulator bridge |
+   | `generate_warehouse_usd.py` | Older one-file scene builder, kept for compatibility |
+   | `omniverse-assets/` | Every 3D model the scene uses, and `asset-manifest.json` listing which model draws which class |
 
-### Optional: Verify Locally Before the Cloud
+Keep the files together: the scene finds its 3D models in the
+`omniverse-assets/` folder beside it. See [Code Generation](code-generation.md).
 
-You can confirm the generated script is well formed without a GPU. The script
-imports `pxr` (the OpenUSD Python modules) only when it runs, so a syntax check
-with system Python is safe:
+### Optional: Check the Files Before Using a GPU
+
+**Why:** catching a broken file now is cheaper than finding it on a paid GPU
+instance.
+
+**Steps:** with OpenUSD's tools installed, in the unzipped folder run:
 
 ```bash
+usdchecker warehouse_simulation.usda
 python3 -m py_compile generate_warehouse_usd.py
-usdchecker warehouse_layout.usda
-usdchecker warehouse_assets.usda
-usdchecker warehouse_physics.usda
-usdchecker warehouse_simulation.usda
 ```
 
-No output means the script compiled cleanly. Running it with system Python will
-report `ModuleNotFoundError: No module named 'pxr'`, which is expected: `pxr`
-only exists inside an Isaac Sim Python environment (Stage 7).
+No output from the second command means the script is well formed. The scene
+builder needs the OpenUSD Python modules (`pxr`) to run.
 
-## Stage 5: Register on NVIDIA Brev and Launch Isaac Sim
+## Step 5: Start Isaac Sim on NVIDIA Brev
 
-NVIDIA Brev provisions a cloud GPU instance and can run Isaac Sim without a local
-GPU. The recommended beginner path is the maintained Isaac Sim Launchable, which
-gives you a preconfigured VSCode instance, a streaming client, Isaac Sim, and
-Isaac Lab.
+1. Go to [NVIDIA Brev](https://developer.nvidia.com/brev), click `Get Started`,
+   and sign in with your NVIDIA account.
+2. Deploy the [Isaac Launchable](https://github.com/isaac-sim/isaac-launchable).
+   Select **Kit**. The default **Kitless** image omits Isaac Sim.
+3. Choose a machine with at least 32 GiB of system RAM. The sample ran on an
+   AWS L4 with 32 GiB of system RAM in the Isaac Lab 3.0.0 Kit image.
+   NVIDIA tested this Launchable on AWS. [Isaac Sim requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+4. For a custom Launchable, add a Secure Link named `isaac` on port `80`.
+   In the **TCP/UDP ports** tab, add the streaming ports `1024`, `47998`,
+   and `49100`.
+5. When setup finishes, open the Secure Link and start a terminal in VS Code.
+   Check that `/isaac-sim/python.sh` and `/isaac-sim/runheadless.sh` exist.
 
-1. Go to [NVIDIA Brev](https://developer.nvidia.com/brev) and click
-   `Get Started` to sign in or register with your NVIDIA account.
-2. Deploy the Isaac Sim environment. Two options:
-   - Recommended: use the Isaac Sim Launchable from
-     [isaac-sim/isaac-launchable](https://github.com/isaac-sim/isaac-launchable),
-     which deploys a preconfigured Isaac Sim and Isaac Lab instance.
-   - Manual: click `Create New Instance`, select a GPU (NVIDIA documents
-     `1x NVIDIA L40S` for this workflow), name the instance, and click `Deploy`.
-3. When prompted, expose ports `49100`, `47998`, and `8210` to your IP only.
-   These carry the WebRTC live stream. Do not open them to the public internet.
-4. Wait for the instance to reach the ready state, then click `Open Notebook`
-   and open a `Terminal` for command-line access.
-
-If you used the manual instance instead of the Launchable, follow NVIDIA's
-current [Isaac Sim on Brev deployment guide](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/install_advanced_cloud_setup_brev.html)
-to start the Isaac Sim container. At the time of writing that guide uses:
+If your custom Launchable fails to set up, check the Brev **Logs** tab. If the
+setup did not clone the repository, run these commands in a terminal on the
+Brev host, such as the Jupyter terminal if you enabled it:
 
 ```bash
-PUBLIC_IP=$(curl -s ifconfig.me)
-mkdir -p ~/docker/isaac-sim/{cache/main,cache/computecache,config,data,logs,pkg}
-sudo chown -R 1234:1234 ~/docker
-ISAACSIM_HOST=$PUBLIC_IP ISAAC_SIM_IMAGE=nvcr.io/nvidia/isaac-sim:6.0.0 \
-    docker compose -p isim -f tools/docker/docker-compose.yml up --build -d
+git clone https://github.com/isaac-sim/isaac-launchable
+cd isaac-launchable/isaac-lab
+./setup.sh kit
 ```
 
-Follow the official guide for the current image tag and exact commands, since
-NVIDIA updates them between releases.
+If the clone already exists, start with `cd`. Wait for the setup and its
+streaming test to exit. Then open the Secure Link. For a manual deployment, follow the
+[separate NVIDIA Brev guide](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_advanced_cloud_setup_brev.html).
 
-## Stage 6: Upload the Script and Assets
+## Step 6: Put the Bundle and the Robot Brain on the Instance
 
-Get the generated bundle onto the instance, and clone this repository for the
-simulation bridge used in Stage 8:
+**Why:** Isaac Sim opens the bundle you downloaded. The robot brain and the
+simulator bridge are programs in this repository, in
+`examples/omniverse-assets/warehouse_sim/`.
 
-```bash
-git clone <your-fork-or-repo-url> SpatialDSLStudio
-# then upload the downloaded ZIP and unzip it into ~/warehouse-bundle,
-# for example by drag-and-drop into the VSCode file explorer.
-```
+**Steps:**
 
-Keep the bundle's folder structure intact: the layers refer to the
-`omniverse-assets` folder beside them, and the assets refer to each other.
+1. Drag the ZIP into the VS Code Explorer at `/workspace`. In the VS Code
+   terminal, unzip it to `/workspace/warehouse-bundle`. Keep its folders intact.
+2. In the same terminal, get the repository and install `asyncua`, the OPC UA
+   library that both programs use:
 
-## Stage 7: Validate and View the Layered Scene
-
-Validate the composition of the unzipped bundle:
-
-In the Isaac Sim container the install lives at `/isaac-sim`, so from the
-instance terminal:
-
-```bash
-cd ~/warehouse-bundle
-usdchecker warehouse_layout.usda
-usdchecker warehouse_assets.usda
-usdchecker warehouse_physics.usda
-usdchecker warehouse_simulation.usda
-usdcat -l warehouse_simulation.usda
-```
-
-Use the legacy Python builder only when you specifically need its missing-asset
-cube fallback; it remains documented in the Omniverse reference guide.
-
-To view the result, open the streamed Isaac Sim session (the Launchable's
-streaming client, or `http://<PUBLIC_IP>:8210` in a Chromium browser for the
-manual container), then use `File > Open` and select
-`warehouse_simulation.usda`.
-Frame the viewport on `/World` to bring the millimeter-scale layout into view.
-Inspect `/World/PathwayArea`, `/World/Conveyor`, `/World/OutputLocation`,
-`/World/ChargingStation`, `/World/MobileRobot`, `/World/StorageRack`, and
-`/World/Dock`.
-
-Stage 7 confirms the layered layout/assets/physics composition. Stage 8 makes
-the robot bodies move.
-
-## Stage 8: Run the Live Navigation Simulation
-
-The live simulation follows the same architecture as the Visual Components MAS:
-the robot "brain" runs as a **separate process** and talks to the simulator over
-**OPC UA**, exactly as the Visual Components WarehouseMAS does. Nothing about
-path planning lives inside the simulator.
-
-- Brain (`warehouse_brain.py`): hosts the OPC UA server, plans A* paths, avoids
-  collisions between robots, and coordinates pickup/drop-off tasks.
-- Simulator bridge (`run_warehouse_sim.py`): opens the layered scene, adds
-  non-destructive runtime opinions, and writes each robot's `Location` while
-  reading its `Target`. No planning logic.
-- Both read the same `warehouse_layout.json` you generated in Stage 4.
-
-All three files live in `examples/omniverse-assets/warehouse_sim/`. See its
-`README.md` for the full OPC UA node contract.
-
-1. Install the OPC UA library on both sides (once):
    ```bash
-   /isaac-sim/python.sh -m pip install asyncua   # simulator side
-   pip install asyncua                            # brain side
+   cd /workspace
+   git clone https://github.com/micss-lab/SpatialDSLStudio
+   /isaac-sim/python.sh -m pip install asyncua
    ```
-2. Put `warehouse_layout.json` in `warehouse_sim/` (or use the sample already
-   there).
-3. Start the brain in one terminal:
+
+## Step 7: Open the Scene
+
+**Why:** before you run robots, check that the scene opens complete: every 3D
+model found, and every element where the model puts it.
+
+**Steps:**
+
+1. After you accept the NVIDIA license, start Isaac Sim in the VS Code terminal.
+
    ```bash
-   cd <repo>/examples/omniverse-assets/warehouse_sim
-   python3 warehouse_brain.py --layout warehouse_layout.json
+   export ACCEPT_EULA=Y
+   /isaac-sim/runheadless.sh
    ```
-4. Start the simulator in a second terminal (inside Isaac Sim):
+
+   Set `PRIVACY_CONSENT=Y` only if you choose to share usage data with NVIDIA.
+   [Isaac Sim container settings](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_container.html#environment-variables)
+
+2. Wait for `app ready`. The first start can take several minutes.
+3. Open the VS Code Secure Link address with `/viewer` in place of its path.
+4. In the viewer, choose **File > Open**. Open
+   `/workspace/warehouse-bundle/warehouse_simulation.usda`.
+5. Select `/World` and press **F** in the viewport. Check the racks, conveyors,
+   and robots.
+6. Press **Ctrl+C** in the terminal that runs `runheadless.sh`. On the 32 GiB
+   machine, run one Isaac Sim process at a time.
+
+The Launchable does not put `usdchecker` on the terminal's command path.
+Use the local check in Step 4 if you have the OpenUSD tools. In Isaac Sim,
+standalone Python scripts must start `SimulationApp` before they import `pxr`.
+
+## Step 8: Run the Live Simulation
+
+**Why:** this makes the robots work. The robot brain runs as its own program
+and talks to the simulator over OPC UA, the same split the Visual Components
+setup uses: the brain plans routes and assigns tasks, the simulator bridge only
+moves the robots. Both read `warehouse_layout.json` from your bundle, so they
+use the model's layout and robot values.
+
+**Steps:**
+
+1. In one VS Code terminal, start the brain:
+
    ```bash
+   cd /workspace/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
+   /isaac-sim/python.sh warehouse_brain.py \
+       --layout /workspace/warehouse-bundle/warehouse_layout.json
+   ```
+
+2. In a second VS Code terminal, start the simulator bridge:
+
+   ```bash
+   cd /workspace/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
+   export ACCEPT_EULA=Y
    /isaac-sim/python.sh run_warehouse_sim.py \
-       --layout warehouse_layout.json \
-       --scene <bundle>/warehouse_simulation.usda \
-       --articulation \
+       --layout /workspace/warehouse-bundle/warehouse_layout.json \
+       --scene /workspace/warehouse-bundle/warehouse_simulation.usda \
+       --livestream --realtime \
        --endpoint opc.tcp://127.0.0.1:4840/warehouse/mas
    ```
-   The bridge reads 3D assets from the `omniverse-assets` folder beside the
-   layout, or from the repository's when there is none; pass `--asset-root` to
-   choose another. Add `--headless --max-seconds 60` for a headless run. Omit
-   `--articulation` for the default kinematic mover, or use
-   `--control-mode dynamic` for direct rigid-body velocity control.
 
-In the streamed viewport the forklifts drive between the conveyors and the output
-location, route around the racks and dock, and yield to each other where paths
-cross. The brain reassigns each robot's goal as it arrives, tracks whether each
-robot is carrying a product (`HasProduct`), and drains each robot's
-`BatteryLevel` as it moves, diverting it to a charging station when it drops
-below the model's low-battery threshold. All of this is exposed on the OPC UA
-nodes (`Robot{n}/Location`, `/Target`, `/State`, `/HasProduct`, `/BatteryLevel`),
-so any OPC UA client (a dashboard, or the Visual Components MAS) can read it.
+   This uses kinematic control. The bridge sets each robot's position
+   directly. The warehouse run on Isaac Sim 6.2.0 verified this mode.
+   If the bridge does not recognize `--livestream`, update your checkout to
+   a revision that includes livestream support.
+   For a timed run without a viewer, replace `--livestream --realtime` with
+   `--headless --max-seconds 60`.
 
-You can validate the planner and the brain without a GPU or OPC UA:
+3. When the bridge connects to the brain, refresh `/viewer` and frame `/World`.
+   Watch the robots drive between the conveyors and the output.
+4. When you finish, press **Ctrl+C** in both terminals. Stop or delete the
+   Brev instance to end the GPU charges.
+
+To test the route planner and the brain without a GPU or OPC UA:
 
 ```bash
-cd <repo>/examples/omniverse-assets/warehouse_sim
-python3 -m unittest test_nav test_brain test_runtime_modes
+cd /workspace/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
+/isaac-sim/python.sh -m unittest test_nav test_brain test_runtime_modes test_layout test_observe
 ```
-
-When you finish, stop or delete the Brev instance so it stops incurring GPU
-charges.
 
 ## Troubleshooting
 
-| Symptom | Cause | Fix |
+| What you see | Why | Fix |
 | --- | --- | --- |
-| `ModuleNotFoundError: No module named 'pxr'` | Ran with system Python | Run with Isaac Sim's `python.sh` |
-| `[asset] WARNING: no asset for ... using cube fallback` | Class has no 3D asset | Bind one in the configuration's 3D assets, or upload a 3D model for the class, and generate again |
-| `Asset not found; using placeholder` | The `omniverse-assets` folder is not beside the script | Keep the unzipped download together, or pass its `omniverse-assets` folder as the third argument |
-| Scene opens far from the camera | Millimeter-to-meter scaling | Frame all geometry, or select `/World` and frame the selection |
-| Simulator cannot connect to the brain | Brain not started, or wrong endpoint | Start `warehouse_brain.py` first; match `--endpoint` on both sides; check the port is reachable |
-| `ModuleNotFoundError: No module named 'asyncua'` | OPC UA library missing | `pip install asyncua` (and `/isaac-sim/python.sh -m pip install asyncua` on the simulator side) |
-| Generated element count below model count | Template skips `WarehouseSystem` | Expected for the current scene template |
+| Generated Files warns that a class `is drawn as a box` | The class has no 3D model in the configuration and none uploaded | Add it to `3D assets (JSON)` or upload a `.glb` for the class (Step 3), then generate again |
+| Generated Files warns about a robot's `wheel radius` or `wheel separation` | The model's wheel sizes differ from the robot's 3D model | Fix the values in the model, or pick a 3D model built for them |
+| Boxes instead of props in Isaac Sim, or `Asset not found` | The `omniverse-assets/` folder is not beside the scene | Unzip the download again and keep its folders together |
+| `No module named 'pxr'` | The OpenUSD modules are unavailable | Run the bridge with `/isaac-sim/python.sh`. The bridge starts `SimulationApp` before loading `pxr`. |
+| `No module named 'asyncua'` | OPC UA library missing | Install it with `/isaac-sim/python.sh` (Step 6). |
+| The viewer waits for a stream | Kit is still starting or another Isaac Sim process is using the stream | Stop the other process, wait for startup, and refresh `/viewer` in one tab. |
+| The scene has no robot or drone prim for a layout element ID | The scene and layout files differ, or the bundle lacks model element IDs | Generate the bundle again and use the scene and layout from the same ZIP. |
+| The bridge cannot connect to the brain | The brain is not running, or the addresses differ | Start the brain first and use the same `--endpoint` on both |
+| The scene is far from the camera | The warehouse is tens of metres wide | Select `/World` and frame it |
+| Fewer scene elements than model elements | Only elements with a 3D position are drawn; the controller, tasks, and products are not | Expected |
 
-For deeper coverage of 3D asset bindings, fallback behavior, and template
-extension points, see [Omniverse Code Generation](omniverse-code-generation.md).
+## Glossary
+
+| Term | Plain meaning |
+| --- | --- |
+| Metamodel | The warehouse language: the kinds of things (classes) a warehouse model can hold |
+| Model | One warehouse built in that language |
+| Generator configuration | A set of templates in Code Generation that together write one output, here the Isaac Sim scene |
+| OpenUSD, `.usda` | The 3D scene format Isaac Sim opens; `.usda` is its text form |
+| Layer | One OpenUSD file that adds part of a scene; the scene stacks the layers |
+| Bundle | The generated files plus the 3D models they use, downloaded as one ZIP |
+| Robot brain | `warehouse_brain.py`: plans routes and assigns tasks; it does not draw anything |
+| Simulator bridge | `run_warehouse_sim.py`: runs inside Isaac Sim and moves the robots the brain commands |
+| OPC UA | An industrial protocol the brain and the bridge use to exchange robot positions and targets |
+| NVIDIA Brev | NVIDIA's service for renting a cloud GPU instance |
+| Launchable | A saved Brev setup that installs software on a new instance |
+| Kit, Kitless | The Launchable options with and without Isaac Sim |
+| Secure Link | The Brev address that opens VS Code and the browser viewer |
+| Prim | An object in an OpenUSD scene |
 
 ## References
 
 - NVIDIA Brev: https://developer.nvidia.com/brev
 - Isaac Sim on Brev deployment: https://docs.isaacsim.omniverse.nvidia.com/latest/installation/install_advanced_cloud_setup_brev.html
-- Isaac Sim Launchable repo: https://github.com/isaac-sim/isaac-launchable
+- Isaac Sim Launchable: https://github.com/isaac-sim/isaac-launchable
 - Isaac Sim standalone Python: https://docs.isaacsim.omniverse.nvidia.com/latest/python_scripting/manual_standalone_python.html
-- OpenUSD `UsdStage::CreateNew`: https://openusd.org/release/api/class_usd_stage.html
 
 ## Related Docs
 

@@ -289,7 +289,7 @@ Omniverse/Isaac Sim, so you do not need to write an Omniverse extension.
 
 No local GPU? Run Isaac Sim on a cloud GPU through NVIDIA Brev instead of a
 workstation install. The
-[End-to-End Walkthrough](end-to-end-omniverse.md#stage-5-register-on-nvidia-brev-and-launch-isaac-sim)
+[End-to-End Walkthrough](end-to-end-omniverse.md#step-5-start-isaac-sim-on-nvidia-brev)
 covers registering on Brev, launching Isaac Sim, uploading the script and assets,
 and running it. The rest of this section covers the local workstation route.
 
