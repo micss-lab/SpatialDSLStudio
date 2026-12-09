@@ -48,6 +48,34 @@ def check_on_walkways(layout, walkways):
                          "walkway to reach them." % ", ".join(off))
 
 
+def walkway_lanes(layout):
+    """Lane rules from the walkways' direction and speed limit settings."""
+    lanes = []
+    for w in layout.get("walkways", []):
+        direction = str(w.get("direction") or "").strip().lower()
+        try:
+            lanes.append(nav.Lane((w["x"], w["y"], w["length"] / 2.0, w["width"] / 2.0, w.get("yaw", 0.0)),
+                                  direction, w.get("speedLimitMps") or None))
+        except ValueError:
+            raise ValueError("Walkway %r has Direction %r. Use Both, Forward or Backward."
+                             % (w["name"], w.get("direction")))
+    return lanes
+
+
+def check_reachable(grid, layout):
+    """Every trip the robots make must have a route that keeps the one-way rules."""
+    named = lambda group: [(rec["name"], (rec["x"], rec["y"])) for rec in layout.get(group, [])]
+    pickups, dropoffs, chargers = named("pickups"), named("dropoffs"), named("chargers")
+    trips = [(a, b) for a in named("robots") for b in pickups]
+    trips += [(a, b) for a in pickups for b in dropoffs] + [(a, b) for a in dropoffs for b in pickups]
+    trips += [(a, b) for a in pickups + dropoffs for b in chargers] + [(a, b) for a in chargers for b in pickups]
+    blocked = ["%s to %s" % (a[0], b[0]) for a, b in trips
+               if nav.astar(grid, a[1], grid.nearest_free_point(b[1])) is None]
+    if blocked:
+        raise ValueError("No route keeps the walkway directions: %s. Change a walkway's Direction, "
+                         "or add a walkway." % ", ".join(blocked))
+
+
 class WarehouseMAS:
     """Task- and battery-coordinating controller. No transport concerns.
 
@@ -55,8 +83,9 @@ class WarehouseMAS:
     robot, the next target plus status (state, HasProduct, BatteryLevel). Robots
     ferry between pickups and drop-offs, and divert to a charging station when
     the battery falls below the robot's low-battery threshold. When the layout
-    has walkways, robots plan and avoid on the walkways only; a layout without
-    walkways leaves the whole floor drivable.
+    has walkways, robots plan and avoid on the walkways only, and keep each
+    walkway's direction and speed limit; a layout without walkways leaves the
+    whole floor drivable.
     """
 
     def __init__(self, layout, *, bounds=None, cell=0.5, radius=0.7, max_speed=1.4,
@@ -68,8 +97,11 @@ class WarehouseMAS:
                     for w in layout.get("walkways", [])]
         if walkways:
             check_on_walkways(layout, walkways)
+        lanes = walkway_lanes(layout)
         self.grid = nav.OccupancyGrid(bounds[0], bounds[1], bounds[2], bounds[3], cell, obstacles,
-                                      inflate=radius, drivable=walkways)
+                                      inflate=radius, drivable=walkways, lanes=lanes)
+        if any(lane.heading for lane in lanes):
+            check_reachable(self.grid, layout)
         self.robots = [nav.Robot(r["name"], r["x"], r["y"], radius=radius,
                                  max_speed=r.get("maxSpeedMps") or max_speed,
                                  safe_distance=r.get("safeDistanceM") or 0.0)

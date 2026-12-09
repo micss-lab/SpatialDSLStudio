@@ -240,6 +240,10 @@ use the model's layout and robot values.
 
 3. When the bridge connects to the brain, refresh `/viewer` and frame `/World`.
    Watch the robots drive on the walkways between the conveyors and the output.
+   The walkway beside the output has `SpeedLimitMmPerS` 600 in the starter
+   model, so the robots slow down to 0.6 m/s there. A walkway's `Direction`
+   (`Both`, `Forward` or `Backward`) makes it one-way; see the
+   [brain README](../../examples/omniverse-assets/warehouse_sim/README.md).
 4. When you finish, press **Ctrl+C** in both terminals. Stop or delete the
    Brev instance to end the GPU charges.
 
@@ -258,6 +262,7 @@ python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_obse
 | Generated Files warns that a class `is drawn as a box` | The class has no 3D model in the configuration and none uploaded | Add it to `3D assets (JSON)` or upload a `.glb` for the class (Step 3), then generate again |
 | Generated Files warns about a robot's `wheel radius` or `wheel separation` | The model's wheel sizes differ from the robot's 3D model | Fix the values in the model, or pick a 3D model built for them |
 | The brain stops with `Not on any walkway in the model` | Robots drive only on walkways, and the named robot or goal is off every walkway | Move it onto a walkway in the model, or extend a walkway to reach it, then generate again |
+| The brain stops with `No route keeps the walkway directions` | A walkway's `Direction` makes the named trip impossible | Change that walkway's `Direction` to `Both`, or add a walkway for the way back, then generate again |
 | Boxes instead of props in Isaac Sim, or `Asset not found` | The `omniverse-assets/` folder is not beside the scene | Unzip the download again and keep its folders together |
 | `No module named 'pxr'` | The OpenUSD modules are unavailable | Run the bridge with `/isaac-sim/python.sh`. The bridge starts `SimulationApp` before loading `pxr`. |
 | `No module named 'asyncua'` | OPC UA library missing | Install it with `/isaac-sim/python.sh` (Step 6). |

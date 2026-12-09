@@ -5,7 +5,8 @@ standalone and reused by the generated simulation script:
 
 - Global planning: A* over an inflated occupancy grid (routes around static
   obstacles such as racks and docks, and keeps to the drivable areas, such as
-  walkways, when the layout has any).
+  walkways, when the layout has any). Lane rules on the grid make some moves
+  one-way and cap the speed in some cells.
 - Local planning: a dynamic-window / velocity-obstacle style planner that keeps
   robots clear of each other and of static geometry, with a right-hand bias so
   symmetric head-on encounters resolve instead of deadlocking.
@@ -32,6 +33,30 @@ def in_area(area, x, y):
             and abs(-dx * math.sin(a) + dy * math.cos(a)) <= hy)
 
 
+def lane_heading(area, direction):
+    """Unit vector a one-way area allows, or None for two-way traffic.
+
+    "forward" is the area's own length axis after its rotation; "backward" is
+    the opposite way.
+    """
+    if direction in (None, "", "both"):
+        return None
+    if direction not in ("forward", "backward"):
+        raise ValueError("unknown lane direction %r" % direction)
+    a = math.radians(area[4])
+    sign = 1.0 if direction == "forward" else -1.0
+    return (sign * math.cos(a), sign * math.sin(a))
+
+
+class Lane:
+    """Traffic rules for one area: an optional one-way heading and an optional speed limit."""
+
+    def __init__(self, area, direction=None, speed_limit=None):
+        self.area = area
+        self.heading = lane_heading(area, direction)
+        self.speed_limit = speed_limit
+
+
 class OccupancyGrid:
     """Uniform grid marking the cells a robot centre must not enter.
 
@@ -40,15 +65,22 @@ class OccupancyGrid:
     areas; when given, robots stay inside their union. `inflate` is the robot
     radius: obstacles grow by it and the drivable union shrinks by it, so the
     whole robot keeps clear of obstacles and stays on the drivable areas.
+    lanes: optional Lane rules. In a cell inside a one-way lane, no move may
+    point against its heading; in a cell inside a speed-limited lane, the
+    lowest limit applies.
     """
 
-    def __init__(self, min_x, min_y, max_x, max_y, cell, obstacles, inflate=0.0, drivable=None):
+    def __init__(self, min_x, min_y, max_x, max_y, cell, obstacles, inflate=0.0, drivable=None, lanes=None):
         self.min_x = min_x
         self.min_y = min_y
         self.cell = cell
         self.nx = max(1, int(math.ceil((max_x - min_x) / cell)))
         self.ny = max(1, int(math.ceil((max_y - min_y) / cell)))
         self.blocked = [[False] * self.ny for _ in range(self.nx)]
+        self.headings = {}
+        self.speed_limits = {}
+        for lane in lanes or []:
+            self._add_lane(lane)
         if drivable:
             self._block_outside(drivable, inflate)
         for (ox, oy, hx, hy) in obstacles:
@@ -65,6 +97,26 @@ class OccupancyGrid:
             for j in range(self.ny):
                 self.blocked[i][j] = not all(
                     self.in_bounds(i + di, j + dj) and inside[i + di][j + dj] for di, dj in offsets)
+
+    def _add_lane(self, lane):
+        # Grow the area by half a cell so every cell it touches, not only those centred in it, takes the rule.
+        cx, cy, hx, hy, yaw = lane.area
+        touched = (cx, cy, hx + self.cell / 2.0, hy + self.cell / 2.0, yaw)
+        for i in range(self.nx):
+            for j in range(self.ny):
+                if not in_area(touched, *self.cell_to_world(i, j)):
+                    continue
+                if lane.heading is not None:
+                    self.headings.setdefault((i, j), []).append(lane.heading)
+                if lane.speed_limit:
+                    self.speed_limits[(i, j)] = min(lane.speed_limit, self.speed_limits.get((i, j), lane.speed_limit))
+
+    def move_allowed(self, i, j, dx, dy):
+        """Whether a move in direction (dx, dy) out of or into cell (i, j) keeps every one-way rule there."""
+        return all(dx * hx + dy * hy > -1e-9 for hx, hy in self.headings.get((i, j), ()))
+
+    def speed_limit_at(self, x, y):
+        return self.speed_limits.get(self.world_to_cell(x, y))
 
     def _block_rect(self, cx, cy, hx, hy):
         i0, j0 = self.world_to_cell(cx - hx, cy - hy)
@@ -129,6 +181,8 @@ def astar(grid, start_xy, goal_xy):
                 continue
             if di != 0 and dj != 0 and not (grid.is_free(ci + di, cj) and grid.is_free(ci, cj + dj)):
                 continue  # do not cut through a blocked diagonal corner
+            if not (grid.move_allowed(ci, cj, di, dj) and grid.move_allowed(ni, nj, di, dj)):
+                continue
             ng = g[cur] + math.hypot(di, dj)
             nxt = (ni, nj)
             if ng < g.get(nxt, float("inf")):
@@ -151,12 +205,12 @@ def _reconstruct(grid, came, cur, goal_xy):
 
 
 def _line_clear(grid, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
     steps = int(_dist(a[0], a[1], b[0], b[1]) / (grid.cell * 0.5)) + 1
     for k in range(steps + 1):
         t = k / steps
-        x = a[0] + (b[0] - a[0]) * t
-        y = a[1] + (b[1] - a[1]) * t
-        if not grid.is_free(*grid.world_to_cell(x, y)):
+        cell = grid.world_to_cell(a[0] + dx * t, a[1] + dy * t)
+        if not grid.is_free(*cell) or not grid.move_allowed(*cell, dx, dy):
             return False
     return True
 
@@ -198,11 +252,12 @@ class Robot:
 class NavController:
     """Advances a set of robots toward their goals while avoiding collisions."""
 
-    def __init__(self, grid, robots, goal_tol=0.6, horizon=2.5):
+    def __init__(self, grid, robots, goal_tol=0.6, horizon=2.5, brake_time=0.5):
         self.grid = grid
         self.robots = robots
         self.goal_tol = goal_tol
         self.horizon = horizon
+        self.brake_time = brake_time
 
     def set_goal(self, robot, goal_xy):
         goal_xy = self.grid.nearest_free_point(goal_xy)
@@ -220,7 +275,13 @@ class NavController:
         if d < 1e-6:
             return (0.0, 0.0)
         speed = min(r.max_speed, d / 0.3)  # ease in near the target
-        return (dx / d * speed, dy / d * speed)
+        ux, uy = dx / d, dy / d
+        # Slow down before a speed-limited cell, not after entering it.
+        for t in (0.0, self.brake_time):
+            limit = self.grid.speed_limit_at(r.x + ux * speed * t, r.y + uy * speed * t)
+            if limit is not None:
+                speed = min(speed, limit)
+        return (ux * speed, uy * speed)
 
     def _min_clearance(self, r, vx, vy, others, dt, reach):
         """Least clearance to other robots over the horizon, or -1 if the floor ahead is not free.
@@ -251,6 +312,7 @@ class NavController:
         pref_ang = math.atan2(pvy, pvx)
         others = [o for o in self.robots if o is not r]
         reach = _dist(r.x, r.y, *r.path[min(r.wp, len(r.path) - 1)])
+        here = self.grid.world_to_cell(r.x, r.y)
         best = None
         best_score = -1e18
         best_clear = -1e18
@@ -260,6 +322,8 @@ class NavController:
                 ang = pref_ang + math.radians(dang)
                 spd = pspeed * sfrac
                 vx, vy = math.cos(ang) * spd, math.sin(ang) * spd
+                if not self.grid.move_allowed(*here, vx, vy):
+                    continue
                 clear = self._min_clearance(r, vx, vy, others, dt, reach)
                 if clear > best_clear:
                     best_clear = clear

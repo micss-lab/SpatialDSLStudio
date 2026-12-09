@@ -678,7 +678,8 @@
       "modelElementId": "10000000-0000-4000-8000-000000000106",
       "style": {
         "name": "Pathway Area #13",
-        "InitialPositions": ""
+        "InitialPositions": "",
+        "SpeedLimitMmPerS": 600
       },
       "references": {},
       "presentation": {

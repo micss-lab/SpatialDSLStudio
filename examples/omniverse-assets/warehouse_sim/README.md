@@ -87,6 +87,19 @@ from the model: `maxSpeedMps` from `MaxSpeed` (mm/s) and `safeDistanceM` from
 `SafeDistance` (mm). The brain keeps robot centres at least `safeDistanceM`
 apart, and never closer than two robot radii.
 
+Each walkway can carry two traffic rules from the model:
+
+- `direction` from `Direction`: `Both` (the default), `Forward` or `Backward`.
+  `Forward` points along the walkway's `Length`, in the direction of its
+  rotation; at rotation 0 it is the +X direction. On a one-way walkway a robot
+  may cross or drive with the direction, never against it.
+- `speedLimitMps` from `SpeedLimitMmPerS` (mm/s). A robot slows down before it
+  enters the walkway and keeps the limit inside it. Where walkways overlap, the
+  lowest limit and every one-way rule apply.
+
+If a robot, pickup, drop-off or charger cannot reach the next place it must go
+without breaking a one-way rule, the brain refuses to start and names the trip.
+
 ## Run it
 
 Both programs need `asyncua`. Install it with the Python that runs each
@@ -166,11 +179,13 @@ python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_obse
 - `test_nav.py`: A* routes around obstacles / returns None when walled off;
   paths keep to drivable areas, rotated ones included; robots (head-on and a
   4-way crossing) avoid each other, keep their safe distance, and still reach
-  goals.
+  goals; a robot goes the long way round instead of against a one-way lane,
+  and keeps a lane's speed limit.
 - `test_brain.py`: the brain's state-out / command-in control loop makes robots
   ferry tasks and keep clearance, exercising the exact contract OPC UA carries;
-  robots stay on the walkways, a goal off every walkway is named, and each
-  robot uses the speed and safe distance of the model.
+  robots stay on the walkways and keep their directions and speed limits, a
+  goal off every walkway, an unknown direction and a trip with no route are
+  named, and each robot uses the speed and safe distance of the model.
 - `test_runtime_modes.py`: rigid/articulation control math, manifest-provided
   joint paths, mass and wheel geometry from the model, and the bundle's asset
   folder.
