@@ -13,12 +13,16 @@ import { MODEL_LIBRARY_PREFIX, ReadModelLibraryFile, packScene } from '../../../
 import {
   ASSET_MANIFEST_PATH,
   AssetBindings,
+  PlanSceneAssetsOptions,
+  SceneAssetChoice,
   SceneAssetPlan,
+  SceneElementInput,
   assetManifestText,
   bundleSceneAssets,
   classModelFileId,
   elementModelFileId,
   planSceneAssets,
+  readSceneUploads,
 } from '../../../../shared/packaging/scene-assets';
 import { isTextUsdLayer } from '../../../../shared/packaging/usda';
 import { utf8Decode } from '../../../../shared/packaging/bytes';
@@ -39,6 +43,8 @@ export interface GenerationOptions {
 export interface GenerationRun {
   files: GeneratedFile[];
   warnings: string[];
+  /** The 3D asset of every class, and of every element with an asset of its own, and where it came from. */
+  assets: SceneAssetChoice[];
 }
 
 const safeFilename = (value: string): string => {
@@ -137,9 +143,13 @@ export class CodeGenerationEngine {
     return engine;
   }
 
-  planSceneAssets(model: Model, metamodel: Metamodel, assets?: AssetBindings): SceneAssetPlan {
+  planSceneAssets(model: Model, metamodel: Metamodel, assets?: AssetBindings, options?: PlanSceneAssetsOptions): SceneAssetPlan {
+    return planSceneAssets(assets, this.sceneElementInputs(model, metamodel), options);
+  }
+
+  private sceneElementInputs(model: Model, metamodel: Metamodel): SceneElementInput[] {
     const classById = new Map(metamodel.classes.map(metaClass => [metaClass.id, metaClass]));
-    return planSceneAssets(assets, model.elements.map(element => ({
+    return model.elements.map(element => ({
       id: element.id,
       name: element.name || element.style?.name || element.id,
       className: classById.get(element.modelElementId)?.name || element.modelElementId,
@@ -147,7 +157,7 @@ export class CodeGenerationEngine {
       modelFileId: elementModelFileId(element),
       classModelFileId: classModelFileId(metamodel.classes, element.modelElementId),
       attributes: element.style || {},
-    })));
+    }));
   }
 
   buildContext(model: Model, metamodel: Metamodel, plan = this.planSceneAssets(model, metamodel)): Record<string, any> {
@@ -217,7 +227,8 @@ export class CodeGenerationEngine {
     options: GenerationOptions = {}
   ): Promise<GenerationRun> {
     const engine = this.createHandlebars();
-    const plan = this.planSceneAssets(model, metamodel, options.assets);
+    const uploads = await readSceneUploads(this.sceneElementInputs(model, metamodel), options.readUploadedModel);
+    const plan = this.planSceneAssets(model, metamodel, options.assets, { readableUploads: new Set(uploads.keys()) });
     const context = this.buildContext(model, metamodel, plan);
     const filenames = new Set<string>();
     const claim = (filename: string): string => {
@@ -239,7 +250,7 @@ export class CodeGenerationEngine {
       plan,
       generatedFiles: textFiles,
       readModelLibraryFile: this.readModelLibraryFile,
-      readUploadedModel: options.readUploadedModel,
+      readUploadedModel: async fileId => uploads.get(fileId),
     });
     const bundled = new Map(bundle.files.map(file => [file.path, file.bytes]));
     const readForPacking: ReadModelLibraryFile = async relativePath => (
@@ -283,7 +294,7 @@ export class CodeGenerationEngine {
         files.push({ filename: claim(file.path), content, ...(kind && { kind }), contentHash: contentHash({ filename: file.path, content }) });
       });
     }
-    return { files, warnings: [...plan.warnings, ...bundle.warnings] };
+    return { files, warnings: [...plan.warnings, ...bundle.warnings], assets: plan.choices };
   }
 
   private readonly readModelLibraryFile: ReadModelLibraryFile = async relativePath => (

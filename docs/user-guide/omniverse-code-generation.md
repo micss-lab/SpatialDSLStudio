@@ -152,13 +152,25 @@ Studio's 3D model library:
 - `examples/omniverse-assets/asset-manifest.schema.json` is the JSON Schema of
   this field.
 
-Each element gets its asset in this order: the configuration's binding for the
-element, then its binding for the class, then a 3D model uploaded as the
-element's appearance, then a 3D model uploaded for its class in the metamodel.
-An element with none of these is drawn as a box, and **Generated Files** shows a
-warning naming the class. Uploaded `.glb` models are converted to USD meshes
-(colours kept, textures left out, scaled to a 1 m box and fitted to the
-element's size).
+What the model says wins over the configuration. Each element gets its asset in
+this order:
+
+1. a 3D model uploaded as the element's appearance;
+2. the configuration's binding for the element;
+3. a 3D model uploaded for its class in the metamodel (or inherited from a
+   superclass);
+4. the configuration's binding for the class.
+
+The configuration's class bindings are therefore a fallback for classes that
+have no uploaded 3D model. An element with none of these is drawn as a box, and
+**Generated Files** shows a warning naming the class. Uploaded `.glb` models are
+converted to USD meshes (colours kept, textures left out, scaled to a 1 m box
+and fitted to the element's size).
+
+**Generated Files** lists the asset of every class, and of every element with
+an asset of its own, with where it came from. It warns when an upload replaces
+an asset with wheel joints, such as the F1TENTH robot, because
+`--articulation` cannot drive that robot then.
 
 Templates read the chosen asset from `{{sceneAsset}}` on each element
 (`sceneAsset.found`, `sceneAsset.path`, `sceneAsset.fit`,

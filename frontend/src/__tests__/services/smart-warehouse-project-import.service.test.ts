@@ -7,6 +7,10 @@ jest.mock('../../services/core', () => ({
     get: jest.fn(),
     post: jest.fn(),
   },
+  fileStorageService: {
+    getAllFiles: jest.fn(),
+    storeFile: jest.fn(),
+  },
   API_ENDPOINTS: {
     EPACKAGES_CORE: '/epackages/core',
     METAMODELS: '/metamodels',
@@ -85,11 +89,12 @@ jest.mock('../../services/metamodel/exampleData.service', () => ({
   },
 }));
 
-import { apiClient } from '../../services/core';
+import { apiClient, fileStorageService } from '../../services/core';
 import { exampleDataService } from '../../services/metamodel/exampleData.service';
 import { smartWarehouseProjectImportService } from '../../services/smart-warehouse-project-import.service';
 
 const mockApiClient = apiClient as jest.Mocked<typeof apiClient>;
+const mockFileStorage = fileStorageService as jest.Mocked<typeof fileStorageService>;
 const mockExampleDataService = exampleDataService as jest.Mocked<typeof exampleDataService>;
 const starterBundle = mockExampleDataService.getSmartWarehouseBundle();
 const homeBundle = mockExampleDataService.getSmartHomeBundle();
@@ -118,6 +123,72 @@ describe('Smart Warehouse project starter import', () => {
         : Promise.resolve([])
     ));
     mockApiClient.post.mockImplementation((_endpoint: string, value: unknown) => Promise.resolve(value));
+    mockFileStorage.getAllFiles.mockResolvedValue([]);
+    mockFileStorage.storeFile.mockImplementation((_data: string, _type: string, filename?: string) => Promise.resolve(`file-${filename}`));
+  });
+
+  describe('with sample 3D model uploads', () => {
+    const uploadBundle = {
+      ...starterBundle,
+      metamodels: [{ ...starterBundle.metamodels[0], classes: [{ id: 'charger', name: 'ChargingStation' }, { id: 'robot', name: 'MobileRobot' }] }],
+      models: [{
+        ...starterBundle.models[0],
+        elements: [
+          { id: 'conveyor-2', modelElementId: 'conveyor', style: { name: 'Conveyor #2' }, references: {} },
+          { id: 'conveyor-1', modelElementId: 'conveyor', style: { name: 'Conveyor' }, references: {} },
+        ],
+      }],
+      uploads: [
+        { file: '/models/charging_station.glb', metaClassId: 'charger' },
+        { file: '/models/conveyor_2.glb', elementId: 'conveyor-2' },
+      ],
+    } as any;
+
+    const realFetch = global.fetch;
+    afterEach(() => {
+      global.fetch = realFetch;
+    });
+
+    beforeEach(() => {
+      mockExampleDataService.getSmartWarehouseBundle.mockReturnValue(uploadBundle);
+      global.fetch = jest.fn(() => Promise.resolve({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new Uint8Array([1, 2, 3]).buffer),
+      })) as any;
+    });
+
+    it('uploads them into the project and gives the class and the element their file', async () => {
+      await smartWarehouseProjectImportService.importInto('smart-project');
+
+      expect(global.fetch).toHaveBeenCalledWith('/models/charging_station.glb');
+      expect(mockFileStorage.storeFile).toHaveBeenCalledWith(
+        expect.stringMatching(/^data:model\/gltf-binary;base64,/), 'model', 'charging_station.glb'
+      );
+      const metamodel = mockApiClient.post.mock.calls.find(([endpoint]) => endpoint === '/metamodels')![1] as any;
+      expect(metamodel.classes).toEqual([
+        { id: 'charger', name: 'ChargingStation', concreteSyntax: { three_d: { modelFileId: 'file-charging_station.glb' } } },
+        { id: 'robot', name: 'MobileRobot' },
+      ]);
+      const model = mockApiClient.post.mock.calls.find(([endpoint]) => endpoint === '/models')![1] as any;
+      expect(model.elements[0].presentation.appearance).toEqual({
+        type: 'custom-3d-model', shape: 'custom-3d-model', modelFileId: 'file-conveyor_2.glb',
+      });
+      expect(model.elements[1].presentation?.appearance).toBeUndefined();
+    });
+
+    it('reuses files an interrupted import uploaded and skips artifacts that exist', async () => {
+      mockFileStorage.getAllFiles.mockResolvedValue([{ id: 'earlier-charger', filename: 'charging_station.glb' } as any]);
+      mockApiClient.get.mockImplementation((endpoint: string) => Promise.resolve(
+        endpoint === '/epackages/core' ? { id: 'core-1', classes: [] } : endpoint === '/models' ? [{ id: 'model-1' }] : []
+      ));
+
+      await smartWarehouseProjectImportService.importInto('smart-project');
+
+      expect(mockFileStorage.storeFile).not.toHaveBeenCalled();
+      const metamodel = mockApiClient.post.mock.calls.find(([endpoint]) => endpoint === '/metamodels')![1] as any;
+      expect(metamodel.classes[0].concreteSyntax.three_d.modelFileId).toBe('earlier-charger');
+      expect(mockApiClient.post.mock.calls.some(([endpoint]) => endpoint === '/models')).toBe(false);
+    });
   });
 
   it('imports the complete connected graph into one scoped project and restores the prior scope', async () => {

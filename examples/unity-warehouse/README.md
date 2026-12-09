@@ -94,6 +94,8 @@ layout and snapshot in `Assets/StreamingAssets` match the current generator.
 
 `Tools/export_models.ts` runs from this folder with
 `../../backend/node_modules/.bin/ts-node --transpile-only --project ../../backend/tsconfig.json Tools/export_models.ts`.
+With `../../frontend/public/models/library` added, it writes the same files for
+the 3D view of Studio's Smart Warehouse starter.
 
 The OPC UA client lives in its own small library, `OpcUaClient`, for two
 reasons:

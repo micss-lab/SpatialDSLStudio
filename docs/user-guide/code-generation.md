@@ -112,15 +112,19 @@ A generator configuration can bind DSL classes, and single elements, to 3D
 assets from Studio's model library, in the **3D assets (JSON)** field of its
 configuration dialog. When it has bindings, generation:
 
-- gives each element its asset in `{{sceneAsset}}`: the configuration's binding
-  for the element, then for its class, then a 3D model uploaded for the element,
-  then one uploaded for its class (uploaded `.glb` files are converted to USD);
+- gives each element its asset in `{{sceneAsset}}`: a 3D model uploaded for the
+  element, then the configuration's binding for the element, then a 3D model
+  uploaded for its class, then the configuration's binding for the class
+  (uploaded `.glb` files are converted to USD);
 - adds every asset file the generated USD layers refer to under
   `omniverse-assets/`, plus `omniverse-assets/asset-manifest.json` with the
   bindings used, so **Download All** gives a bundle that opens on its own;
+- lists in Generated Files the asset of every class, and of every element with
+  an asset of its own, with where it came from;
 - lists warnings in Generated Files: classes drawn as boxes because they have
-  no asset, asset files that cannot be found, and model values that disagree
-  with the asset, such as a robot's wheel radius.
+  no asset, asset files that cannot be found, uploads that replace an asset
+  with wheel joints, and model values that disagree with the asset, such as a
+  robot's wheel radius.
 
 Templates loop over `placedElementsByClassName` (elements with a 3D position,
 by class) and can embed the bindings with `{{json assetManifest}}`. A template's

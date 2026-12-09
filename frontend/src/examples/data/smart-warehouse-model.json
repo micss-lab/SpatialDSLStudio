@@ -96,15 +96,6 @@
           "widthMm": 8000,
           "heightMm": 5003.28764721,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645004775_2c7i2r9p3"
         }
       }
     },
@@ -135,15 +126,6 @@
           "widthMm": 7817.82207736,
           "heightMm": 5022.88767315,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645228674_wh03hojov"
         }
       }
     },
@@ -174,15 +156,6 @@
           "widthMm": 15317.1712797,
           "heightMm": 4895.59627925,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645238929_1zddy86vx"
         }
       }
     },
@@ -213,15 +186,6 @@
           "widthMm": 4007.50971724,
           "heightMm": 4298.32332311,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645037406_qzjtp881g"
         }
       }
     },
@@ -252,15 +216,6 @@
           "widthMm": 6000,
           "heightMm": 3000,
           "depthMm": 3000
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645206134_n2w4vbvld"
         }
       }
     },
@@ -291,15 +246,6 @@
           "widthMm": 2000,
           "heightMm": 2000,
           "depthMm": 6000
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764644852003_r2krw7xes"
         }
       }
     },
@@ -331,15 +277,6 @@
           "widthMm": 6000,
           "heightMm": 2000,
           "depthMm": 3000
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764644882576_bmcz1n952"
         }
       }
     },
@@ -386,15 +323,6 @@
           "widthMm": 3000,
           "heightMm": 3000,
           "depthMm": 4000
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764644586553_toe1d3n0e"
         }
       }
     },
@@ -426,15 +354,6 @@
           "widthMm": 6000,
           "heightMm": 2000,
           "depthMm": 3000
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645178849_gs01gcbvs"
         }
       }
     },
@@ -481,15 +400,6 @@
           "widthMm": 3000,
           "heightMm": 3000,
           "depthMm": 4000
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764644026466_qoswxvy9i"
         }
       }
     },
@@ -520,15 +430,6 @@
           "widthMm": 2000,
           "heightMm": 2000,
           "depthMm": 6000
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764644862698_tv6grx99b"
         }
       }
     },
@@ -559,15 +460,6 @@
           "widthMm": 10373.8809737,
           "heightMm": 5474.01050959,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645251653_ykm47oc75"
         }
       }
     },
@@ -598,15 +490,6 @@
           "widthMm": 8351.18363324,
           "heightMm": 5197.11837046,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645259250_mfpfe1e6a"
         }
       }
     },
@@ -637,15 +520,6 @@
           "widthMm": 8000,
           "heightMm": 4298.32332311,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645271194_f68dv0akf"
         }
       }
     },
@@ -676,15 +550,6 @@
           "widthMm": 13199.2476892,
           "heightMm": 5474.01050959,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645280137_0lxjzcinb"
         }
       }
     },
@@ -715,15 +580,6 @@
           "widthMm": 11452.3087336,
           "heightMm": 4298.32332311,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645291054_o7s0th2m7"
         }
       }
     },
@@ -754,15 +610,6 @@
           "widthMm": 15307.055632,
           "heightMm": 5082.55617776,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645303849_srlnfgguq"
         }
       }
     },
@@ -793,15 +640,6 @@
           "widthMm": 11753.8667325,
           "heightMm": 5255.62654295,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645316584_zqvf92r3c"
         }
       }
     },
@@ -832,15 +670,6 @@
           "widthMm": 9627.03108478,
           "heightMm": 4989.85391508,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645325223_j081pw5c5"
         }
       }
     },
@@ -871,15 +700,6 @@
           "widthMm": 16132.8686258,
           "heightMm": 5626.47427146,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645335754_tid7e37bk"
         }
       }
     },
@@ -910,15 +730,6 @@
           "widthMm": 8000,
           "heightMm": 4543.99435415,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645344887_lqjrvw0zj"
         }
       }
     },
@@ -949,15 +760,6 @@
           "widthMm": 10373.8809737,
           "heightMm": 5474.01050959,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645353656_q3nfimue5"
         }
       }
     },
@@ -988,15 +790,6 @@
           "widthMm": 10880.8218604,
           "heightMm": 5216.51825945,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645362585_h9ehrdhyk"
         }
       }
     },
@@ -1027,15 +820,6 @@
           "widthMm": 8000,
           "heightMm": 4298.32332311,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645375025_7p16onsp9"
         }
       }
     },
@@ -1066,15 +850,6 @@
           "widthMm": 4007.50971724,
           "heightMm": 4298.32332311,
           "depthMm": 200
-        },
-        "appearance": {
-          "type": "custom-3d-model",
-          "shape": "custom-3d-model",
-          "color": "#ffffff",
-          "fillColor": "#ffffff",
-          "strokeColor": "black",
-          "strokeWidth": 1,
-          "modelFileId": "model_1764645384071_lqrcu9nnd"
         }
       }
     },

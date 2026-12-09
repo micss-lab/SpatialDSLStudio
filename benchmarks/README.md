@@ -38,7 +38,10 @@ cd benchmarks && npm run fidelity          # same as: .venv/bin/python fidelity.
 ```
 
 Applies K = 200 seeded pose edits (move, rotate, elevate) to the bundled Smart
-Warehouse model and regenerates after each edit. Every generated layered USD
+Warehouse model and regenerates after each edit. The model carries the
+starter's uploaded 3D models (a class upload for `ChargingStation` and an
+element upload for one `Conveyor`), as a new project does, so every bundle
+holds library assets and converted uploads. Every generated layered USD
 stage is opened with pxr; each element's `xformOp:translate`, composed world
 translation, `xformOp:rotateZ`, `xformOp:scale`, and `spatialDsl:*` attributes
 are compared with the model after the millimetre-to-metre conversion
@@ -48,11 +51,12 @@ only for drones (the other groups are axis-aligned footprints for the
 simulator), so their yaw is compared in USD and Visual Components only. The
 first and last composed stages are checked with the `UsdValidation` framework,
 and the unedited model is generated twice to confirm byte-identical outputs.
-The script exits non-zero on any mismatch, nondeterminism, or USD validation
-error or warning.
+The report lists the asset of every class and where it came from. The script
+exits non-zero on any mismatch, nondeterminism, USD validation error or
+warning, unresolved asset path, or starter upload missing from the scene.
 
 Outputs: `results/fidelity.json`, `results/fidelity.md`, and the generated
-bundles in `results/fidelity/`. Expected runtime: under 10 seconds.
+bundles in `results/fidelity/`. Expected runtime: about 30 seconds.
 
 ## Twin loop
 

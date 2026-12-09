@@ -53,6 +53,7 @@ beforeEach(() => {
   jest.mocked(codeGenerationService.generateProjectCodeFromModel).mockResolvedValue({
     files: [{ filename: 'warehouse_ar.usda', content: '#usda 1.0' }],
     warnings: [],
+    assets: [],
   });
 });
 

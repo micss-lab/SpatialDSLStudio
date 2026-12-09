@@ -5,6 +5,7 @@
  * Warehouse model one after another, regenerates the layered OpenUSD bundle
  * and the Visual Components location files through the backend generation
  * engine after each edit, and writes the outputs plus the expected poses.
+ * The model carries the starter's uploaded 3D models, as a new project does.
  * It also generates the unedited model twice and records whether the outputs
  * are byte-identical.
  *
@@ -25,6 +26,7 @@ const seed = Number(process.argv[4] || 20261011);
 const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
 const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
 const baseModel = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
+const starterUploads = readJson('frontend/src/examples/data/smart-warehouse-uploads.json') as Array<{ file: string; metaClassId?: string; elementId?: string }>;
 const omniverseProject = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json');
 const omniverseTemplates = omniverseProject.templates as CodeGenerationTemplate[];
 const visualComponentsTemplates = readJson('examples/codegen-projects/smart-warehouse-visual-components-project.json').templates as CodeGenerationTemplate[];
@@ -39,10 +41,31 @@ const classNames = new Map(metamodel.classes.map(metaClass => [metaClass.id, met
 const isPlaced = (element: ModelElement): boolean => Boolean(element.presentation?.position3D && element.presentation?.size3D);
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
-const generateAll = async (model: Model) => ({
-  omniverse: await codeGenerationEngine.generate(model, metamodel, omniverseTemplates, { assets: omniverseProject.assets }),
-  visualComponents: await codeGenerationEngine.generate(model, metamodel, visualComponentsTemplates),
+// Uploads the starter's 3D models as a new project does, with the file name as the file ID.
+const uploadIds = new Map(starterUploads.map(upload => [path.basename(upload.file), upload]));
+starterUploads.forEach(upload => {
+  const fileId = path.basename(upload.file);
+  metamodel.classes.filter(metaClass => metaClass.id === upload.metaClassId).forEach(metaClass => {
+    metaClass.concreteSyntax = { ...metaClass.concreteSyntax, three_d: { ...metaClass.concreteSyntax?.three_d, modelFileId: fileId } };
+  });
+  baseModel.elements.filter(element => element.id === upload.elementId).forEach(element => {
+    element.presentation = { ...element.presentation, appearance: { type: 'custom-3d-model', modelFileId: fileId } };
+  });
 });
+const readUploadedModel = async (fileId: string): Promise<Uint8Array | undefined> => {
+  const upload = uploadIds.get(fileId);
+  return upload && new Uint8Array(fs.readFileSync(path.join(repoRoot, 'frontend/public', upload.file)));
+};
+
+const generateAll = async (model: Model) => {
+  const omniverse = await codeGenerationEngine.generateRun(model, metamodel, omniverseTemplates, { assets: omniverseProject.assets, readUploadedModel });
+  return {
+    omniverse: omniverse.files,
+    omniverseAssets: omniverse.assets,
+    omniverseWarnings: omniverse.warnings,
+    visualComponents: await codeGenerationEngine.generate(model, metamodel, visualComponentsTemplates),
+  };
+};
 type GeneratedOutputs = Awaited<ReturnType<typeof generateAll>>;
 
 const expectedPoses = (model: Model) => model.elements.filter(isPlaced).map(element => ({
@@ -140,6 +163,9 @@ const main = async (): Promise<void> => {
     omniverseFiles: OMNIVERSE_FILES,
     visualComponentsFiles: VISUAL_COMPONENTS_FILES,
     determinism,
+    starterUploads: starterUploads.map(upload => ({ ...upload, fileId: path.basename(upload.file) })),
+    sceneAssets: first.omniverseAssets,
+    generationWarnings: first.omniverseWarnings,
     generationSeconds: Math.round((Date.now() - started) / 100) / 10,
     editLog: edits,
   }, null, 2)}\n`);

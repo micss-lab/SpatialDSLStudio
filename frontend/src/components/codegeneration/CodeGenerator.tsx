@@ -4,6 +4,7 @@ import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import { CodeGenerationTemplate, CodeGenerationResult, Metamodel, CodeGenerationProject, Model } from '../../models/types';
 import { codeGenerationService } from '../../services/codegeneration';
+import { SceneAssetChoice } from '../../services/codegeneration/packaging/scene-assets';
 import { metamodelService } from '../../services/metamodel';
 import { modelService } from '../../services/model';
 import { apiClient } from '../../services/core';
@@ -45,6 +46,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
   const [exampleTemplates, setExampleTemplates] = useState<CodeGenerationTemplate[]>([]);
   const [generatedCode, setGeneratedCode] = useState<CodeGenerationResult[]>([]);
   const [generationWarnings, setGenerationWarnings] = useState<string[]>([]);
+  const [generationAssets, setGenerationAssets] = useState<SceneAssetChoice[]>([]);
   const [activeTab, setActiveTab] = useState(TABS.configurations);
   const [selectedFileIndex, setSelectedFileIndex] = useState<number | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -173,13 +175,14 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
       // running code-gen against a view would yield non-deterministic output
       // depending on which view happened to be found first.
       setGenerating(true);
-      const { files: results, warnings } = await codeGenerationService.generateProjectCodeFromModel(
+      const { files: results, warnings, assets } = await codeGenerationService.generateProjectCodeFromModel(
         selectedModel.id,
         projectManagement.selectedProject
       );
 
       setGeneratedCode(results);
       setGenerationWarnings(warnings);
+      setGenerationAssets(assets);
       setGeneratedModelName(selectedModel.name);
       setSelectedFileIndex(results.length > 0 ? 0 : null);
       setActiveTab(TABS.generated);
@@ -327,6 +330,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
           <GeneratedFilesTab
             files={generatedCode}
             warnings={generationWarnings}
+            assets={generationAssets}
             selectedIndex={selectedFileIndex}
             onSelectFile={setSelectedFileIndex}
             onDownloadFile={downloadGeneratedFile}
@@ -403,7 +407,8 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
                 helperText={parseProjectAssets(projectManagement.projectAssets).error
                   || 'Binds classes ("defaults") and elements ("overrides") to files of Studio\'s 3D model library. '
                   + 'Templates read the result as {{sceneAsset}}, and generation adds every file the output refers to. '
-                  + 'Elements of other classes use their uploaded 3D model, or a box. Leave empty for none.'}
+                  + 'A 3D model uploaded for a class or an element wins over these bindings; '
+                  + 'elements with neither are drawn as boxes. Leave empty for none.'}
                 InputProps={{ sx: { fontFamily: 'monospace', fontSize: 13 } }}
               />
             </Box>

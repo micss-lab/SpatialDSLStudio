@@ -76,6 +76,18 @@ const extendedWarehouse = (): { model: Model; metamodel: Metamodel } => {
   return { model, metamodel: extendedMetamodel };
 };
 
+/** Asset paths in the generated USD layers that point at no file of the run. */
+const unresolvedPaths = (files: Array<{ filename: string; content: string }>): string[] => {
+  const names = new Set(files.map(file => file.filename));
+  return files.filter(file => file.filename.endsWith('.usda')).flatMap(file => (
+    usdAssetPaths(file.content, file.filename)
+      .filter(assetPath => !names.has(resolveAssetPath(file.filename, assetPath)))
+      .map(assetPath => `${file.filename} -> ${assetPath}`)
+  ));
+};
+
+const classId = (name: string): string => metamodel.classes.find(metaClass => metaClass.name === name)!.id;
+
 describe('Self-contained Omniverse bundles', () => {
   it('bundles every asset the layers refer to, plus the asset manifest', async () => {
     const run = await codeGenerationEngine.generateRun(warehouse, metamodel, templates, { assets });
@@ -85,14 +97,7 @@ describe('Self-contained Omniverse bundles', () => {
     expect(JSON.parse(files.get('omniverse-assets/asset-manifest.json')!.content)).toEqual(
       expect.objectContaining({ version: 3, defaults: expect.objectContaining({ MobileRobot: assets.defaults.MobileRobot }) })
     );
-    const unresolved: string[] = [];
-    run.files.filter(file => file.filename.endsWith('.usda')).forEach(file => {
-      usdAssetPaths(file.content, file.filename).forEach(assetPath => {
-        const target = resolveAssetPath(file.filename, assetPath);
-        if (!files.has(target)) unresolved.push(`${file.filename} -> ${assetPath}`);
-      });
-    });
-    expect(unresolved).toEqual([]);
+    expect(unresolvedPaths(run.files)).toEqual([]);
     run.files.filter(file => file.filename.startsWith('omniverse-assets/')).forEach(file => expect(file.contentHash).toBeTruthy());
   });
 
@@ -147,18 +152,81 @@ describe('Self-contained Omniverse bundles', () => {
     ]);
   });
 
+  it('lets a model uploaded for a class replace the configuration asset of that class', async () => {
+    const withUpload = JSON.parse(JSON.stringify(metamodel)) as Metamodel;
+    withUpload.classes.find(metaClass => metaClass.name === 'MobileRobot')!.concreteSyntax = { three_d: { modelFileId: 'my-robot' } } as any;
+
+    const run = await codeGenerationEngine.generateRun(warehouse, withUpload, templates, {
+      assets,
+      readUploadedModel: async fileId => (fileId === 'my-robot' ? triangleGlb() : undefined),
+    });
+    const files = new Map(run.files.map(file => [file.filename, file.content]));
+
+    expect(files.get('warehouse_assets.usda')).toContain('@omniverse-assets/uploads/my-robot.usda@');
+    expect(files.get('warehouse_assets.usda')).not.toContain('f1tenth_amr_collision.usda');
+    expect(files.has('omniverse-assets/uploads/my-robot.usda')).toBe(true);
+    expect(run.assets).toContainEqual({ name: 'MobileRobot', className: 'MobileRobot', element: false, source: 'class-upload', asset: 'uploads/my-robot.usda' });
+    expect(run.warnings).toEqual([
+      'MobileRobot: the uploaded 3D model replaces nvidia-f1tenth-amr/f1tenth_amr_collision.usda, which has wheel joints, so --articulation cannot drive MobileRobot.',
+    ]);
+    expect(unresolvedPaths(run.files)).toEqual([]);
+  });
+
+  it('bundles the starter\'s uploaded models next to its library assets', async () => {
+    const starterMetamodel = JSON.parse(JSON.stringify(metamodel)) as Metamodel;
+    const starterModel = JSON.parse(JSON.stringify(warehouse)) as Model;
+    const uploads = readJson('frontend/src/examples/data/smart-warehouse-uploads.json') as Array<{ file: string; metaClassId?: string; elementId?: string }>;
+    uploads.forEach(upload => {
+      const fileId = path.basename(upload.file, '.glb');
+      const metaClass = starterMetamodel.classes.find(candidate => candidate.id === upload.metaClassId);
+      if (metaClass) metaClass.concreteSyntax = { three_d: { modelFileId: fileId } } as any;
+      const element = starterModel.elements.find(candidate => candidate.id === upload.elementId);
+      if (element) element.presentation = { ...element.presentation, appearance: { type: 'custom-3d-model', modelFileId: fileId } };
+    });
+    const readUploadedModel = async (fileId: string) => {
+      const upload = uploads.find(candidate => path.basename(candidate.file, '.glb') === fileId);
+      return upload && new Uint8Array(fs.readFileSync(path.join(repoRoot, 'frontend/public', upload.file)));
+    };
+
+    const run = await codeGenerationEngine.generateRun(starterModel, starterMetamodel, templates, { assets, readUploadedModel });
+
+    expect(run.files.map(file => file.filename).filter(name => name.startsWith('omniverse-assets/uploads/')).sort())
+      .toEqual(['omniverse-assets/uploads/charging_station.usda', 'omniverse-assets/uploads/conveyor_2.usda']);
+    expect(run.assets.map(choice => `${choice.name}: ${choice.source}`)).toEqual(expect.arrayContaining([
+      'ChargingStation: class-upload',
+      'Conveyor: class',
+      'Conveyor #2: element-upload',
+      'MobileRobot: class',
+    ]));
+    expect(unresolvedPaths(run.files)).toEqual([]);
+  });
+
+  it('leaves out uploaded models that cannot be read, as the 3D view does', async () => {
+    const model = JSON.parse(JSON.stringify(warehouse)) as Model;
+    const robot = model.elements.find(element => element.modelElementId === classId('MobileRobot'))!;
+    robot.presentation = { ...robot.presentation, appearance: { modelFileId: 'deleted-file' } };
+
+    const run = await codeGenerationEngine.generateRun(model, metamodel, templates, { assets, readUploadedModel: async () => undefined });
+
+    expect(run.files.find(file => file.filename === 'warehouse_assets.usda')!.content).not.toContain('uploads/');
+    expect(run.warnings).toEqual([`The uploaded 3D model of ${robot.style.name} cannot be read, so it is left out.`]);
+    expect(unresolvedPaths(run.files)).toEqual([]);
+  });
+
   it('bundles uploaded models without bindings, and adds nothing to a scene that refers to no files', async () => {
-    const withUploads = await codeGenerationEngine.generateRun(warehouse, metamodel, templates, {
+    const model = JSON.parse(JSON.stringify(warehouse)) as Model;
+    const conveyors = model.elements.filter(element => element.modelElementId === classId('Conveyor'));
+    conveyors.forEach((element, index) => {
+      element.presentation = { ...element.presentation, appearance: { modelFileId: `conveyor-${index}` } };
+    });
+    const withUploads = await codeGenerationEngine.generateRun(model, metamodel, templates, {
       readUploadedModel: async () => triangleGlb(),
     });
     const bundled = withUploads.files.map(file => file.filename).filter(name => name.startsWith('omniverse-assets/'));
     expect(bundled[0]).toBe('omniverse-assets/asset-manifest.json');
-    expect(bundled.slice(1)).toHaveLength(25);
-    bundled.slice(1).forEach(name => expect(name).toMatch(/^omniverse-assets\/uploads\/model_\w+\.usda$/));
+    expect(bundled.slice(1)).toEqual(conveyors.map((_element, index) => `omniverse-assets/uploads/conveyor-${index}.usda`));
 
-    const plain = JSON.parse(JSON.stringify(warehouse)) as Model;
-    plain.elements.forEach(element => { delete (element as any).presentation?.appearance; });
-    const run = await codeGenerationEngine.generateRun(plain, metamodel, templates);
+    const run = await codeGenerationEngine.generateRun(warehouse, metamodel, templates);
     expect(run.files.map(file => file.filename)).toEqual(templates.map(template => template.outputPattern));
     expect(run.warnings).toEqual([]);
   });

@@ -1771,7 +1771,8 @@ const RepresentationEditor: React.FC<RepresentationEditorProps> = ({
                   size="small"
                   value={classSyntax.three_d?.modelUrl || ''}
                   disabled={readOnly}
-                  placeholder="/models/mobile_robot.glb or https://..."
+                  placeholder="/models/library/conveyor.glb or https://..."
+                  helperText="This model, or a .glb uploaded here, draws the class in this view only. Generated scenes use the model uploaded for the class in the metamodel or for the element."
                   onChange={event => updateClass3D('modelUrl', event.target.value || undefined)}
                 />
                 {!readOnly && (

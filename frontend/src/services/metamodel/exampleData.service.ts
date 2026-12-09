@@ -7,6 +7,7 @@ import smartWarehouseViewpointsData from '../../examples/data/smart-warehouse-vi
 import smartWarehouseProjectData from '../../examples/data/smart-warehouse-project.json';
 import smartWarehouseOmniverseProjectData from '../../examples/data/smart-warehouse-omniverse-project.json';
 import smartWarehouseArProjectData from '../../examples/data/smart-warehouse-ar-project.json';
+import smartWarehouseUploadsData from '../../examples/data/smart-warehouse-uploads.json';
 import activityDiagramMetamodelData from '../../examples/data/activity-diagram-metamodel.json';
 import activityDiagramModelData from '../../examples/data/activity-diagram-model.json';
 import activityDiagramViewsData from '../../examples/data/activity-diagram-views.json';
@@ -17,12 +18,24 @@ import smartHomeViewsData from '../../examples/data/smart-home-views.json';
 import smartHomeViewpointsData from '../../examples/data/smart-home-viewpoints.json';
 import smartHomeProjectData from '../../examples/data/smart-home-project.json';
 
+/**
+ * A 3D model a starter uploads when it is imported, as a user would with
+ * Upload 3D Model, for a class (metaClassId) or for one element (elementId).
+ */
+export interface StarterUpload {
+  /** The .glb file, as a path below the app's public folder. */
+  file: string;
+  metaClassId?: string;
+  elementId?: string;
+}
+
 export interface ExampleBundle {
   metamodels: Metamodel[];
   models: Model[];
   views: Diagram[];
   viewpoints: Viewpoint[];
   projects: CodeGenerationProject[];
+  uploads?: StarterUpload[];
 }
 
 /**
@@ -114,6 +127,7 @@ class ExampleDataService {
             targetMetamodelId: project.targetMetamodelId,
           })),
         })),
+        uploads: smartWarehouseUploadsData,
       };
 
       const ids = new Set<string>();
@@ -200,6 +214,8 @@ class ExampleDataService {
       (model.conformsTo || model.metamodelId) === metamodel.id
     ));
     const modelIds = new Set(models.map(model => model.id));
+    const classIds = new Set(metamodel.classes.map(metaClass => metaClass.id));
+    const elementIds = new Set(models.flatMap(model => model.elements.map(element => element.id)));
 
     return {
       metamodels: [metamodel],
@@ -207,6 +223,9 @@ class ExampleDataService {
       viewpoints: bundle.viewpoints.filter(viewpoint => viewpoint.metamodelId === metamodel.id),
       views: bundle.views.filter(view => modelIds.has(view.modelId)),
       projects: bundle.projects.filter(project => project.targetMetamodelId === metamodel.id),
+      uploads: (bundle.uploads || []).filter(upload => (
+        (upload.metaClassId && classIds.has(upload.metaClassId)) || (upload.elementId && elementIds.has(upload.elementId))
+      )),
     };
   }
 
