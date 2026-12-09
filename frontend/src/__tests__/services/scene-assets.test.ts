@@ -22,7 +22,7 @@ const readLibrary = async (relativePath: string) => {
 };
 
 /** A binary glTF holding one red triangle, 2 m wide, lying in glTF's Y-up frame. */
-const triangleGlb = (): Uint8Array => {
+const triangleGlb = (textured = false): Uint8Array => {
   const positions = new Float32Array([0, 0, 0, 2, 0, 0, 0, 1, 0]);
   const indices = new Uint16Array([0, 1, 2]);
   const bin = new Uint8Array(44);
@@ -34,7 +34,7 @@ const triangleGlb = (): Uint8Array => {
     scenes: [{ nodes: [0] }],
     nodes: [{ name: 'Body', mesh: 0 }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
-    materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 0, 0, 1] } }],
+    materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 0, 0, 1], ...(textured && { baseColorTexture: { index: 0 } }) } }],
     accessors: [
       { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [2, 1, 0] },
       { bufferView: 1, componentType: 5123, count: 3, type: 'SCALAR' },
@@ -267,12 +267,34 @@ describe('bundleSceneAssets', () => {
       plan,
       generatedFiles: {},
       readModelLibraryFile: readLibrary,
-      readUploadedModel: async fileId => (fileId === 'cart' ? triangleGlb() : undefined),
+      readUploadedModel: async fileId => (fileId === 'cart' ? { bytes: triangleGlb(), filename: 'cart.glb' } : undefined),
     });
 
     expect(files.map(file => file.path)).toEqual(['omniverse-assets/uploads/cart.usda']);
     expect(utf8Decode(files[0].bytes)).toContain('def Xform "Asset"');
     expect(warnings).toEqual([`Studio's 3D model library has no kit/gone.usda (named in omniverse-assets/asset-manifest.json).`]);
+  });
+
+  it('names an uploaded model in warnings by its file name and the classes and elements it belongs to', async () => {
+    const plan = planSceneAssets(undefined, [
+      element({ id: '1', name: 'Cart #1', className: 'Cart', modelFileId: '5f0c9a', classModelFileId: '9b2e41' }),
+      element({ id: '2', name: 'Cart #2', className: 'Cart', classModelFileId: '9b2e41' }),
+      element({ id: '3', name: 'Cart #3', className: 'Cart', modelFileId: '5f0c9a', classModelFileId: '9b2e41' }),
+    ]);
+    const { warnings } = await bundleSceneAssets({
+      plan,
+      generatedFiles: {},
+      readModelLibraryFile: readLibrary,
+      readUploadedModel: async fileId => (fileId === '5f0c9a'
+        ? { bytes: triangleGlb(true), filename: 'cart.glb' }
+        : { bytes: new Uint8Array(24), filename: 'broken.glb' }),
+    });
+
+    expect(plan.uploadOwners).toEqual({ '5f0c9a': ['Cart #1', 'Cart #3'], '9b2e41': ['class Cart'] });
+    expect(warnings).toEqual([
+      expect.stringMatching(/^The uploaded 3D model broken\.glb of class Cart could not be converted: /),
+      'The uploaded 3D model cart.glb of Cart #1 and Cart #3: textures were left out; each mesh keeps its base colour',
+    ]);
   });
 });
 

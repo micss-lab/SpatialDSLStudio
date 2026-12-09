@@ -13,6 +13,7 @@ import {
   ASSET_MANIFEST_PATH,
   AssetBindings,
   PlanSceneAssetsOptions,
+  ReadUploadedModel,
   SceneAssetChoice,
   SceneAssetPlan,
   assetManifestText,
@@ -123,7 +124,7 @@ export class CodegenModelGenerationService {
     modelId: string,
     projectId: string,
     readLibraryFile: ReadModelLibraryFile = readModelLibraryFile,
-    readUploaded: (fileId: string) => Promise<Uint8Array | undefined> = readUploadedModel
+    readUploaded: ReadUploadedModel = readUploadedModel
   ): Promise<CodeGenerationRun> {
     const project = codegenProjectCrudService.getProjectById(projectId);
     if (!project) {

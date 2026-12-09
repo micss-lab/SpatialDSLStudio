@@ -21,6 +21,7 @@ import {
   bundleSceneAssets,
   classModelFileId,
   elementModelFileId,
+  ReadUploadedModel,
   planSceneAssets,
   readSceneUploads,
 } from '../../../../shared/packaging/scene-assets';
@@ -37,7 +38,7 @@ export interface GenerationOptions {
   /** The configuration's 3D assets; when given, the referenced asset files are bundled with the output. */
   assets?: AssetBindings;
   /** Reads a 3D model uploaded to Studio by its file ID. */
-  readUploadedModel?: (fileId: string) => Promise<Uint8Array | undefined>;
+  readUploadedModel?: ReadUploadedModel;
 }
 
 export interface GenerationRun {

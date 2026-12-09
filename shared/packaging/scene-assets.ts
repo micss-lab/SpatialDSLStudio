@@ -96,6 +96,15 @@ export interface PlanSceneAssetsOptions {
   readableUploads?: ReadonlySet<string>;
 }
 
+/** An uploaded 3D model's .glb bytes and the name it was uploaded with. */
+export interface UploadedModel {
+  bytes: Uint8Array;
+  filename?: string;
+}
+
+/** Reads an uploaded 3D model by its file ID. */
+export type ReadUploadedModel = (fileId: string) => Promise<UploadedModel | undefined>;
+
 export interface SceneAssetPlan {
   assets: Map<string, SceneAsset>;
   /** One entry per class with placed elements, and one per element with an asset of its own. */
@@ -103,6 +112,8 @@ export interface SceneAssetPlan {
   manifest: AssetBindings;
   /** Uploaded models the scene uses, by their path below the asset root. */
   uploads: Record<string, string>;
+  /** Who each uploaded model the scene uses belongs to, by file ID: element names and `class <name>`. */
+  uploadOwners: Record<string, string[]>;
   warnings: string[];
 }
 
@@ -117,8 +128,7 @@ export interface BundleSceneAssetsOptions {
   /** The text files generated in the same run, by output filename. */
   generatedFiles: Record<string, string>;
   readModelLibraryFile: ReadModelLibraryFile;
-  /** Reads an uploaded 3D model's .glb bytes by its file ID. */
-  readUploadedModel?: (fileId: string) => Promise<Uint8Array | undefined>;
+  readUploadedModel?: ReadUploadedModel;
 }
 
 export const ASSET_MANIFEST_VERSION = 3;
@@ -292,6 +302,14 @@ export const planSceneAssets = (
   const assets = new Map<string, SceneAsset>();
   const manifest: AssetBindings = { version: ASSET_MANIFEST_VERSION, defaults: {}, overrides: {} };
   const uploads: Record<string, string> = {};
+  const uploadOwners: Record<string, string[]> = {};
+  const useUpload = (fileId: string, owner: string): AssetBinding => {
+    const binding = uploadBinding(fileId);
+    uploads[binding.asset] = fileId;
+    const owners = uploadOwners[fileId] || (uploadOwners[fileId] = []);
+    if (!owners.includes(owner)) owners.push(owner);
+    return binding;
+  };
   const warnings: string[] = [];
   const boxes = new Map<string, string[]>();
   const elementChoices: SceneAssetChoice[] = [];
@@ -311,9 +329,8 @@ export const planSceneAssets = (
     const classUpload = readable(element.classModelFileId, `class ${element.className}`, element.placed);
     let asset: SceneAsset;
     if (elementUpload) {
-      const binding = uploadBinding(elementUpload);
+      const binding = useUpload(elementUpload, element.name);
       asset = sceneAsset(binding, 'element-upload', elementUpload);
-      uploads[binding.asset] = elementUpload;
       manifest.overrides![element.name] = binding;
       const replaced = override || classBinding;
       if (element.placed && hasWheelJoints(replaced)) lostJoints.set(element.name, replaced.asset);
@@ -321,9 +338,8 @@ export const planSceneAssets = (
       asset = sceneAsset(override, 'element');
       manifest.overrides![element.name] = override;
     } else if (classUpload) {
-      const binding = uploadBinding(classUpload);
+      const binding = useUpload(classUpload, `class ${element.className}`);
       asset = sceneAsset(binding, 'class-upload', classUpload);
-      uploads[binding.asset] = classUpload;
       manifest.defaults[element.className] = binding;
       if (element.placed && hasWheelJoints(classBinding)) lostJoints.set(element.className, classBinding.asset);
     } else if (classBinding) {
@@ -361,8 +377,7 @@ export const planSceneAssets = (
 
   if (unreadable.size > 0) {
     const owners = Array.from(unreadable);
-    const list = owners.length === 1 ? owners[0] : `${owners.slice(0, -1).join(', ')} and ${owners[owners.length - 1]}`;
-    warnings.push(`The uploaded 3D model${owners.length === 1 ? '' : 's'} of ${list} cannot be read, so ${owners.length === 1 ? 'it is' : 'they are'} left out.`);
+    warnings.push(`The uploaded 3D model${owners.length === 1 ? '' : 's'} of ${listNames(owners)} cannot be read, so ${owners.length === 1 ? 'it is' : 'they are'} left out.`);
   }
   lostJoints.forEach((asset, name) => {
     warnings.push(`${name}: the uploaded 3D model replaces ${asset}, which has wheel joints, so --articulation cannot drive ${name}.`);
@@ -375,8 +390,12 @@ export const planSceneAssets = (
   }
   const choices = [...Array.from(classChoices.values()), ...elementChoices]
     .sort((left, right) => left.className.localeCompare(right.className) || Number(left.element) - Number(right.element) || left.name.localeCompare(right.name));
-  return { assets, choices, manifest, uploads, warnings };
+  return { assets, choices, manifest, uploads, uploadOwners, warnings };
 };
+
+const listNames = (names: string[]): string => (
+  names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+);
 
 /**
  * Reads the uploaded 3D models that placed elements and their classes name,
@@ -386,18 +405,18 @@ export const planSceneAssets = (
  */
 export const readSceneUploads = async (
   elements: SceneElementInput[],
-  readUploadedModel?: (fileId: string) => Promise<Uint8Array | undefined>
-): Promise<Map<string, Uint8Array>> => {
+  readUploadedModel?: ReadUploadedModel
+): Promise<Map<string, UploadedModel>> => {
   const fileIds = new Set<string>();
   elements.filter(element => element.placed).forEach(element => {
     if (element.modelFileId) fileIds.add(element.modelFileId);
     if (element.classModelFileId) fileIds.add(element.classModelFileId);
   });
-  const files = new Map<string, Uint8Array>();
+  const files = new Map<string, UploadedModel>();
   for (const fileId of Array.from(fileIds)) {
     try {
-      const bytes = readUploadedModel ? await readUploadedModel(fileId) : undefined;
-      if (bytes) files.set(fileId, bytes);
+      const file = readUploadedModel ? await readUploadedModel(fileId) : undefined;
+      if (file) files.set(fileId, file);
     } catch {
       // An upload that cannot be read is left out; planSceneAssets warns about it.
     }
@@ -458,14 +477,16 @@ export const bundleSceneAssets = async (options: BundleSceneAssetsOptions): Prom
     let data: Uint8Array | undefined;
     const fileId = plan.uploads[libraryPath];
     if (fileId) {
+      const upload = options.readUploadedModel ? await options.readUploadedModel(fileId).catch(() => undefined) : undefined;
+      const owners = plan.uploadOwners[fileId] || [];
+      const label = `The uploaded 3D model ${upload?.filename || fileId}${owners.length > 0 ? ` of ${listNames(owners)}` : ''}`;
       try {
-        const glb = options.readUploadedModel ? await options.readUploadedModel(fileId) : undefined;
-        if (!glb) throw new Error('the file could not be read');
-        const converted = glbToUsda(glb, `uploaded model ${fileId}`);
+        if (!upload) throw new Error('the file could not be read');
+        const converted = glbToUsda(upload.bytes, label);
         warnings.push(...converted.warnings);
         data = utf8Encode(converted.text);
       } catch (error) {
-        warnings.push(`The uploaded 3D model ${fileId} could not be converted: ${error instanceof Error ? error.message : String(error)}.`);
+        warnings.push(`${label} could not be converted: ${error instanceof Error ? error.message : String(error)}.`);
         continue;
       }
     } else {

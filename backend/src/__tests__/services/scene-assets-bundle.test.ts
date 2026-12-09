@@ -103,7 +103,7 @@ describe('Self-contained Omniverse bundles', () => {
 
   it('draws a new class with an uploaded 3D model from that model, with no template change', async () => {
     const { model, metamodel: extendedMetamodel } = extendedWarehouse();
-    const readUploadedModel = jest.fn(async (fileId: string) => (fileId === 'forklift-model' ? triangleGlb() : undefined));
+    const readUploadedModel = jest.fn(async (fileId: string) => (fileId === 'forklift-model' ? { bytes: triangleGlb() } : undefined));
 
     const run = await codeGenerationEngine.generateRun(model, extendedMetamodel, templates, { assets, readUploadedModel });
     const files = new Map(run.files.map(file => [file.filename, file.content]));
@@ -127,7 +127,7 @@ describe('Self-contained Omniverse bundles', () => {
 
     const files = await codeGenerationEngine.generate(model, extendedMetamodel, ar.templates, {
       assets: ar.assets,
-      readUploadedModel: async () => triangleGlb(),
+      readUploadedModel: async () => ({ bytes: triangleGlb() }),
     });
 
     expect(files.find(file => file.filename === 'warehouse_ar.usdz')!.entries).toContain('omniverse-assets/uploads/forklift-model.usda');
@@ -158,7 +158,7 @@ describe('Self-contained Omniverse bundles', () => {
 
     const run = await codeGenerationEngine.generateRun(warehouse, withUpload, templates, {
       assets,
-      readUploadedModel: async fileId => (fileId === 'my-robot' ? triangleGlb() : undefined),
+      readUploadedModel: async fileId => (fileId === 'my-robot' ? { bytes: triangleGlb() } : undefined),
     });
     const files = new Map(run.files.map(file => [file.filename, file.content]));
 
@@ -176,22 +176,27 @@ describe('Self-contained Omniverse bundles', () => {
     const starterMetamodel = JSON.parse(JSON.stringify(metamodel)) as Metamodel;
     const starterModel = JSON.parse(JSON.stringify(warehouse)) as Model;
     const uploads = readJson('frontend/src/examples/data/smart-warehouse-uploads.json') as Array<{ file: string; metaClassId?: string; elementId?: string }>;
-    uploads.forEach(upload => {
-      const fileId = path.basename(upload.file, '.glb');
+    // Stored files get random IDs, as in production.
+    const fileIds = ['7d1e0b52-c3a4', '0f9a6c31-e8d2'];
+    uploads.forEach((upload, index) => {
+      const fileId = fileIds[index];
       const metaClass = starterMetamodel.classes.find(candidate => candidate.id === upload.metaClassId);
       if (metaClass) metaClass.concreteSyntax = { three_d: { modelFileId: fileId } } as any;
       const element = starterModel.elements.find(candidate => candidate.id === upload.elementId);
       if (element) element.presentation = { ...element.presentation, appearance: { type: 'custom-3d-model', modelFileId: fileId } };
     });
     const readUploadedModel = async (fileId: string) => {
-      const upload = uploads.find(candidate => path.basename(candidate.file, '.glb') === fileId);
-      return upload && new Uint8Array(fs.readFileSync(path.join(repoRoot, 'frontend/public', upload.file)));
+      const upload = uploads[fileIds.indexOf(fileId)];
+      return upload && { bytes: new Uint8Array(fs.readFileSync(path.join(repoRoot, 'frontend/public', upload.file))), filename: path.basename(upload.file) };
     };
 
     const run = await codeGenerationEngine.generateRun(starterModel, starterMetamodel, templates, { assets, readUploadedModel });
 
     expect(run.files.map(file => file.filename).filter(name => name.startsWith('omniverse-assets/uploads/')).sort())
-      .toEqual(['omniverse-assets/uploads/charging_station.usda', 'omniverse-assets/uploads/conveyor_2.usda']);
+      .toEqual(fileIds.map(fileId => `omniverse-assets/uploads/${fileId}.usda`).sort());
+    expect(run.warnings).toEqual([
+      'The uploaded 3D model charging_station.glb of class ChargingStation: textures were left out; each mesh keeps its base colour',
+    ]);
     expect(run.assets.map(choice => `${choice.name}: ${choice.source}`)).toEqual(expect.arrayContaining([
       'ChargingStation: class-upload',
       'Conveyor: class',
@@ -220,7 +225,7 @@ describe('Self-contained Omniverse bundles', () => {
       element.presentation = { ...element.presentation, appearance: { modelFileId: `conveyor-${index}` } };
     });
     const withUploads = await codeGenerationEngine.generateRun(model, metamodel, templates, {
-      readUploadedModel: async () => triangleGlb(),
+      readUploadedModel: async () => ({ bytes: triangleGlb() }),
     });
     const bundled = withUploads.files.map(file => file.filename).filter(name => name.startsWith('omniverse-assets/'));
     expect(bundled[0]).toBe('omniverse-assets/asset-manifest.json');
