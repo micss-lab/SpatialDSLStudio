@@ -84,6 +84,21 @@ def safe_name(name):
     return cleaned or "Prim"
 
 
+def modeled_prim_path(prims_by_element, record, kind):
+    """The path of the generated scene prim made from the layout record's model element."""
+    element_id = record.get("id")
+    if not element_id:
+        raise RuntimeError(
+            "Layout %s %r has no model element ID; use the layout generated with the scene" % (kind, record.get("name"))
+        )
+    path = prims_by_element.get(element_id)
+    if path is None:
+        raise RuntimeError(
+            "Layered scene has no %s prim for model element %s (%s)" % (kind, element_id, record.get("name"))
+        )
+    return path
+
+
 def default_asset_root(layout_path):
     """The generated bundle's omniverse-assets folder beside the layout, else the repository's asset folder."""
     bundled = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "omniverse-assets")
@@ -190,6 +205,7 @@ def main():
             raise SystemExit("Isaac Sim could not open layered scene: " + scene_path)
     stage = context.get_stage()
     stage.SetEditTarget(Usd.EditTarget(stage.GetSessionLayer()))
+    prims_by_element = {item["elementId"]: item["prim"] for item in observe.traced_prims(stage)} if args.scene else {}
     if not args.scene:
         UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
         UsdGeom.SetStageMetersPerUnit(stage, 1.0)
@@ -291,12 +307,9 @@ def main():
 
     # Drones are positioned exactly as authored and held kinematically. They
     # deliberately do not enter the ground robot list or OPC UA control loop.
-    for index, record in enumerate(layout.get("drones", [])):
+    for record in layout.get("drones", []):
         if args.scene:
-            prim_path = "/World/InspectionDrone/%s_%d" % (safe_name(record["name"]), index)
-            prim = stage.GetPrimAtPath(prim_path)
-            if not prim.IsValid():
-                raise RuntimeError("Layered scene is missing modeled drone prim " + prim_path)
+            prim = stage.GetPrimAtPath(modeled_prim_path(prims_by_element, record, "drone"))
         else:
             prim_path = "/World/Drones/" + safe_name(record["name"])
             prim = stage.DefinePrim(prim_path, "Xform")
@@ -334,10 +347,8 @@ def main():
     robots = []
     for index, record in enumerate(layout["robots"]):
         if args.scene:
-            prim_path = "/World/MobileRobot/%s_%d" % (safe_name(record["name"]), index)
+            prim_path = modeled_prim_path(prims_by_element, record, "robot")
             prim = stage.GetPrimAtPath(prim_path)
-            if not prim.IsValid():
-                raise RuntimeError("Layered scene is missing modeled robot prim " + prim_path)
         else:
             prim_path = "/World/Robots/" + safe_name(record["name"])
             prim = stage.DefinePrim(prim_path, "Xform")
