@@ -165,6 +165,23 @@ def validate_manifest(manifest_path: Path, asset_root: Optional[Path] = None) ->
                 result.resolved.append(str(candidate.relative_to(asset_root)))
                 _validate_usd_dependencies(candidate, asset_root, result, visited)
 
+    programs = manifest.get("programs", [])
+    if not isinstance(programs, list):
+        result.errors.append("programs must be a list of paths")
+        programs = []
+    for index, program in enumerate(programs):
+        label = f"programs[{index}]"
+        if not is_safe_relative_asset_path(program):
+            result.errors.append(f"{label} is not a safe relative POSIX path: {program!r}")
+            continue
+        candidate = (asset_root / str(program)).resolve()
+        if not _inside(asset_root, candidate):
+            result.errors.append(f"{label} escapes the asset root: {program}")
+        elif not candidate.is_file():
+            result.errors.append(f"{label} is missing: {program}")
+        else:
+            result.resolved.append(str(candidate.relative_to(asset_root)))
+
     return result
 
 

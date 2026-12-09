@@ -108,6 +108,7 @@ one ZIP.
    | `warehouse_layout.json` | The layout and robot values, read by the robot brain and the simulator bridge |
    | `generate_warehouse_usd.py` | Older one-file scene builder, kept for compatibility |
    | `omniverse-assets/` | Every 3D model the scene uses, and `asset-manifest.json` listing which model draws which class |
+   | `omniverse-assets/warehouse_sim/` | The robot brain and the simulator bridge, the programs that run the robots |
 
 Keep the files together: the scene finds its 3D models in the
 `omniverse-assets/` folder beside it. See [Code Generation](code-generation.md).
@@ -156,22 +157,19 @@ If the clone already exists, start with `cd`. Wait for the setup and its
 streaming test to exit. Then open the Secure Link. For a manual deployment, follow the
 [separate NVIDIA Brev guide](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/install_advanced_cloud_setup_brev.html).
 
-## Step 6: Put the Bundle and the Robot Brain on the Instance
+## Step 6: Put the Bundle on the Instance
 
-**Why:** Isaac Sim opens the bundle you downloaded. The robot brain and the
-simulator bridge are programs in this repository, in
-`examples/omniverse-assets/warehouse_sim/`.
+**Why:** the bundle holds everything the run needs: the scene, its 3D models,
+and the robot brain and simulator bridge in `omniverse-assets/warehouse_sim/`.
 
 **Steps:**
 
 1. Drag the ZIP into the VS Code Explorer at `/workspace`. In the VS Code
    terminal, unzip it to `/workspace/warehouse-bundle`. Keep its folders intact.
-2. In the same terminal, get the repository and install `asyncua`, the OPC UA
-   library that both programs use:
+2. In the same terminal, install `asyncua`, the OPC UA library that both
+   programs use:
 
    ```bash
-   cd /workspace
-   git clone https://github.com/micss-lab/SpatialDSLStudio
    /isaac-sim/python.sh -m pip install asyncua
    ```
 
@@ -218,7 +216,7 @@ use the model's layout and robot values.
 1. In one VS Code terminal, start the brain:
 
    ```bash
-   cd /workspace/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
+   cd /workspace/warehouse-bundle/omniverse-assets/warehouse_sim
    /isaac-sim/python.sh warehouse_brain.py \
        --layout /workspace/warehouse-bundle/warehouse_layout.json
    ```
@@ -226,7 +224,7 @@ use the model's layout and robot values.
 2. In a second VS Code terminal, start the simulator bridge:
 
    ```bash
-   cd /workspace/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
+   cd /workspace/warehouse-bundle/omniverse-assets/warehouse_sim
    export ACCEPT_EULA=Y
    /isaac-sim/python.sh run_warehouse_sim.py \
        --layout /workspace/warehouse-bundle/warehouse_layout.json \
@@ -237,21 +235,20 @@ use the model's layout and robot values.
 
    This uses kinematic control. The bridge sets each robot's position
    directly. The warehouse run on Isaac Sim 6.2.0 verified this mode.
-   If the bridge does not recognize `--livestream`, update your checkout to
-   a revision that includes livestream support.
    For a timed run without a viewer, replace `--livestream --realtime` with
    `--headless --max-seconds 60`.
 
 3. When the bridge connects to the brain, refresh `/viewer` and frame `/World`.
-   Watch the robots drive between the conveyors and the output.
+   Watch the robots drive on the walkways between the conveyors and the output.
 4. When you finish, press **Ctrl+C** in both terminals. Stop or delete the
    Brev instance to end the GPU charges.
 
-To test the route planner and the brain without a GPU or OPC UA:
+To test the route planner and the brain without a GPU or OPC UA, run the tests
+in a clone of this repository:
 
 ```bash
-cd /workspace/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
-/isaac-sim/python.sh -m unittest test_nav test_brain test_runtime_modes test_layout test_observe
+cd examples/omniverse-assets/warehouse_sim
+python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_observe
 ```
 
 ## Troubleshooting
@@ -260,6 +257,7 @@ cd /workspace/SpatialDSLStudio/examples/omniverse-assets/warehouse_sim
 | --- | --- | --- |
 | Generated Files warns that a class `is drawn as a box` | The class has no 3D model in the configuration and none uploaded | Add it to `3D assets (JSON)` or upload a `.glb` for the class (Step 3), then generate again |
 | Generated Files warns about a robot's `wheel radius` or `wheel separation` | The model's wheel sizes differ from the robot's 3D model | Fix the values in the model, or pick a 3D model built for them |
+| The brain stops with `Not on any walkway in the model` | Robots drive only on walkways, and the named robot or goal is off every walkway | Move it onto a walkway in the model, or extend a walkway to reach it, then generate again |
 | Boxes instead of props in Isaac Sim, or `Asset not found` | The `omniverse-assets/` folder is not beside the scene | Unzip the download again and keep its folders together |
 | `No module named 'pxr'` | The OpenUSD modules are unavailable | Run the bridge with `/isaac-sim/python.sh`. The bridge starts `SimulationApp` before loading `pxr`. |
 | `No module named 'asyncua'` | OPC UA library missing | Install it with `/isaac-sim/python.sh` (Step 6). |

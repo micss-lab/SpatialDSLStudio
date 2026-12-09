@@ -21,11 +21,11 @@ import {
   bundleSceneAssets,
   classModelFileId,
   elementModelFileId,
+  isTextBundleFile,
   ReadUploadedModel,
   planSceneAssets,
   readSceneUploads,
 } from '../../../../shared/packaging/scene-assets';
-import { isTextUsdLayer } from '../../../../shared/packaging/usda';
 import { utf8Decode } from '../../../../shared/packaging/bytes';
 import { contentHash } from '../lifecycle/canonical';
 import { modelLibraryService } from '../model-library.service';
@@ -290,8 +290,9 @@ export class CodeGenerationEngine {
       const manifest = assetManifestText(plan.manifest);
       files.push({ filename: claim(ASSET_MANIFEST_PATH), content: manifest, contentHash: contentHash({ filename: ASSET_MANIFEST_PATH, content: manifest }) });
       bundle.files.forEach(file => {
-        const content = isTextUsdLayer(file.bytes) ? utf8Decode(file.bytes) : base64Encode(file.bytes);
-        const kind = isTextUsdLayer(file.bytes) ? undefined : 'packed' as const;
+        const text = isTextBundleFile(file);
+        const content = text ? utf8Decode(file.bytes) : base64Encode(file.bytes);
+        const kind = text ? undefined : 'packed' as const;
         files.push({ filename: claim(file.path), content, ...(kind && { kind }), contentHash: contentHash({ filename: file.path, content }) });
       });
     }

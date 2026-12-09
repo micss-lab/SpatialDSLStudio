@@ -4,7 +4,8 @@ Two layers, both independent of Isaac Sim / USD so they can be unit-tested
 standalone and reused by the generated simulation script:
 
 - Global planning: A* over an inflated occupancy grid (routes around static
-  obstacles such as racks and docks).
+  obstacles such as racks and docks, and keeps to the drivable areas, such as
+  walkways, when the layout has any).
 - Local planning: a dynamic-window / velocity-obstacle style planner that keeps
   robots clear of each other and of static geometry, with a right-hand bias so
   symmetric head-on encounters resolve instead of deadlocking.
@@ -22,22 +23,48 @@ def _dist(ax, ay, bx, by):
     return math.hypot(ax - bx, ay - by)
 
 
-class OccupancyGrid:
-    """Uniform grid marking cells blocked by axis-aligned obstacle rectangles.
+def in_area(area, x, y):
+    """Whether (x, y) lies in an area given as (center_x, center_y, half_x, half_y, yaw_deg)."""
+    cx, cy, hx, hy, yaw = area
+    a = math.radians(yaw)
+    dx, dy = x - cx, y - cy
+    return (abs(dx * math.cos(a) + dy * math.sin(a)) <= hx
+            and abs(-dx * math.sin(a) + dy * math.cos(a)) <= hy)
 
-    obstacles: list of (center_x, center_y, half_x, half_y). `inflate` grows
-    every obstacle by the robot radius so planned paths keep clearance.
+
+class OccupancyGrid:
+    """Uniform grid marking the cells a robot centre must not enter.
+
+    obstacles: list of axis-aligned (center_x, center_y, half_x, half_y).
+    drivable: optional list of (center_x, center_y, half_x, half_y, yaw_deg)
+    areas; when given, robots stay inside their union. `inflate` is the robot
+    radius: obstacles grow by it and the drivable union shrinks by it, so the
+    whole robot keeps clear of obstacles and stays on the drivable areas.
     """
 
-    def __init__(self, min_x, min_y, max_x, max_y, cell, obstacles, inflate=0.0):
+    def __init__(self, min_x, min_y, max_x, max_y, cell, obstacles, inflate=0.0, drivable=None):
         self.min_x = min_x
         self.min_y = min_y
         self.cell = cell
         self.nx = max(1, int(math.ceil((max_x - min_x) / cell)))
         self.ny = max(1, int(math.ceil((max_y - min_y) / cell)))
         self.blocked = [[False] * self.ny for _ in range(self.nx)]
+        if drivable:
+            self._block_outside(drivable, inflate)
         for (ox, oy, hx, hy) in obstacles:
             self._block_rect(ox, oy, hx + inflate, hy + inflate)
+
+    def _block_outside(self, areas, inset):
+        inside = [[any(in_area(area, *self.cell_to_world(i, j)) for area in areas) for j in range(self.ny)]
+                  for i in range(self.nx)]
+        # Shrink the union, not each area, so touching walkways stay joined.
+        reach = int(math.ceil(inset / self.cell))
+        offsets = [(di, dj) for di in range(-reach, reach + 1) for dj in range(-reach, reach + 1)
+                   if math.hypot(di, dj) * self.cell <= inset]
+        for i in range(self.nx):
+            for j in range(self.ny):
+                self.blocked[i][j] = not all(
+                    self.in_bounds(i + di, j + dj) and inside[i + di][j + dj] for di, dj in offsets)
 
     def _block_rect(self, cx, cy, hx, hy):
         i0, j0 = self.world_to_cell(cx - hx, cy - hy)
@@ -57,6 +84,14 @@ class OccupancyGrid:
 
     def is_free(self, i, j):
         return self.in_bounds(i, j) and not self.blocked[i][j]
+
+    def nearest_free_point(self, xy):
+        """xy when a robot centre may be there, else the centre of the nearest cell where it may be."""
+        cell = self.world_to_cell(*xy)
+        if self.is_free(*cell):
+            return xy
+        found = _nearest_free(self, cell)
+        return self.cell_to_world(*found) if found else xy
 
 
 def _nearest_free(grid, cell):
@@ -142,12 +177,15 @@ def _simplify(grid, pts):
 
 
 class Robot:
-    def __init__(self, name, x, y, radius=0.6, max_speed=1.2):
+    """safe_distance: the least distance kept between this robot's centre and another's."""
+
+    def __init__(self, name, x, y, radius=0.6, max_speed=1.2, safe_distance=0.0):
         self.name = name
         self.x = x
         self.y = y
         self.radius = radius
         self.max_speed = max_speed
+        self.safe_distance = safe_distance
         self.vx = 0.0
         self.vy = 0.0
         self.heading = 0.0
@@ -167,6 +205,7 @@ class NavController:
         self.horizon = horizon
 
     def set_goal(self, robot, goal_xy):
+        goal_xy = self.grid.nearest_free_point(goal_xy)
         robot.goal = goal_xy
         robot.path = astar(self.grid, (robot.x, robot.y), goal_xy) or [goal_xy]
         robot.wp = 0
@@ -183,17 +222,23 @@ class NavController:
         speed = min(r.max_speed, d / 0.3)  # ease in near the target
         return (dx / d * speed, dy / d * speed)
 
-    def _min_clearance(self, r, vx, vy, others, dt):
+    def _min_clearance(self, r, vx, vy, others, dt, reach):
+        """Least clearance to other robots over the horizon, or -1 if the floor ahead is not free.
+
+        The floor is checked only up to `reach`, the distance to the robot's
+        current target point, because the robot stops or turns there.
+        """
         steps = max(1, int(self.horizon / dt))
+        speed = math.hypot(vx, vy)
         min_clear = 1e9
         for k in range(1, steps + 1):
             t = k * dt
             rx, ry = r.x + vx * t, r.y + vy * t
-            if not self.grid.is_free(*self.grid.world_to_cell(rx, ry)):
+            if speed * t <= reach + self.grid.cell and not self.grid.is_free(*self.grid.world_to_cell(rx, ry)):
                 return -1.0
             for o in others:
                 ox, oy = o.x + o.vx * t, o.y + o.vy * t
-                clear = _dist(rx, ry, ox, oy) - (r.radius + o.radius)
+                clear = _dist(rx, ry, ox, oy) - max(r.radius + o.radius, r.safe_distance, o.safe_distance)
                 if clear < min_clear:
                     min_clear = clear
         return min_clear
@@ -205,6 +250,7 @@ class NavController:
             return (0.0, 0.0)
         pref_ang = math.atan2(pvy, pvx)
         others = [o for o in self.robots if o is not r]
+        reach = _dist(r.x, r.y, *r.path[min(r.wp, len(r.path) - 1)])
         best = None
         best_score = -1e18
         best_clear = -1e18
@@ -214,7 +260,7 @@ class NavController:
                 ang = pref_ang + math.radians(dang)
                 spd = pspeed * sfrac
                 vx, vy = math.cos(ang) * spd, math.sin(ang) * spd
-                clear = self._min_clearance(r, vx, vy, others, dt)
+                clear = self._min_clearance(r, vx, vy, others, dt, reach)
                 if clear > best_clear:
                     best_clear = clear
                     safest = (vx, vy)

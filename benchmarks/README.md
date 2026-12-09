@@ -124,9 +124,10 @@ npm run twin-loop -- --observations observations.jsonl
 A run recorded in Unity (`examples/unity-warehouse`, with `-authored` set to
 `results/twin-loop/bundle/authored.jsonl`) is analysed the same way. A
 60-second kinematic Unity run and the stand-in's `clean` run give the same
-findings: no offsets, drifts or runtime-only rule violations, and both robots
-travel 83.5 to 83.9 m. Sample by sample, each robot's Unity position stays
-within about 0.4 m of its stand-in position; Unity steps 30 times a second
+findings: no offsets, drifts or runtime-only rule violations. Both robots
+travel 71.4 to 71.7 m and stay on the walkways in every sample. Sample by
+sample, each robot's Unity position stays within about 0.3 m of its stand-in
+position; Unity steps 30 times a second
 against the controller's own clock, the stand-in 10 times in lockstep.
 
 The log records the fingerprint of the generated bundle it ran against; the

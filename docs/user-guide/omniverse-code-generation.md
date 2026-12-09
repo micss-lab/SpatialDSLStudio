@@ -132,7 +132,11 @@ Studio's 3D model library:
       "scaleMode": "fit"
     }
   },
-  "overrides": {}
+  "overrides": {},
+  "programs": [
+    "warehouse_sim/warehouse_brain.py",
+    "warehouse_sim/nav.py"
+  ]
 }
 ```
 
@@ -149,6 +153,9 @@ Studio's 3D model library:
   elevation is applied. It is not the element's elevation.
 - `wheelRadiusM` and `wheelSeparationM` describe the asset as it is built. They
   are not the robot's values: those come from the model (see below).
+- `programs` lists files that the download carries unchanged, by their path in
+  the model library. The Smart Warehouse configuration lists the robot brain,
+  its route planner, and the simulator bridge in `warehouse_sim/`.
 - `examples/omniverse-assets/asset-manifest.schema.json` is the JSON Schema of
   this field.
 
@@ -198,10 +205,10 @@ Simulator choices are template settings of `warehouse_physics.usda`:
 ### Self-Contained Download
 
 Generation adds every asset file the scene refers to under `omniverse-assets/`,
-following references inside the assets too, plus
+following references inside the assets too, the files under `programs`, plus
 `omniverse-assets/asset-manifest.json` with the bindings the scene used. **Download
-All** keeps those folders, so the ZIP opens in Isaac Sim without a copy of this
-repository. Files that cannot be found are listed as warnings.
+All** keeps those folders, so the ZIP opens and runs in Isaac Sim without a copy
+of this repository. Files that cannot be found are listed as warnings.
 
 The project-authored `warehouse-kit/inspection_drone.usda` is metre-scale,
 Z-up, and base-normalized. Generated layout, asset, and physics layers place

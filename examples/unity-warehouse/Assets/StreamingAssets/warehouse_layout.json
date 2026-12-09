@@ -1,8 +1,8 @@
 {
   "units": "mm",
   "robots": [
-    {"id": "20000000-0000-4000-8000-000000000002", "name": "Mobile Robot Resource", "x": 4527.32751114, "y": 16706.0891961, "z": 0, "yaw": 0, "batteryLevel": 100, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324 },
-    {"id": "20000000-0000-4000-8000-000000000003", "name": "Mobile Robot Resource #2", "x": 3804.86905984, "y": -15858.3726788, "z": 0, "yaw": 180, "batteryLevel": 10, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324 }
+    {"id": "20000000-0000-4000-8000-000000000002", "name": "Mobile Robot Resource", "x": 4527.32751114, "y": 16706.0891961, "z": 0, "yaw": 0, "batteryLevel": 100, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324, "maxSpeedMps": 1.2, "safeDistanceM": 1 },
+    {"id": "20000000-0000-4000-8000-000000000003", "name": "Mobile Robot Resource #2", "x": 3804.86905984, "y": -15858.3726788, "z": 0, "yaw": 180, "batteryLevel": 10, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324, "maxSpeedMps": 1.2, "safeDistanceM": 1 }
   ],
   "obstacles": [
     {"id": "20000000-0000-4000-8000-000000000106", "name": "Storage Rack", "asset": "warehouse-kit/storage_rack.usda", "x": 10000, "y": 12000, "z": 0, "yaw": 0, "length": 2000, "width": 1000, "height": 2500 },

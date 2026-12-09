@@ -6,6 +6,7 @@ bridge read the same file so they share one source of truth.
 """
 
 import json
+import math
 
 
 def load_layout(path):
@@ -28,6 +29,7 @@ def load_layout(path):
         "pickups": [conv(p) for p in data.get("pickups", [])],
         "dropoffs": [conv(d) for d in data.get("dropoffs", [])],
         "chargers": [conv(c) for c in data.get("chargers", [])],
+        "walkways": [conv(w) for w in data.get("walkways", [])],
         "drones": [conv(d) for d in data.get("drones", [])],
     }
 
@@ -36,6 +38,9 @@ def scene_bounds(layout, margin=5.0):
     pts = []
     for group in ("robots", "obstacles", "pickups", "dropoffs", "chargers", "drones"):
         pts += [(rec["x"], rec["y"]) for rec in layout.get(group, [])]
+    for walkway in layout.get("walkways", []):
+        reach = math.hypot(walkway["length"], walkway["width"]) / 2.0
+        pts += [(walkway["x"] - reach, walkway["y"] - reach), (walkway["x"] + reach, walkway["y"] + reach)]
     if not pts:
         return (-10.0, -10.0, 10.0, 10.0)
     xs = [p[0] for p in pts]

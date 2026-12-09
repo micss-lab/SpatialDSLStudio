@@ -128,5 +128,60 @@ class MASControlTests(unittest.TestCase):
             self.assertGreaterEqual(out["battery"], 0.0)
 
 
+
+def ring_walkways():
+    """Four lanes around the rack, joining the pickups, the drop-off and the charger."""
+    return [
+        {"name": "South lane", "x": -3.0, "y": -8.0, "length": 38.0, "width": 5.0},
+        {"name": "North lane", "x": -3.0, "y": 8.0, "length": 38.0, "width": 5.0},
+        {"name": "West lane", "x": -18.0, "y": 0.0, "length": 5.0, "width": 21.0},
+        {"name": "East lane", "x": 12.0, "y": 0.0, "length": 5.0, "width": 21.0},
+    ]
+
+
+def on_walkway(layout, x, y):
+    return any(abs(x - w["x"]) <= w["length"] / 2 and abs(y - w["y"]) <= w["width"] / 2 for w in layout["walkways"])
+
+
+class WalkwayTests(unittest.TestCase):
+    def test_robots_drive_on_the_walkways_only(self):
+        layout = make_layout(chargers=False)
+        layout["walkways"] = ring_walkways()
+        mas = WarehouseMAS(layout, control_dt=0.1)
+        poses = {r.name: (r.x, r.y, r.heading) for r in mas.robots}
+        prev_phase = {r.name: mas.state[r.name]["phase"] for r in mas.robots}
+        handoffs = 0
+        for _ in range(1500):
+            outputs = mas.update(poses)
+            for r in mas.robots:
+                if outputs[r.name]["state"] != prev_phase[r.name]:
+                    handoffs += 1
+                    prev_phase[r.name] = outputs[r.name]["state"]
+            poses = bridge_step(mas, poses, outputs, 0.1)
+            for name, (x, y, _) in poses.items():
+                self.assertTrue(on_walkway(layout, x, y), "%s left the walkways at (%.1f, %.1f)" % (name, x, y))
+        self.assertGreaterEqual(handoffs, 2, "robots should still deliver")
+
+    def test_a_goal_off_every_walkway_is_named(self):
+        layout = make_layout(chargers=True)
+        layout["walkways"] = ring_walkways()
+        layout["chargers"][0]["x"] = -30.0
+        with self.assertRaisesRegex(ValueError, "charger 'Charger'"):
+            WarehouseMAS(layout)
+
+    def test_without_walkways_the_whole_floor_is_drivable(self):
+        mas = WarehouseMAS(make_layout())
+        self.assertTrue(mas.grid.is_free(*mas.grid.world_to_cell(-5.0, -2.0)))
+
+
+class ModelSettingsTests(unittest.TestCase):
+    def test_robots_use_the_speed_and_safe_distance_of_the_model(self):
+        layout = make_layout()
+        layout["robots"][0].update({"maxSpeedMps": 0.8, "safeDistanceM": 2.5})
+        mas = WarehouseMAS(layout)
+        self.assertEqual((mas.robots[0].max_speed, mas.robots[0].safe_distance), (0.8, 2.5))
+        self.assertEqual((mas.robots[1].max_speed, mas.robots[1].safe_distance), (1.4, 0.0))
+
+
 if __name__ == "__main__":
     unittest.main()

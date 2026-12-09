@@ -92,6 +92,11 @@ describe('validateAssetBindings', () => {
       'defaults.B.wheelRadiusM must be a positive number',
     ]);
   });
+
+  it('rejects programs outside the asset folder', () => {
+    const result = validateAssetBindings({ version: 3, defaults: {}, programs: ['warehouse_sim/nav.py', '../secrets.py'] });
+    expect(result.errors).toEqual(['programs[1] must be a path inside the asset folder, such as warehouse_sim/warehouse_brain.py']);
+  });
 });
 
 describe('uploaded 3D models', () => {
@@ -255,6 +260,13 @@ describe('bundleSceneAssets', () => {
       'omniverse-assets/nvidia-f1tenth-amr/layers/materials.usda',
       'omniverse-assets/nvidia-f1tenth-amr/layers/visual.usda',
       'omniverse-assets/warehouse-kit/storage_rack.usda',
+      'omniverse-assets/warehouse_sim/README.md',
+      'omniverse-assets/warehouse_sim/layout.py',
+      'omniverse-assets/warehouse_sim/nav.py',
+      'omniverse-assets/warehouse_sim/observe.py',
+      'omniverse-assets/warehouse_sim/run_standin_sim.py',
+      'omniverse-assets/warehouse_sim/run_warehouse_sim.py',
+      'omniverse-assets/warehouse_sim/warehouse_brain.py',
     ]);
   });
 

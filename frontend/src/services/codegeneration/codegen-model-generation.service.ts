@@ -18,9 +18,9 @@ import {
   SceneAssetPlan,
   assetManifestText,
   bundleSceneAssets,
+  isTextBundleFile,
   readSceneUploads,
 } from './packaging/scene-assets';
-import { isTextUsdLayer } from './packaging/usda';
 import { TemplateValue, inspectTemplate } from './template-inspection';
 
 export interface CodeGenerationRun {
@@ -192,7 +192,7 @@ export class CodegenModelGenerationService {
 
     if (plan && (project.assets || bundle.files.length > 0)) {
       results.push({ filename: ASSET_MANIFEST_PATH, content: assetManifestText(plan.manifest) });
-      bundle.files.forEach(file => results.push(isTextUsdLayer(file.bytes)
+      bundle.files.forEach(file => results.push(isTextBundleFile(file)
         ? { filename: file.path, content: utf8Decode(file.bytes) }
         : { filename: file.path, content: base64Encode(file.bytes), kind: 'packed' }));
     }

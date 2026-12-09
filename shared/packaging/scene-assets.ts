@@ -40,6 +40,8 @@ export interface AssetBindings {
   defaults: Record<string, AssetBinding>;
   /** Bindings by element name; they win over the element's class. */
   overrides?: Record<string, AssetBinding>;
+  /** Library files the bundle carries unchanged, such as the robot brain that reads the generated layout. */
+  programs?: string[];
 }
 
 export interface AssetBindingsValidation {
@@ -150,7 +152,8 @@ const BINDING_KEYS = [
 const SCALE_MODES = ['uniform', 'fit'];
 const UP_AXES = ['Y', 'Z'];
 const FORWARD_AXES = ['+X', '-X', '+Y', '-Y'];
-const MANIFEST_KEYS = ['version', 'defaults', 'overrides'];
+const MANIFEST_KEYS = ['version', 'defaults', 'overrides', 'programs'];
+const TEXT_PROGRAM_EXTENSIONS = ['.py', '.md'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -216,6 +219,12 @@ export const validateAssetBindings = (value: unknown): AssetBindingsValidation =
     }
     Object.entries(mappings).forEach(([key, binding]) => validateBinding(binding, `${group}.${key}`, errors));
   });
+  if (value.programs !== undefined) {
+    if (!Array.isArray(value.programs)) errors.push('programs must be a list of paths');
+    else value.programs.forEach((program, index) => {
+      if (!isSafeAssetPath(program)) errors.push(`programs[${index}] must be a path inside the asset folder, such as warehouse_sim/warehouse_brain.py`);
+    });
+  }
   Object.keys(value).forEach(key => {
     if (!MANIFEST_KEYS.includes(key)) errors.push(`unexpected property "${key}"`);
   });
@@ -300,7 +309,12 @@ export const planSceneAssets = (
   options: PlanSceneAssetsOptions = {}
 ): SceneAssetPlan => {
   const assets = new Map<string, SceneAsset>();
-  const manifest: AssetBindings = { version: ASSET_MANIFEST_VERSION, defaults: {}, overrides: {} };
+  const manifest: AssetBindings = {
+    version: ASSET_MANIFEST_VERSION,
+    defaults: {},
+    overrides: {},
+    ...(bindings?.programs && { programs: [...bindings.programs] }),
+  };
   const uploads: Record<string, string> = {};
   const uploadOwners: Record<string, string[]> = {};
   const useUpload = (fileId: string, owner: string): AssetBinding => {
@@ -468,6 +482,7 @@ export const bundleSceneAssets = async (options: BundleSceneAssetsOptions): Prom
       queue.push({ path: `${MODEL_LIBRARY_PREFIX}${path}`, from: ASSET_MANIFEST_PATH });
     });
   });
+  (plan.manifest.programs || []).forEach(path => queue.push({ path: `${MODEL_LIBRARY_PREFIX}${path}`, from: ASSET_MANIFEST_PATH }));
 
   while (queue.length > 0) {
     const { path, from } = queue.shift()!;
@@ -518,3 +533,8 @@ export const bundleSceneAssets = async (options: BundleSceneAssetsOptions): Prom
 };
 
 export const assetManifestText = (manifest: AssetBindings): string => `${JSON.stringify(manifest, null, 2)}\n`;
+
+/** Whether a bundled file is text: a text USD layer, or a program such as the robot brain. */
+export const isTextBundleFile = (file: AssetBundleFile): boolean => (
+  isTextUsdLayer(file.bytes) || TEXT_PROGRAM_EXTENSIONS.some(extension => file.path.toLowerCase().endsWith(extension))
+);
