@@ -99,7 +99,9 @@ Python can install it with `./python.sh -m pip install asyncua`.
        --scene /path/to/warehouse_simulation.usda \
        --endpoint opc.tcp://127.0.0.1:4840/warehouse/mas
    ```
-   Add `--headless --max-seconds 60` for a headless run. Add either
+   Add `--headless --max-seconds 60` for a headless run. On a machine with no
+   screen, such as a cloud GPU, add `--livestream --realtime` to watch the run in
+   a WebRTC streaming client at the speed it is simulated. Add either
    `--control-mode dynamic` or `--articulation` to exercise PhysX control.
 
 The robots plan paths around the racks and dock and yield to each other at

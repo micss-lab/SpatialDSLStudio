@@ -11,9 +11,8 @@ Then run this inside Isaac Sim's Python environment, from a bundle downloaded
 from Studio (its omniverse-assets folder is found beside the layout):
   /isaac-sim/python.sh run_warehouse_sim.py --layout warehouse_layout.json
 
-Requires: asyncua (pip install asyncua). Tested against the Isaac Sim 4.5 / 5.x
-standalone API (from isaacsim import SimulationApp); NVIDIA shifts module paths
-between major releases.
+Requires asyncua. The bridge uses the Isaac Sim 4.5 / 5.x standalone API.
+Kinematic mode also ran on Isaac Sim 6.2.0.
 """
 
 import argparse
@@ -75,6 +74,16 @@ def parse_args():
     )
     parser.add_argument("--observe-hz", type=float, default=2.0)
     parser.add_argument("--headless", action="store_true")
+    parser.add_argument(
+        "--livestream",
+        action="store_true",
+        help="run headless and stream the Isaac Sim window to a WebRTC streaming client",
+    )
+    parser.add_argument(
+        "--realtime",
+        action="store_true",
+        help="keep simulated time from running ahead of wall time",
+    )
     parser.add_argument("--max-seconds", type=float, default=0.0)
     return parser.parse_args()
 
@@ -82,6 +91,28 @@ def parse_args():
 def safe_name(name):
     cleaned = "".join(c if c.isalnum() else "_" for c in name).strip("_")
     return cleaned or "Prim"
+
+
+def modeled_prim_path(prims_by_element, record, kind):
+    """The path of the generated scene prim made from the layout record's model element."""
+    element_id = record.get("id")
+    if not element_id:
+        raise RuntimeError(
+            "Layout %s %r has no model element ID; use the layout generated with the scene" % (kind, record.get("name"))
+        )
+    path = prims_by_element.get(element_id)
+    if path is None:
+        raise RuntimeError(
+            "Layered scene has no %s prim for model element %s (%s)" % (kind, element_id, record.get("name"))
+        )
+    return path
+
+
+def simulation_launch_config(args):
+    """SimulationApp settings; a livestream keeps the interface, as Isaac Sim's livestream.py example does."""
+    if not args.livestream:
+        return {"headless": args.headless}
+    return {"headless": True, "hide_ui": False, "width": 1280, "height": 720, "display_options": 3286}
 
 
 def default_asset_root(layout_path):
@@ -174,7 +205,14 @@ def main():
         raise SystemExit("--observe-out needs --scene: only generated prims carry model element IDs")
 
     from isaacsim import SimulationApp
-    simulation_app = SimulationApp({"headless": args.headless})
+    simulation_app = SimulationApp(simulation_launch_config(args))
+    if args.livestream:
+        import omni.kit.app
+
+        simulation_app.set_setting("/app/window/drawMouse", True)
+        omni.kit.app.get_app().get_extension_manager().set_extension_enabled_immediate(
+            "omni.kit.livestream.app", True
+        )
 
     import omni.usd
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics
@@ -190,6 +228,7 @@ def main():
             raise SystemExit("Isaac Sim could not open layered scene: " + scene_path)
     stage = context.get_stage()
     stage.SetEditTarget(Usd.EditTarget(stage.GetSessionLayer()))
+    prims_by_element = {item["elementId"]: item["prim"] for item in observe.traced_prims(stage)} if args.scene else {}
     if not args.scene:
         UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
         UsdGeom.SetStageMetersPerUnit(stage, 1.0)
@@ -291,12 +330,9 @@ def main():
 
     # Drones are positioned exactly as authored and held kinematically. They
     # deliberately do not enter the ground robot list or OPC UA control loop.
-    for index, record in enumerate(layout.get("drones", [])):
+    for record in layout.get("drones", []):
         if args.scene:
-            prim_path = "/World/InspectionDrone/%s_%d" % (safe_name(record["name"]), index)
-            prim = stage.GetPrimAtPath(prim_path)
-            if not prim.IsValid():
-                raise RuntimeError("Layered scene is missing modeled drone prim " + prim_path)
+            prim = stage.GetPrimAtPath(modeled_prim_path(prims_by_element, record, "drone"))
         else:
             prim_path = "/World/Drones/" + safe_name(record["name"])
             prim = stage.DefinePrim(prim_path, "Xform")
@@ -334,10 +370,8 @@ def main():
     robots = []
     for index, record in enumerate(layout["robots"]):
         if args.scene:
-            prim_path = "/World/MobileRobot/%s_%d" % (safe_name(record["name"]), index)
+            prim_path = modeled_prim_path(prims_by_element, record, "robot")
             prim = stage.GetPrimAtPath(prim_path)
-            if not prim.IsValid():
-                raise RuntimeError("Layered scene is missing modeled robot prim " + prim_path)
         else:
             prim_path = "/World/Robots/" + safe_name(record["name"])
             prim = stage.DefinePrim(prim_path, "Xform")
@@ -404,6 +438,7 @@ def main():
         )
         recorder.sample(sim_time, observe.sample_stage(traced))
         next_observation = 1.0 / args.observe_hz
+    wall_start = time.monotonic()
     try:
         while simulation_app.is_running():
             for r in robots:
@@ -472,6 +507,8 @@ def main():
                     ua.DataValue(ua.Variant([r["x"], r["y"], r["heading"]], ua.VariantType.Double)))
             simulation_app.update()
             sim_time += dt
+            if args.realtime:
+                time.sleep(max(0.0, wall_start + sim_time - time.monotonic()))
             if recorder and sim_time >= next_observation:
                 recorder.sample(sim_time, observe.sample_stage(traced))
                 next_observation += 1.0 / args.observe_hz
