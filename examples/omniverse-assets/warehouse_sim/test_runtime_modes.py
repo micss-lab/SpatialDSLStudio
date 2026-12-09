@@ -3,6 +3,7 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 from run_warehouse_sim import (
     DRONE_MASS_KG,
@@ -15,6 +16,7 @@ from run_warehouse_sim import (
     load_robot_asset_config,
     modeled_prim_path,
     robot_physics,
+    simulation_launch_config,
     wrap_degrees,
 )
 
@@ -114,6 +116,16 @@ class RuntimeControlModeTests(unittest.TestCase):
             modeled_prim_path({}, {"id": "e659", "name": "Robot"}, "robot")
         with self.assertRaisesRegex(RuntimeError, "has no model element ID"):
             modeled_prim_path({"e659": "/World/A"}, {"name": "Robot"}, "robot")
+
+    def test_a_livestream_runs_headless_with_the_interface_kept(self):
+        def config(**flags):
+            return simulation_launch_config(SimpleNamespace(**{"headless": False, "livestream": False, **flags}))
+
+        self.assertEqual(config(), {"headless": False})
+        self.assertEqual(config(headless=True), {"headless": True})
+        streamed = config(livestream=True)
+        self.assertTrue(streamed["headless"])
+        self.assertFalse(streamed["hide_ui"])
 
 
 if __name__ == "__main__":
