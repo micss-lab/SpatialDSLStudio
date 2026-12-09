@@ -16,6 +16,7 @@ import fs from 'fs';
 import path from 'path';
 import { CodeGenerationTemplate, Metamodel, Model, ModelElement } from '../shared/types';
 import { codeGenerationEngine } from '../backend/src/services/pipeline/code-generation.engine';
+import { ReadUploadedModel } from '../shared/packaging/scene-assets';
 import { seededRandom } from './lib/synthetic-warehouse';
 
 const repoRoot = path.resolve(__dirname, '..');
@@ -52,9 +53,9 @@ starterUploads.forEach(upload => {
     element.presentation = { ...element.presentation, appearance: { type: 'custom-3d-model', modelFileId: fileId } };
   });
 });
-const readUploadedModel = async (fileId: string): Promise<Uint8Array | undefined> => {
+const readUploadedModel: ReadUploadedModel = async fileId => {
   const upload = uploadIds.get(fileId);
-  return upload && new Uint8Array(fs.readFileSync(path.join(repoRoot, 'frontend/public', upload.file)));
+  return upload && { bytes: new Uint8Array(fs.readFileSync(path.join(repoRoot, 'frontend/public', upload.file))), filename: fileId };
 };
 
 const generateAll = async (model: Model) => {

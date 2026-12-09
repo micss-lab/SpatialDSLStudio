@@ -156,8 +156,8 @@ export class HeadlessPipelineService {
         {
           assets: (generator.assets as unknown as AssetBindings | null) ?? undefined,
           readUploadedModel: async fileId => {
-            const file = await prisma.storedFile.findFirst({ where: { id: fileId, projectId }, select: { data: true } });
-            return file ? new Uint8Array(file.data) : undefined;
+            const file = await prisma.storedFile.findFirst({ where: { id: fileId, projectId }, select: { data: true, filename: true } });
+            return file ? { bytes: new Uint8Array(file.data), filename: file.filename } : undefined;
           },
         }
       );

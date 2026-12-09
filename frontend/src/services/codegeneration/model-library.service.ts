@@ -1,6 +1,7 @@
 import { apiClient, fileStorageService } from '../core';
 import { MODEL_LIBRARY_PREFIX, ReadModelLibraryFile } from './packaging/ar-package';
 import { base64Decode } from './packaging/bytes';
+import { ReadUploadedModel } from './packaging/scene-assets';
 
 /** Reads a file of Studio's 3D model library through the signed-in API. */
 export const readModelLibraryFile: ReadModelLibraryFile = async path => {
@@ -13,9 +14,8 @@ export const readModelLibraryFile: ReadModelLibraryFile = async path => {
   }
 };
 
-/** Reads the .glb bytes of a 3D model uploaded to Studio as an element's or a class's appearance. */
-export const readUploadedModel = async (fileId: string): Promise<Uint8Array | undefined> => {
-  const dataUrl = await fileStorageService.getFile(fileId);
-  if (!dataUrl) return undefined;
-  return base64Decode(dataUrl.slice(dataUrl.indexOf(',') + 1));
+/** Reads a 3D model uploaded to Studio as an element's or a class's appearance. */
+export const readUploadedModel: ReadUploadedModel = async fileId => {
+  const file = await fileStorageService.getFileData(fileId);
+  return file ? { bytes: base64Decode(file.data), filename: file.filename } : undefined;
 };

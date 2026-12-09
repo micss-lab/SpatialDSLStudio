@@ -62,22 +62,22 @@ class FileStorageService {
     }
   }
 
-  async getFile(id: string): Promise<string | null> {
+  /** Reads a stored file's base64 data, MIME type and the name it was stored with. */
+  async getFileData(id: string): Promise<{ data: string; mimetype: string; filename: string } | null> {
     try {
-      const response = await apiClient.get<{ data: string; mimetype: string }>(
+      const response = await apiClient.get<{ data: string; mimetype: string; filename: string }>(
         `${API_ENDPOINTS.FILES}/${id}/data`
       );
-      
-      if (!response || !response.data) {
-        return null;
-      }
-
-      // Return as data URL
-      return `data:${response.mimetype};base64,${response.data}`;
+      return response?.data ? response : null;
     } catch (error) {
       console.error('Error getting file from API:', error);
       return null;
     }
+  }
+
+  async getFile(id: string): Promise<string | null> {
+    const file = await this.getFileData(id);
+    return file ? `data:${file.mimetype};base64,${file.data}` : null;
   }
 
   async deleteFile(id: string): Promise<void> {
