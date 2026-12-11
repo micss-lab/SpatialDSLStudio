@@ -97,6 +97,6 @@ export const packScene = async (options: PackSceneOptions): Promise<PackedFile[]
       if (!isTextUsdLayer(data)) throw new Error(`${path} is a binary USD file; the glTF export reads text layers only`);
       return utf8Decode(data);
     });
-    return { filename, format, bytes: stageToGlb(stage, options.generator || 'SpatialDSL Studio'), entries: paths };
+    return { filename, format, bytes: stageToGlb(stage, options.generator || 'SpatialDSL Studio', files), entries: paths };
   });
 };

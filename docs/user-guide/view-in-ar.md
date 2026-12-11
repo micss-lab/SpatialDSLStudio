@@ -25,6 +25,9 @@ design; they do not simulate it, so nothing moves.
 | `warehouse_ar.usdz` | The AR file for iPhone and iPad |
 | `warehouse_ar.glb` | The AR file for Android phones and web viewers |
 
+Both files keep the PNG and JPEG textures that Studio loads from uploaded
+3D models.
+
 4. Select a packed file to see the files it was built from, then choose
    **Download**. **Download All** puts all five files in one ZIP.
 

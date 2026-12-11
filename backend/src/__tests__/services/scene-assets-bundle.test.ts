@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { CodeGenerationTemplate, Metamodel, Model } from '../../../../shared/types';
-import { base64Decode, utf8Encode } from '../../../../shared/packaging/bytes';
+import { base64Decode, utf8Decode, utf8Encode } from '../../../../shared/packaging/bytes';
 import { AssetBindings } from '../../../../shared/packaging/scene-assets';
 import { usdAssetPaths } from '../../../../shared/packaging/usda';
 import { resolveAssetPath } from '../../../../shared/packaging/paths';
@@ -88,6 +88,16 @@ const unresolvedPaths = (files: Array<{ filename: string; content: string }>): s
 
 const classId = (name: string): string => metamodel.classes.find(metaClass => metaClass.name === name)!.id;
 
+const generateTexturedAr = () => {
+  const { model, metamodel: extendedMetamodel } = extendedWarehouse();
+  const ar = readJson('examples/codegen-projects/smart-warehouse-ar-project.json');
+  const conveyor = new Uint8Array(fs.readFileSync(path.join(repoRoot, 'frontend/public/models/conveyor_2.glb')));
+  return codeGenerationEngine.generate(model, extendedMetamodel, ar.templates, {
+    assets: ar.assets,
+    readUploadedModel: async () => ({ bytes: conveyor, filename: 'conveyor_2.glb' }),
+  });
+};
+
 describe('Self-contained Omniverse bundles', () => {
   it('bundles every asset the layers refer to, plus the asset manifest', async () => {
     const run = await codeGenerationEngine.generateRun(warehouse, metamodel, templates, { assets });
@@ -150,21 +160,28 @@ describe('Self-contained Omniverse bundles', () => {
   });
 
   it('packs the textures of an uploaded model into the AR scene for iPhone', async () => {
-    const { model, metamodel: extendedMetamodel } = extendedWarehouse();
-    const ar = readJson('examples/codegen-projects/smart-warehouse-ar-project.json');
-    const conveyor = new Uint8Array(fs.readFileSync(path.join(repoRoot, 'frontend/public/models/conveyor_2.glb')));
-
-    const files = await codeGenerationEngine.generate(model, extendedMetamodel, ar.templates, {
-      assets: ar.assets,
-      readUploadedModel: async () => ({ bytes: conveyor, filename: 'conveyor_2.glb' }),
-    });
-
+    const files = await generateTexturedAr();
     expect(files.find(file => file.filename === 'warehouse_ar.usdz')!.entries).toEqual(expect.arrayContaining([
       'omniverse-assets/uploads/forklift-model.usda',
       'omniverse-assets/uploads/forklift-model/image_2.png',
       'omniverse-assets/uploads/forklift-model/image_3.png',
     ]));
+  });
+
+  it('packs the textures of an uploaded model into the AR scene for Android', async () => {
+    const files = await generateTexturedAr();
     const glb = base64Decode(files.find(file => file.filename === 'warehouse_ar.glb')!.content);
+    const jsonLength = new DataView(glb.buffer, glb.byteOffset).getUint32(12, true);
+    const scene = JSON.parse(utf8Decode(glb.subarray(20, 20 + jsonLength)));
+    expect(scene.images).toEqual(expect.arrayContaining([
+      expect.objectContaining({ mimeType: 'image/png', bufferView: expect.any(Number) }),
+    ]));
+    expect(scene.images).toHaveLength(2);
+    expect(scene.textures).toHaveLength(2);
+    expect(scene.materials).toContainEqual(expect.objectContaining({
+      normalTexture: expect.objectContaining({ index: expect.any(Number) }),
+      occlusionTexture: expect.objectContaining({ index: expect.any(Number) }),
+    }));
     expect((await validateBytes(glb)).issues).toEqual(expect.objectContaining({ numErrors: 0, numWarnings: 0 }));
   });
 

@@ -29,6 +29,80 @@ interface GltfJson {
   accessors: Array<{ min?: number[]; max?: number[] }>;
 }
 
+it('writes each supported texture slot and flips indexed USD texture coordinates', async () => {
+  const texture = (name: string, set: string, scale: string, bias = '0, 0, 0, 0') => `
+        def Shader "${name}" {
+            uniform token info:id = "UsdUVTexture"
+            asset inputs:file = @./omniverse-assets/textures/colour.png@
+            float4 inputs:scale = (${scale})
+            float4 inputs:bias = (${bias})
+            float2 inputs:st.connect = </Scene/Paint/${set}.outputs:result>
+        }`;
+  const reader = (name: string) => `
+        def Shader "${name}" {
+            uniform token info:id = "UsdPrimvarReader_float2"
+            string inputs:varname = "${name}"
+        }`;
+  const png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGP4kMd1AoQZYAwAUIoIwfsTsE4AAAAASUVORK5CYII=');
+  const [file] = await packScene({
+    rootFilename: 'test.usda',
+    formats: ['glb'],
+    generatedFiles: {},
+    readModelLibraryFile: async name => name === 'textures/colour.png' ? png : undefined,
+    rootText: `#usda 1.0
+def Xform "Scene" {
+    def Material "Paint" {
+        token outputs:surface.connect = </Scene/Paint/Surface.outputs:surface>
+        def Shader "Surface" {
+            uniform token info:id = "UsdPreviewSurface"
+            color3f inputs:diffuseColor.connect = </Scene/Paint/Colour.outputs:rgb>
+            float inputs:opacity.connect = </Scene/Paint/Colour.outputs:a>
+            float inputs:metallic.connect = </Scene/Paint/Metal.outputs:b>
+            float inputs:roughness.connect = </Scene/Paint/Metal.outputs:g>
+            color3f inputs:emissiveColor.connect = </Scene/Paint/Colour.outputs:rgb>
+            normal3f inputs:normal.connect = </Scene/Paint/Normal.outputs:rgb>
+            float inputs:occlusion.connect = </Scene/Paint/Occlusion.outputs:r>
+        }
+        ${reader('st')}
+        ${reader('st1')}
+        ${texture('Colour', 'st', '1, 0.75, 0.5, 1')}
+        ${texture('Metal', 'st', '1, 0.4, 0.6, 1')}
+        ${texture('Normal', 'st1', '2, 2, 2, 1', '-1, -1, -1, 0')}
+        ${texture('Occlusion', 'st', '0.5, 0.5, 0.5, 1', '0.5, 0.5, 0.5, 0')}
+    }
+    def Mesh "Triangle" {
+        rel material:binding = </Scene/Paint>
+        point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [0, 1, 2]
+        texCoord2f[] primvars:st = [(0.5, 0.25), (1, 0.25), (0, 0.75)] (interpolation = "faceVarying")
+        int[] primvars:st:indices = [2, 1, 0]
+        texCoord2f[] primvars:st1 = [(0, 0), (1, 0), (0, 1)] (interpolation = "vertex")
+    }
+}`,
+  });
+  const glb = Buffer.from(file.bytes);
+  const jsonEnd = 20 + glb.readUInt32LE(12);
+  const scene = JSON.parse(glb.toString('utf8', 20, jsonEnd));
+  expect(scene.materials[0]).toMatchObject({
+    alphaMode: 'BLEND',
+    pbrMetallicRoughness: {
+      baseColorFactor: [1, 0.75, 0.5, 1], baseColorTexture: { index: 0 },
+      metallicFactor: 0.6, roughnessFactor: 0.4, metallicRoughnessTexture: { index: 0 },
+    },
+    emissiveFactor: [1, 0.75, 0.5], emissiveTexture: { index: 0 },
+    normalTexture: { index: 0, texCoord: 1 }, occlusionTexture: { index: 0, strength: 0.5 },
+  });
+  const { TEXCOORD_0, TEXCOORD_1, TANGENT } = scene.meshes[0].primitives[0].attributes;
+  expect([TEXCOORD_1, TANGENT]).toEqual([expect.any(Number), expect.any(Number)]);
+  const uv = scene.bufferViews[scene.accessors[TEXCOORD_0].bufferView];
+  const start = jsonEnd + 8 + uv.byteOffset;
+  expect(Array.from({ length: 6 }, (_, index) => glb.readFloatLE(start + index * 4))).toEqual([
+    0, 0.25, 1, 0.75, 0.5, 0.75,
+  ]);
+  expect((await validateBytes(glb)).issues).toEqual(expect.objectContaining({ numErrors: 0, numWarnings: 0 }));
+});
+
 const readGlb = (bytes: Uint8Array): GltfJson => {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   expect(view.getUint32(0, true)).toBe(0x46546c67);
