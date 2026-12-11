@@ -171,8 +171,10 @@ this order:
 The configuration's class bindings are therefore a fallback for classes that
 have no uploaded 3D model. An element with none of these is drawn as a box, and
 **Generated Files** shows a warning naming the class. Uploaded `.glb` models are
-converted to USD meshes (colours kept, textures left out, scaled to a 1 m box
-and fitted to the element's size).
+converted to USD meshes, scaled to a 1 m box and fitted to the element's size.
+Their materials and their PNG and JPEG textures are kept; the textures go in a
+folder beside the converted model. **Generated Files** warns about anything
+left out, such as textures in other image formats.
 
 **Generated Files** lists the asset of every class, and of every element with
 an asset of its own, with where it came from. It warns when an upload replaces

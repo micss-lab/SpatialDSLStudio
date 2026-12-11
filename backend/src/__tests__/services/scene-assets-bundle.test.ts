@@ -149,6 +149,25 @@ describe('Self-contained Omniverse bundles', () => {
     expect((await validateBytes(glb)).issues).toEqual(expect.objectContaining({ numErrors: 0, numWarnings: 0 }));
   });
 
+  it('packs the textures of an uploaded model into the AR scene for iPhone', async () => {
+    const { model, metamodel: extendedMetamodel } = extendedWarehouse();
+    const ar = readJson('examples/codegen-projects/smart-warehouse-ar-project.json');
+    const conveyor = new Uint8Array(fs.readFileSync(path.join(repoRoot, 'frontend/public/models/conveyor_2.glb')));
+
+    const files = await codeGenerationEngine.generate(model, extendedMetamodel, ar.templates, {
+      assets: ar.assets,
+      readUploadedModel: async () => ({ bytes: conveyor, filename: 'conveyor_2.glb' }),
+    });
+
+    expect(files.find(file => file.filename === 'warehouse_ar.usdz')!.entries).toEqual(expect.arrayContaining([
+      'omniverse-assets/uploads/forklift-model.usda',
+      'omniverse-assets/uploads/forklift-model/image_2.png',
+      'omniverse-assets/uploads/forklift-model/image_3.png',
+    ]));
+    const glb = base64Decode(files.find(file => file.filename === 'warehouse_ar.glb')!.content);
+    expect((await validateBytes(glb)).issues).toEqual(expect.objectContaining({ numErrors: 0, numWarnings: 0 }));
+  });
+
   it('takes robot mass, wheel geometry, speed and safe distance from the model and warns when the asset disagrees', async () => {
     const model = JSON.parse(JSON.stringify(warehouse)) as Model;
     const robotClass = metamodel.classes.find(metaClass => metaClass.name === 'MobileRobot')!.id;
@@ -208,10 +227,17 @@ describe('Self-contained Omniverse bundles', () => {
 
     const run = await codeGenerationEngine.generateRun(starterModel, starterMetamodel, templates, { assets, readUploadedModel });
 
-    expect(run.files.map(file => file.filename).filter(name => name.startsWith('omniverse-assets/uploads/')).sort())
-      .toEqual(fileIds.map(fileId => `omniverse-assets/uploads/${fileId}.usda`).sort());
+    expect(run.files.map(file => file.filename).filter(name => name.startsWith('omniverse-assets/uploads/')).sort()).toEqual([
+      'omniverse-assets/uploads/0f9a6c31-e8d2.usda',
+      'omniverse-assets/uploads/0f9a6c31-e8d2/image_2.png',
+      'omniverse-assets/uploads/0f9a6c31-e8d2/image_3.png',
+      'omniverse-assets/uploads/7d1e0b52-c3a4.usda',
+      'omniverse-assets/uploads/7d1e0b52-c3a4/image_0.png',
+      'omniverse-assets/uploads/7d1e0b52-c3a4/image_1.png',
+      'omniverse-assets/uploads/7d1e0b52-c3a4/image_2.png',
+    ]);
     expect(run.warnings).toEqual([
-      'The uploaded 3D model charging_station.glb of class ChargingStation: textures were left out; each mesh keeps its base colour',
+      'The uploaded 3D model charging_station.glb of class ChargingStation: surface bump textures (normal maps) with a strength other than 1 were left out',
     ]);
     expect(run.assets.map(choice => `${choice.name}: ${choice.source}`)).toEqual(expect.arrayContaining([
       'ChargingStation: class-upload',

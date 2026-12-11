@@ -21,30 +21,61 @@ const readLibrary = async (relativePath: string) => {
   return fs.existsSync(file) ? new Uint8Array(fs.readFileSync(file)) : undefined;
 };
 
-/** A binary glTF holding one red triangle, 2 m wide, lying in glTF's Y-up frame. */
-const triangleGlb = (textured = false): Uint8Array => {
+const PNG_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0];
+const WEBP_BYTES = [0x52, 0x49, 0x46, 0x46, 4, 0, 0, 0, 0x57, 0x45, 0x42, 0x50];
+
+/**
+ * A binary glTF holding one red triangle, 2 m wide, lying in glTF's Y-up
+ * frame, with normals and texture coordinates. With `texture`, its material
+ * has a base colour texture stored as a PNG or a WebP image.
+ */
+const triangleGlb = (texture?: 'png' | 'webp'): Uint8Array => {
   const positions = new Float32Array([0, 0, 0, 2, 0, 0, 0, 1, 0]);
   const indices = new Uint16Array([0, 1, 2]);
-  const bin = new Uint8Array(44);
+  const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  const texCoords = new Float32Array([0, 0, 1, 0, 0, 1]);
+  const image = texture === 'webp' ? WEBP_BYTES : PNG_BYTES;
+  const bin = new Uint8Array(104 + image.length);
   bin.set(new Uint8Array(positions.buffer), 0);
   bin.set(new Uint8Array(indices.buffer), 36);
+  bin.set(new Uint8Array(normals.buffer), 44);
+  bin.set(new Uint8Array(texCoords.buffer), 80);
+  bin.set(image, 104);
   const gltf = {
     asset: { version: '2.0' },
     scene: 0,
     scenes: [{ nodes: [0] }],
     nodes: [{ name: 'Body', mesh: 0 }],
-    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, material: 0 }] }],
-    materials: [{ pbrMetallicRoughness: { baseColorFactor: [1, 0, 0, 1], ...(textured && { baseColorTexture: { index: 0 } }) } }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 2, TEXCOORD_0: 3 }, indices: 1, material: 0 }] }],
+    materials: [{
+      name: 'Paint',
+      pbrMetallicRoughness: { baseColorFactor: [1, 0, 0, 1], metallicFactor: 0, roughnessFactor: 0.6, ...(texture && { baseColorTexture: { index: 0 } }) },
+    }],
+    ...(texture && {
+      textures: [{ source: 0, sampler: 0 }],
+      samplers: [{ wrapS: 33071, wrapT: 10497 }],
+      images: [{ bufferView: 4, mimeType: texture === 'webp' ? 'image/webp' : 'image/png' }],
+    }),
     accessors: [
       { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [2, 1, 0] },
       { bufferView: 1, componentType: 5123, count: 3, type: 'SCALAR' },
+      { bufferView: 2, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 3, componentType: 5126, count: 3, type: 'VEC2' },
     ],
-    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 6 }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 36 },
+      { buffer: 0, byteOffset: 36, byteLength: 6 },
+      { buffer: 0, byteOffset: 44, byteLength: 36 },
+      { buffer: 0, byteOffset: 80, byteLength: 24 },
+      { buffer: 0, byteOffset: 104, byteLength: image.length },
+    ],
     buffers: [{ byteLength: bin.length }],
   };
   let json = JSON.stringify(gltf);
   while (json.length % 4) json += ' ';
-  const total = 12 + 8 + json.length + 8 + bin.length;
+  const paddedBin = new Uint8Array(Math.ceil(bin.length / 4) * 4);
+  paddedBin.set(bin);
+  const total = 12 + 8 + json.length + 8 + paddedBin.length;
   const bytes = new Uint8Array(total);
   const view = new DataView(bytes.buffer);
   view.setUint32(0, 0x46546c67, true);
@@ -53,9 +84,9 @@ const triangleGlb = (textured = false): Uint8Array => {
   view.setUint32(12, json.length, true);
   view.setUint32(16, 0x4e4f534a, true);
   bytes.set(utf8Encode(json), 20);
-  view.setUint32(20 + json.length, bin.length, true);
+  view.setUint32(20 + json.length, paddedBin.length, true);
   view.setUint32(24 + json.length, 0x004e4942, true);
-  bytes.set(bin, 28 + json.length);
+  bytes.set(paddedBin, 28 + json.length);
   return bytes;
 };
 
@@ -287,6 +318,21 @@ describe('bundleSceneAssets', () => {
     expect(warnings).toEqual([`Studio's 3D model library has no kit/gone.usda (named in omniverse-assets/asset-manifest.json).`]);
   });
 
+  it('puts the textures of an uploaded model in a folder beside its converted layer', async () => {
+    const plan = planSceneAssets(undefined, [element({ id: '1', name: 'Cart', className: 'Cart', modelFileId: 'cart' })]);
+    const { files, warnings } = await bundleSceneAssets({
+      plan,
+      generatedFiles: {},
+      readModelLibraryFile: readLibrary,
+      readUploadedModel: async () => ({ bytes: triangleGlb('png'), filename: 'cart.glb' }),
+    });
+
+    expect(warnings).toEqual([]);
+    expect(files.map(file => file.path)).toEqual(['omniverse-assets/uploads/cart.usda', 'omniverse-assets/uploads/cart/image_0.png']);
+    expect(utf8Decode(files[0].bytes)).toContain('asset inputs:file = @./cart/image_0.png@');
+    expect(Array.from(files[1].bytes)).toEqual(PNG_BYTES);
+  });
+
   it('names an uploaded model in warnings by its file name and the classes and elements it belongs to', async () => {
     const plan = planSceneAssets(undefined, [
       element({ id: '1', name: 'Cart #1', className: 'Cart', modelFileId: '5f0c9a', classModelFileId: '9b2e41' }),
@@ -298,29 +344,62 @@ describe('bundleSceneAssets', () => {
       generatedFiles: {},
       readModelLibraryFile: readLibrary,
       readUploadedModel: async fileId => (fileId === '5f0c9a'
-        ? { bytes: triangleGlb(true), filename: 'cart.glb' }
+        ? { bytes: triangleGlb('webp'), filename: 'cart.glb' }
         : { bytes: new Uint8Array(24), filename: 'broken.glb' }),
     });
 
     expect(plan.uploadOwners).toEqual({ '5f0c9a': ['Cart #1', 'Cart #3'], '9b2e41': ['class Cart'] });
     expect(warnings).toEqual([
       expect.stringMatching(/^The uploaded 3D model broken\.glb of class Cart could not be converted: /),
-      'The uploaded 3D model cart.glb of Cart #1 and Cart #3: textures were left out; each mesh keeps its base colour',
+      'The uploaded 3D model cart.glb of Cart #1 and Cart #3: textures in formats other than PNG and JPEG were left out',
     ]);
   });
 });
 
 describe('glbToUsda', () => {
-  it('writes a Z-up mesh fitted to a 1 m box around the origin, with the material colour', () => {
-    const { text, warnings } = glbToUsda(triangleGlb(), 'test');
+  it('writes a Z-up mesh fitted to a 1 m box around the origin, with its normals and material', () => {
+    const { text, warnings, files } = glbToUsda(triangleGlb(), 'test');
 
     expect(warnings).toEqual([]);
+    expect(files).toEqual([]);
     expect(text).toContain('def Xform "Asset" (');
-    expect(text).toContain('def Mesh "Body"');
+    expect(text).toContain('def Mesh "Body" (');
     expect(text).toContain('int[] faceVertexCounts = [3]');
     expect(text).toContain('color3f[] primvars:displayColor = [(1, 0, 0)]');
     // glTF +Y (up) becomes USD +Z; the flat triangle keeps zero depth.
     expect(text).toContain('point3f[] points = [(-0.5, 0, -0.5), (0.5, 0, -0.5), (-0.5, 0, 0.5)]');
+    expect(text).toContain('normal3f[] normals = [(0, -1, 0), (0, -1, 0), (0, -1, 0)]');
+    expect(text).toContain('rel material:binding = </Asset/Materials/Paint>');
+    expect(text).toContain('uniform token info:id = "UsdPreviewSurface"');
+    expect(text).toContain('color3f inputs:diffuseColor = (1, 0, 0)');
+    expect(text).toContain('float inputs:metallic = 0');
+    expect(text).toContain('float inputs:roughness = 0.6');
+    expect(text).not.toContain('UsdUVTexture');
+    expect(text).not.toContain('primvars:st');
+  });
+
+  it('carries a PNG or JPEG texture as a file, with texture coordinates flipped to USD', () => {
+    const { text, warnings, files } = glbToUsda(triangleGlb('png'), 'test', { textureFolder: 'cart' });
+
+    expect(warnings).toEqual([]);
+    expect(files).toEqual([{ path: 'cart/image_0.png', bytes: Uint8Array.from(PNG_BYTES) }]);
+    expect(text).toContain('texCoord2f[] primvars:st = [(0, 1), (1, 1), (0, 0)]');
+    expect(text).toContain('uniform token info:id = "UsdUVTexture"');
+    expect(text).toContain('asset inputs:file = @./cart/image_0.png@');
+    expect(text).toContain('token inputs:wrapS = "clamp"');
+    expect(text).toContain('token inputs:wrapT = "repeat"');
+    expect(text).toContain('float4 inputs:scale = (1, 0, 0, 1)');
+    expect(text).toContain('color3f inputs:diffuseColor.connect = </Asset/Materials/Paint/BaseColorTexture.outputs:rgb>');
+    expect(text).toContain('string inputs:varname = "st"');
+  });
+
+  it('keeps the base colour of a texture in another image format, and says so', () => {
+    const { text, warnings, files } = glbToUsda(triangleGlb('webp'), 'test');
+
+    expect(files).toEqual([]);
+    expect(warnings).toEqual(['test: textures in formats other than PNG and JPEG were left out']);
+    expect(text).toContain('color3f inputs:diffuseColor = (1, 0, 0)');
+    expect(text).not.toContain('UsdUVTexture');
   });
 
   it('refuses a file that is not binary glTF', () => {
