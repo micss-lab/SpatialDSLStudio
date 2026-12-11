@@ -122,6 +122,70 @@ class DrivableAreaTests(unittest.TestCase):
         self.assertTrue(r.arrived)
 
 
+class LaneTests(unittest.TestCase):
+    # A ring of four walkways around a 10 m square; the south lane is one-way toward +x.
+    RING = [(5, 0, 7, 1.5, 0), (5, 10, 7, 1.5, 0), (0, 5, 1.5, 7, 0), (10, 5, 1.5, 7, 0)]
+
+    def _grid(self, lanes):
+        return nav.OccupancyGrid(-4, -4, 14, 14, 0.25, [], inflate=0.5, drivable=self.RING, lanes=lanes)
+
+    def test_forward_follows_the_area_rotation(self):
+        hx, hy = nav.lane_heading((0, 0, 5, 1, 90), "forward")
+        self.assertAlmostEqual(hx, 0.0)
+        self.assertAlmostEqual(hy, 1.0)
+        self.assertIsNone(nav.lane_heading((0, 0, 5, 1, 0), "both"))
+        with self.assertRaises(ValueError):
+            nav.lane_heading((0, 0, 5, 1, 0), "north")
+
+    def test_a_one_way_lane_allows_crossing_but_not_driving_against_it(self):
+        grid = self._grid([nav.Lane(self.RING[0], "forward")])
+        cell = grid.world_to_cell(5, 0)
+        self.assertTrue(grid.move_allowed(*cell, 1, 0))
+        self.assertTrue(grid.move_allowed(*cell, 0, 1))
+        self.assertFalse(grid.move_allowed(*cell, -1, 0))
+        self.assertFalse(grid.move_allowed(*cell, -1, 1))
+
+    def test_a_robot_goes_round_the_ring_instead_of_against_the_one_way_lane(self):
+        south = self.RING[0]
+        grid = self._grid([nav.Lane(south, "forward")])
+        r = nav.Robot("R", 9, 0, radius=0.5)
+        ctrl = nav.NavController(grid, [r])
+        ctrl.set_goal(r, (1, 0))
+        for _ in range(1200):
+            x = r.x
+            if ctrl.step(0.1):
+                break
+            if nav.in_area(south, x, 0) and abs(r.y) < 1.5:
+                self.assertGreaterEqual(r.x - x, -1e-9, "drove against the one-way lane at (%.2f, %.2f)" % (r.x, r.y))
+        self.assertTrue(r.arrived)
+        self.assertGreater(max(p[1] for p in r.path), 5, "the route should use the north lane")
+
+    def test_no_route_when_the_only_lane_points_away(self):
+        lane = (5, 0, 7, 1.5, 0)
+        grid = nav.OccupancyGrid(-4, -4, 14, 4, 0.25, [], inflate=0.5, drivable=[lane],
+                                 lanes=[nav.Lane(lane, "forward")])
+        self.assertIsNotNone(nav.astar(grid, (1, 0), (9, 0)))
+        self.assertIsNone(nav.astar(grid, (9, 0), (1, 0)))
+
+    def test_a_robot_keeps_the_speed_limit_of_a_lane(self):
+        east = self.RING[3]
+        grid = self._grid([nav.Lane(east, None, 0.5)])
+        r = nav.Robot("R", 2, 0, radius=0.5, max_speed=1.5)
+        ctrl = nav.NavController(grid, [r])
+        ctrl.set_goal(r, (10, 9))
+        fastest = 0.0
+        for _ in range(1200):
+            inside = nav.in_area(east, r.x, r.y)
+            if ctrl.step(0.1):
+                break
+            speed = math.hypot(r.vx, r.vy)
+            fastest = max(fastest, speed)
+            if inside:
+                self.assertLessEqual(speed, 0.5 + 1e-9)
+        self.assertTrue(r.arrived)
+        self.assertGreater(fastest, 1.0, "outside the lane the robot drives at its own speed")
+
+
 class SafeDistanceTests(unittest.TestCase):
     def test_robots_keep_the_larger_safe_distance_between_centres(self):
         grid = nav.OccupancyGrid(-2, -8, 22, 8, 0.5, [], 0.0)

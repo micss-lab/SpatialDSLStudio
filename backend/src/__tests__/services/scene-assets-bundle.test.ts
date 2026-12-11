@@ -168,6 +168,23 @@ describe('Self-contained Omniverse bundles', () => {
     ]);
   });
 
+  it('takes walkway direction and speed limit from the model', async () => {
+    const model = JSON.parse(JSON.stringify(warehouse)) as Model;
+    const walkwayClass = metamodel.classes.find(metaClass => metaClass.name === 'PathwayArea')!.id;
+    const [oneWay, slow] = model.elements.filter(element => element.modelElementId === walkwayClass);
+    oneWay.style = { ...oneWay.style, Direction: 'Forward' };
+    slow.style = { ...slow.style, SpeedLimitMmPerS: 500 };
+
+    const run = await codeGenerationEngine.generateRun(model, metamodel, templates, { assets });
+    const layout = JSON.parse(new Map(run.files.map(file => [file.filename, file.content])).get('warehouse_layout.json')!);
+    const walkway = (id: string) => layout.walkways.find((record: { id: string }) => record.id === id);
+
+    expect(walkway(oneWay.id)).toEqual(expect.objectContaining({ direction: 'Forward' }));
+    expect(walkway(oneWay.id).speedLimitMps).toBeUndefined();
+    expect(walkway(slow.id)).toEqual(expect.objectContaining({ speedLimitMps: 0.5 }));
+    expect(walkway(slow.id).direction).toBeUndefined();
+  });
+
   it('lets a model uploaded for a class replace the configuration asset of that class', async () => {
     const withUpload = JSON.parse(JSON.stringify(metamodel)) as Metamodel;
     withUpload.classes.find(metaClass => metaClass.name === 'MobileRobot')!.concreteSyntax = { three_d: { modelFileId: 'my-robot' } } as any;

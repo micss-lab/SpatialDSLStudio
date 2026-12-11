@@ -471,10 +471,39 @@
           "required": false,
           "many": false,
           "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
+        },
+        {
+          "id": "attr-pathway-direction",
+          "name": "Direction",
+          "type": "string",
+          "defaultValue": "Both",
+          "required": false,
+          "many": false,
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
+        },
+        {
+          "id": "attr-pathway-speed-limit",
+          "name": "SpeedLimitMmPerS",
+          "type": "number",
+          "required": false,
+          "many": false,
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
         }
       ],
       "references": [],
-      "constraints": [],
+      "constraints": [
+        {
+          "id": "constraint-pathway-lane-rules",
+          "name": "Lane rules",
+          "contextClassName": "PathwayArea",
+          "contextClassId": "10000000-0000-4000-8000-000000000106",
+          "expression": "(!self.Direction || ['Both', 'Forward', 'Backward'].includes(self.Direction)) && (self.SpeedLimitMmPerS === undefined || self.SpeedLimitMmPerS === null || self.SpeedLimitMmPerS === '' || self.SpeedLimitMmPerS > 0)",
+          "description": "Direction is Both, Forward (along the walkway's length, in the direction of its rotation) or Backward. A speed limit, in mm/s, is above 0.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        }
+      ],
       "position": {
         "x": -90.39293524628356,
         "y": 422.8593129936458

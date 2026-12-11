@@ -174,6 +174,58 @@ class WalkwayTests(unittest.TestCase):
         self.assertTrue(mas.grid.is_free(*mas.grid.world_to_cell(-5.0, -2.0)))
 
 
+class LaneRuleTests(unittest.TestCase):
+    def _layout(self):
+        layout = make_layout(chargers=False)
+        layout["walkways"] = ring_walkways()
+        return layout
+
+    def test_robots_keep_one_way_lanes_and_speed_limits(self):
+        layout = self._layout()
+        lanes = {w["name"]: w for w in layout["walkways"]}
+        lanes["South lane"]["direction"] = "Forward"
+        lanes["North lane"]["direction"] = "Backward"
+        lanes["East lane"]["speedLimitMps"] = 0.5
+        mas = WarehouseMAS(layout, control_dt=0.1)
+        poses = {r.name: (r.x, r.y, r.heading) for r in mas.robots}
+        prev_phase = {r.name: mas.state[r.name]["phase"] for r in mas.robots}
+        handoffs = 0
+        inside = lambda w, x, y: abs(x - w["x"]) <= w["length"] / 2 and abs(y - w["y"]) <= w["width"] / 2
+        for _ in range(2500):
+            outputs = mas.update(poses)
+            for r in mas.robots:
+                if outputs[r.name]["state"] != prev_phase[r.name]:
+                    handoffs += 1
+                    prev_phase[r.name] = outputs[r.name]["state"]
+                x, y, _ = poses[r.name]
+                if inside(lanes["East lane"], x, y):
+                    self.assertLessEqual(outputs[r.name]["target"][2], 0.5 + 1e-9)
+            new_poses = bridge_step(mas, poses, outputs, 0.1)
+            for name, (x, y, _) in poses.items():
+                dx = new_poses[name][0] - x
+                if inside(lanes["South lane"], x, y) and not inside(lanes["West lane"], x, y) \
+                        and not inside(lanes["East lane"], x, y):
+                    self.assertGreaterEqual(dx, -1e-9, "%s drove west on the south lane at x=%.1f" % (name, x))
+                if inside(lanes["North lane"], x, y) and not inside(lanes["West lane"], x, y) \
+                        and not inside(lanes["East lane"], x, y):
+                    self.assertLessEqual(dx, 1e-9, "%s drove east on the north lane at x=%.1f" % (name, x))
+            poses = new_poses
+        self.assertGreaterEqual(handoffs, 2, "robots should still deliver")
+
+    def test_an_unknown_direction_is_named(self):
+        layout = self._layout()
+        layout["walkways"][0]["direction"] = "North"
+        with self.assertRaisesRegex(ValueError, "Walkway 'South lane' has Direction 'North'"):
+            WarehouseMAS(layout)
+
+    def test_a_trip_that_breaks_the_one_way_rules_is_named(self):
+        layout = self._layout()
+        for w in layout["walkways"]:
+            w["direction"] = "Forward"  # south and north both point east: no way back west
+        with self.assertRaisesRegex(ValueError, "No route keeps the walkway directions: .*Output to Conv A"):
+            WarehouseMAS(layout)
+
+
 class ModelSettingsTests(unittest.TestCase):
     def test_robots_use_the_speed_and_safe_distance_of_the_model(self):
         layout = make_layout()
