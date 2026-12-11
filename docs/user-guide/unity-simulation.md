@@ -61,11 +61,36 @@ checks and the AR replay work on it.
    `authored.jsonl`, the sample in `Assets/StreamingAssets`. Run the simulation
    and stop it.
 2. In `benchmarks/`, run `npm run twin-loop -- --observations <recording>`.
-   This checks the run against the model's spatial rules and writes a
-   `report.json`.
-3. Import that report in **Simulation Results**, then follow
+   If you ran your own layout, use the bundle and exports listed below.
+3. In **Simulation Results**, import `results/twin-loop/external/report.json`.
+   Then follow
    [Replay a recorded run](view-in-ar.md#replay-a-recorded-run) with the
    recording.
+
+### Check a run of your own layout
+
+Unzip **Download All** from **Code Generation**. Export the model and metamodel
+as JSON. Use the same versions that you used to generate the scene.
+
+In `benchmarks/`, use `observe.py` to record the starting poses before the run:
+
+```bash
+.venv/bin/python ../examples/omniverse-assets/warehouse_sim/observe.py snapshot \
+  --scene ./bundle/warehouse_simulation.usda --layout ./bundle/warehouse_layout.json \
+  --out ./bundle/authored.jsonl
+```
+
+In Unity, use that layout and set **Authored Snapshot Path** to the new
+`authored.jsonl`. Record the run, then check it with:
+
+```bash
+npm run twin-loop -- --observations observations.jsonl \
+  --bundle ./bundle --model model.json --metamodel metamodel.json
+```
+
+If your files have different names, use `--scene` and `--layout` to specify
+their paths within the bundle. If you have the original generator configuration
+JSON file, pass it with `--configuration` to recover template information.
 
 Running Unity without a window, and how the project is built, are in
 `examples/unity-warehouse/README.md`.
