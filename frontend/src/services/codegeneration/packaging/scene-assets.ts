@@ -1,7 +1,7 @@
 import { utf8Decode, utf8Encode } from './bytes';
 import { MODEL_LIBRARY_PREFIX, ReadModelLibraryFile } from './ar-package';
 import { glbToUsda } from './gltf-import';
-import { resolveAssetPath } from './paths';
+import { basenameOf, resolveAssetPath } from './paths';
 import { isTextUsdLayer, usdAssetPaths } from './usda';
 
 /**
@@ -497,9 +497,15 @@ export const bundleSceneAssets = async (options: BundleSceneAssetsOptions): Prom
       const label = `The uploaded 3D model ${upload?.filename || fileId}${owners.length > 0 ? ` of ${listNames(owners)}` : ''}`;
       try {
         if (!upload) throw new Error('the file could not be read');
-        const converted = glbToUsda(upload.bytes, label);
+        const textureFolder = basenameOf(libraryPath).replace(/\.usda$/, '');
+        const converted = glbToUsda(upload.bytes, label, { textureFolder });
         warnings.push(...converted.warnings);
         data = utf8Encode(converted.text);
+        converted.files.forEach(file => {
+          const filePath = resolveAssetPath(path, file.path);
+          files.set(filePath, file.bytes);
+          visited.add(filePath);
+        });
       } catch (error) {
         warnings.push(`${label} could not be converted: ${error instanceof Error ? error.message : String(error)}.`);
         continue;

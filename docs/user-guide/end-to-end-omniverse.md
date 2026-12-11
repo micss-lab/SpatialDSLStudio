@@ -93,10 +93,11 @@ one ZIP.
 1. Open `Code Generation`.
 2. Under `Generator Configuration`, select `Smart Warehouse Omniverse USD` (or
    your copy) and click `Generate Code`.
-3. In `Generated Files`, read any warnings at the top. The sample shows none. A
-   warning names a class drawn as a box, a 3D model file that could not be
+3. In `Generated Files`, read any warnings at the top. The sample shows one:
+   `The uploaded 3D model charging_station.glb of class ChargingStation: surface bump textures (normal maps) with a strength other than 1 were left out`.
+   The charging station keeps its colours and its other textures. Other
+   warnings name a class drawn as a box, a 3D model file that could not be
    found, or robot wheel sizes that differ from the robot's 3D model.
-   For example, `The uploaded 3D model charging_station.glb of ChargingStation: textures were left out; each mesh keeps its base colour`.
 4. Click `Download All`. The ZIP holds:
 
    | File | What it is |
