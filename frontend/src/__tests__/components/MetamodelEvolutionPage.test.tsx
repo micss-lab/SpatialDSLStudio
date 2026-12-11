@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useParams } from 'react-router-dom';
 import { MetamodelEvolutionPage } from '../../components/metamodel/MetamodelEvolutionPage';
 import { useProject } from '../../contexts/ProjectContext';
@@ -53,15 +53,21 @@ beforeEach(() => {
   jest.mocked(lifecycleService.listMigrations).mockResolvedValue([]);
 });
 
+async function renderReady() {
+  await act(async () => {
+    render(<MetamodelEvolutionPage />);
+  });
+}
+
 async function stageAndPreviewRename() {
-  render(<MetamodelEvolutionPage />);
-  fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Class' }));
+  await renderReady();
+  fireEvent.mouseDown(await screen.findByLabelText('Class', { selector: '[role="combobox"]' }));
   fireEvent.click(screen.getByRole('option', { name: 'Robot' }));
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Attribute' }));
+  fireEvent.mouseDown(screen.getByLabelText('Attribute', { selector: '[role="combobox"]' }));
   fireEvent.click(screen.getByRole('option', { name: 'speed' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'New name' }), { target: { value: 'maximumSpeed' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Stage change' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Preview migration' }));
+  fireEvent.change(screen.getByLabelText('New name'), { target: { value: 'maximumSpeed' } });
+  fireEvent.click(screen.getByText('Stage change', { selector: 'button' }));
+  fireEvent.click(screen.getByText('Preview migration', { selector: 'button' }));
   return screen.findByRole('checkbox', { name: 'Move Robot.speed values to maximumSpeed' });
 }
 
@@ -72,12 +78,12 @@ it('stages an attribute rename, previews explicit value migration, and links the
   jest.mocked(lifecycleService.applyEvolution).mockResolvedValue(result);
   const migrateValues = await stageAndPreviewRename();
   expect(screen.getByText('Attribute speed has instance values')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Review and apply' })).toBeDisabled();
+  expect(screen.getByText('Review and apply', { selector: 'button' })).toBeDisabled();
   fireEvent.click(migrateValues);
-  fireEvent.click(screen.getByRole('button', { name: 'Preview again' }));
+  fireEvent.click(screen.getByText('Preview again', { selector: 'button' }));
 
   expect(await screen.findByText('0 blockers')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Review and apply' }));
+  fireEvent.click(screen.getByText('Review and apply', { selector: 'button' }));
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apply migration' }));
 
   expect(await screen.findByText(/Migration applied/)).toBeInTheDocument();
@@ -97,19 +103,19 @@ it('requires a fresh preview after an apply conflict', async () => {
   jest.mocked(lifecycleService.previewEvolution).mockResolvedValueOnce(report);
   jest.mocked(lifecycleService.applyEvolution).mockRejectedValueOnce(new Error('Metamodel changed after the preview'));
   await stageAndPreviewRename();
-  fireEvent.click(screen.getByRole('button', { name: 'Review and apply' }));
+  fireEvent.click(screen.getByText('Review and apply', { selector: 'button' }));
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apply migration' }));
 
   expect(await screen.findByText('Metamodel changed after the preview')).toBeInTheDocument();
-  expect(await screen.findByRole('button', { name: 'Review and apply' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Preview again' })).toBeEnabled();
+  expect(await screen.findByText('Review and apply', { selector: 'button' })).toBeDisabled();
+  expect(screen.getByText('Preview again', { selector: 'button' })).toBeEnabled();
   expect(initializeProjectSession).not.toHaveBeenCalled();
 });
 
 it('shows migration history for a project role with read access', async () => {
   jest.mocked(useProject).mockReturnValue({ ...context, can: () => false });
   jest.mocked(lifecycleService.listMigrations).mockResolvedValue([result]);
-  render(<MetamodelEvolutionPage />);
+  await renderReady();
   expect(await screen.findByText('APPLIED')).toBeInTheDocument();
   expect(await screen.findByText(source.name)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Load proposal JSON' })).not.toBeInTheDocument();
