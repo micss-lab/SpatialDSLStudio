@@ -43,6 +43,7 @@ LAYOUT_JSON_GROUPS = {
     "dropoffs": {"OutputLocation"},
     "chargers": {"ChargingStation"},
     "walkways": {"PathwayArea"},
+    "noGoAreas": {"NoGoArea"},
     "drones": {"InspectionDrone"},
 }
 
@@ -129,6 +130,7 @@ def check_visual_components(edit_dir, edit, expected, tally):
 
 def check_layout_json(edit_dir, edit, expected, tally):
     layout = json.loads((edit_dir / "warehouse_layout.json").read_text())
+    to_mm = 1000 if layout.get("units") == "m" else 1
     for group, classes in LAYOUT_JSON_GROUPS.items():
         rows = {row["name"]: row for row in layout[group]}
         for element in (e for e in expected if e["className"] in classes):
@@ -137,11 +139,11 @@ def check_layout_json(edit_dir, edit, expected, tally):
                 tally.missing("omniverse-layout-json", edit, element["name"])
                 continue
             for field, key in (("x", "x"), ("y", "y"), ("z", "z")):
-                tally.compare("omniverse-layout-json", edit, element["name"], field, row[key], element[key])
+                tally.compare("omniverse-layout-json", edit, element["name"], field, row[key] * to_mm, element[key])
             if "length" in row:
-                tally.compare("omniverse-layout-json", edit, element["name"], "length", row["length"], element["widthMm"])
-                tally.compare("omniverse-layout-json", edit, element["name"], "width", row["width"], element["heightMm"])
-                tally.compare("omniverse-layout-json", edit, element["name"], "height", row["height"], element["depthMm"])
+                tally.compare("omniverse-layout-json", edit, element["name"], "length", row["length"] * to_mm, element["widthMm"])
+                tally.compare("omniverse-layout-json", edit, element["name"], "width", row["width"] * to_mm, element["heightMm"])
+                tally.compare("omniverse-layout-json", edit, element["name"], "height", row["height"] * to_mm, element["depthMm"])
             tally.compare("omniverse-layout-json", edit, element["name"], "yaw", row.get("yaw"), element["rotationZ"])
 
 

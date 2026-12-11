@@ -21,7 +21,8 @@
           "10000000-0000-4000-8000-000000000106",
           "10000000-0000-4000-8000-00000000010a",
           "10000000-0000-4000-8000-00000000010b",
-          "10000000-0000-4000-8000-00000000010c"
+          "10000000-0000-4000-8000-00000000010c",
+          "10000000-0000-4000-8000-00000000010e"
         ],
         "creatableMetaClassIds": [
           "10000000-0000-4000-8000-000000000102",
@@ -29,7 +30,8 @@
           "10000000-0000-4000-8000-000000000104",
           "10000000-0000-4000-8000-000000000105",
           "10000000-0000-4000-8000-000000000106",
-          "10000000-0000-4000-8000-00000000010c"
+          "10000000-0000-4000-8000-00000000010c",
+          "10000000-0000-4000-8000-00000000010e"
         ],
         "concreteSyntaxByMetaClassId": {
           "10000000-0000-4000-8000-000000000101": {
@@ -221,6 +223,28 @@
               },
               "modelUrl": "/models/library/dock.glb"
             }
+          },
+          "10000000-0000-4000-8000-00000000010e": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#fee2e2",
+              "strokeColor": "#b91c1c",
+              "strokeWidth": 1,
+              "defaultSize": {
+                "width": 180,
+                "height": 70
+              }
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#b91c1c",
+              "defaultSizeMm": {
+                "widthMm": 1100,
+                "heightMm": 700,
+                "depthMm": 30
+              },
+              "modelUrl": "/models/library/no_go_area.glb"
+            }
           }
         },
         "concreteSyntaxByReferenceId": {
@@ -369,6 +393,12 @@
             "name": "Reassign Charging Station",
             "type": "reconnect",
             "referenceId": "5a13acab-c46a-45cd-b2b5-e2ee8d9ba029"
+          },
+          {
+            "id": "tool-floor-pathway-area-no-go",
+            "name": "No-go Area",
+            "type": "create-node",
+            "metaClassId": "10000000-0000-4000-8000-00000000010e"
           }
         ],
         "isDefault": true
@@ -521,12 +551,14 @@
         "visibleMetaClassIds": [
           "10000000-0000-4000-8000-000000000103",
           "10000000-0000-4000-8000-000000000104",
-          "10000000-0000-4000-8000-000000000106"
+          "10000000-0000-4000-8000-000000000106",
+          "10000000-0000-4000-8000-00000000010e"
         ],
         "creatableMetaClassIds": [
           "10000000-0000-4000-8000-000000000103",
           "10000000-0000-4000-8000-000000000104",
-          "10000000-0000-4000-8000-000000000106"
+          "10000000-0000-4000-8000-000000000106",
+          "10000000-0000-4000-8000-00000000010e"
         ],
         "concreteSyntaxByMetaClassId": {
           "10000000-0000-4000-8000-000000000103": {
@@ -593,6 +625,28 @@
                 "depthMm": 900
               },
               "modelUrl": "/models/library/pathway_area.glb"
+            }
+          },
+          "10000000-0000-4000-8000-00000000010e": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#fee2e2",
+              "strokeColor": "#b91c1c",
+              "strokeWidth": 2,
+              "defaultSize": {
+                "width": 220,
+                "height": 70
+              }
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#b91c1c",
+              "defaultSizeMm": {
+                "widthMm": 1100,
+                "heightMm": 700,
+                "depthMm": 30
+              },
+              "modelUrl": "/models/library/no_go_area.glb"
             }
           }
         },
@@ -686,6 +740,12 @@
             "name": "Pathway Area",
             "type": "create-node",
             "metaClassId": "10000000-0000-4000-8000-000000000106"
+          },
+          {
+            "id": "tool-flow-pathway-area-no-go",
+            "name": "No-go Area",
+            "type": "create-node",
+            "metaClassId": "10000000-0000-4000-8000-00000000010e"
           }
         ]
       },
@@ -723,7 +783,8 @@
           "10000000-0000-4000-8000-000000000106",
           "10000000-0000-4000-8000-00000000010a",
           "10000000-0000-4000-8000-00000000010b",
-          "10000000-0000-4000-8000-00000000010c"
+          "10000000-0000-4000-8000-00000000010c",
+          "10000000-0000-4000-8000-00000000010e"
         ],
         "creatableMetaClassIds": []
       },
@@ -1016,11 +1077,13 @@
         "visibleMetaClassIds": [
           "10000000-0000-4000-8000-000000000101",
           "10000000-0000-4000-8000-000000000104",
-          "10000000-0000-4000-8000-000000000106"
+          "10000000-0000-4000-8000-000000000106",
+          "10000000-0000-4000-8000-00000000010e"
         ],
         "creatableMetaClassIds": [
           "10000000-0000-4000-8000-000000000104",
-          "10000000-0000-4000-8000-000000000106"
+          "10000000-0000-4000-8000-000000000106",
+          "10000000-0000-4000-8000-00000000010e"
         ],
         "concreteSyntaxByMetaClassId": {
           "10000000-0000-4000-8000-000000000101": {
@@ -1086,6 +1149,28 @@
                 "depthMm": 900
               },
               "modelUrl": "/models/library/pathway_area.glb"
+            }
+          },
+          "10000000-0000-4000-8000-00000000010e": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#fee2e2",
+              "strokeColor": "#b91c1c",
+              "strokeWidth": 2,
+              "defaultSize": {
+                "width": 210,
+                "height": 66
+              }
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#b91c1c",
+              "defaultSizeMm": {
+                "widthMm": 1100,
+                "heightMm": 700,
+                "depthMm": 30
+              },
+              "modelUrl": "/models/library/no_go_area.glb"
             }
           }
         },
@@ -1153,6 +1238,12 @@
             "name": "Pathway Area",
             "type": "create-node",
             "metaClassId": "10000000-0000-4000-8000-000000000106"
+          },
+          {
+            "id": "tool-coverage-pathway-area-no-go",
+            "name": "No-go Area",
+            "type": "create-node",
+            "metaClassId": "10000000-0000-4000-8000-00000000010e"
           }
         ]
       }

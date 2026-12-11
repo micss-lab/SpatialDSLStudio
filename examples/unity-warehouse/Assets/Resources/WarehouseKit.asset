@@ -22,6 +22,8 @@ MonoBehaviour:
     Prefab: {fileID: 187627470092081507, guid: 3f3e28c5f43454f89a4fe2caf4e23c7e, type: 3}
   - Asset: warehouse-kit/inspection_drone.usda
     Prefab: {fileID: 7030483546881407798, guid: 90e9ca8b3b1504212a1d6913befcd797, type: 3}
+  - Asset: warehouse-kit/no_go_area.usda
+    Prefab: {fileID: 3907696130224680904, guid: ee2143127edcb49bcb33347a68cd1904, type: 3}
   - Asset: warehouse-kit/output_location.usda
     Prefab: {fileID: 7569742334288553653, guid: 78373c603602a445487bad695b150366, type: 3}
   - Asset: warehouse-kit/pathway_area.usda

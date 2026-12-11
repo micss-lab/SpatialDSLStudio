@@ -68,9 +68,10 @@ class OccupancyGrid:
     lanes: optional Lane rules. In a cell inside a one-way lane, no move may
     point against its heading; in a cell inside a speed-limited lane, the
     lowest limit applies.
+    no_go: optional rotated areas in the same format as drivable areas.
     """
 
-    def __init__(self, min_x, min_y, max_x, max_y, cell, obstacles, inflate=0.0, drivable=None, lanes=None):
+    def __init__(self, min_x, min_y, max_x, max_y, cell, obstacles, inflate=0.0, drivable=None, lanes=None, no_go=None):
         self.min_x = min_x
         self.min_y = min_y
         self.cell = cell
@@ -79,12 +80,15 @@ class OccupancyGrid:
         self.blocked = [[False] * self.ny for _ in range(self.nx)]
         self.headings = {}
         self.speed_limits = {}
+        self.no_go_cells = set()
         for lane in lanes or []:
             self._add_lane(lane)
         if drivable:
             self._block_outside(drivable, inflate)
         for (ox, oy, hx, hy) in obstacles:
             self._block_rect(ox, oy, hx + inflate, hy + inflate)
+        for area in no_go or []:
+            self._block_no_go(area, inflate)
 
     def _block_outside(self, areas, inset):
         inside = [[any(in_area(area, *self.cell_to_world(i, j)) for area in areas) for j in range(self.ny)]
@@ -114,6 +118,29 @@ class OccupancyGrid:
     def move_allowed(self, i, j, dx, dy):
         """Whether a move in direction (dx, dy) out of or into cell (i, j) keeps every one-way rule there."""
         return all(dx * hx + dy * hy > -1e-9 for hx, hy in self.headings.get((i, j), ()))
+
+    def _block_no_go(self, area, inflate):
+        cx, cy, hx, hy, yaw = area
+        hx += inflate
+        hy += inflate
+        angle = math.radians(yaw)
+        cosine, sine = math.cos(angle), math.sin(angle)
+        abs_cosine, abs_sine = abs(cosine), abs(sine)
+        half_cell = self.cell / 2.0
+        x_limit = hx * abs_cosine + hy * abs_sine + half_cell
+        y_limit = hx * abs_sine + hy * abs_cosine + half_cell
+        projected_half_cell = half_cell * (abs_cosine + abs_sine)
+        i0, j0 = self.world_to_cell(cx - x_limit, cy - y_limit)
+        i1, j1 = self.world_to_cell(cx + x_limit, cy + y_limit)
+        for i in range(max(0, i0), min(self.nx, i1 + 1)):
+            for j in range(max(0, j0), min(self.ny, j1 + 1)):
+                x, y = self.cell_to_world(i, j)
+                dx, dy = x - cx, y - cy
+                if (abs(dx) <= x_limit and abs(dy) <= y_limit
+                        and abs(dx * cosine + dy * sine) <= hx + projected_half_cell
+                        and abs(-dx * sine + dy * cosine) <= hy + projected_half_cell):
+                    self.no_go_cells.add((i, j))
+                    self.blocked[i][j] = True
 
     def speed_limit_at(self, x, y):
         return self.speed_limits.get(self.world_to_cell(x, y))
@@ -162,8 +189,12 @@ def _nearest_free(grid, cell):
 
 def astar(grid, start_xy, goal_xy):
     """8-connected A*. Returns a simplified list of (x, y) waypoints, or None."""
-    start = _nearest_free(grid, grid.world_to_cell(*start_xy))
-    goal = _nearest_free(grid, grid.world_to_cell(*goal_xy))
+    start_cell = grid.world_to_cell(*start_xy)
+    goal_cell = grid.world_to_cell(*goal_xy)
+    if start_cell in grid.no_go_cells or goal_cell in grid.no_go_cells:
+        return None
+    start = _nearest_free(grid, start_cell)
+    goal = _nearest_free(grid, goal_cell)
     if start is None or goal is None:
         return None
 
@@ -284,7 +315,7 @@ class NavController:
         return (ux * speed, uy * speed)
 
     def _min_clearance(self, r, vx, vy, others, dt, reach):
-        """Least clearance to other robots over the horizon, or -1 if the floor ahead is not free.
+        """Least clearance to other robots over the horizon, or None if the floor ahead is blocked.
 
         The floor is checked only up to `reach`, the distance to the robot's
         current target point, because the robot stops or turns there.
@@ -296,7 +327,7 @@ class NavController:
             t = k * dt
             rx, ry = r.x + vx * t, r.y + vy * t
             if speed * t <= reach + self.grid.cell and not self.grid.is_free(*self.grid.world_to_cell(rx, ry)):
-                return -1.0
+                return None
             for o in others:
                 ox, oy = o.x + o.vx * t, o.y + o.vy * t
                 clear = _dist(rx, ry, ox, oy) - max(r.radius + o.radius, r.safe_distance, o.safe_distance)
@@ -325,6 +356,8 @@ class NavController:
                 if not self.grid.move_allowed(*here, vx, vy):
                     continue
                 clear = self._min_clearance(r, vx, vy, others, dt, reach)
+                if clear is None:
+                    continue
                 if clear > best_clear:
                     best_clear = clear
                     safest = (vx, vy)

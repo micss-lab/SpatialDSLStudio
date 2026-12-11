@@ -44,7 +44,10 @@ namespace SpatialDsl.Warehouse.Tests
             Assert.That(lines[0]["controlledElementIds"].ToObject<string[]>(), Is.EquivalentTo(Sample.Layout.Robots.Select(robot => robot.Id)));
             var samples = lines.Skip(1).GroupBy(line => (double)line["t"]).ToList();
             Assert.That(samples.Select(sample => sample.Key).Take(3), Is.EqualTo(new[] { 0.0, 0.5, 1.0 }));
-            Assert.That(samples.Select(sample => sample.Count()), Is.All.EqualTo(30));
+            foreach (var sample in samples)
+            {
+                Assert.That(sample.Select(line => (string)line["elementId"]), Is.EquivalentTo(authored.Prims.Keys));
+            }
 
             var robotId = Sample.Layout.Robots.First().Id;
             var start = samples[0].Single(line => (string)line["elementId"] == robotId);

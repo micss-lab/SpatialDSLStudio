@@ -204,6 +204,22 @@ describe('Self-contained Omniverse bundles', () => {
     expect(walkway(slow.id).direction).toBeUndefined();
   });
 
+  it('generates a marked no-go area in metres without a physics body', async () => {
+    const area = warehouse.elements.find(element => element.modelElementId === classId('NoGoArea'))!;
+    const run = await codeGenerationEngine.generateRun(warehouse, metamodel, templates, { assets });
+    const files = new Map(run.files.map(file => [file.filename, file.content]));
+    const layout = JSON.parse(files.get('warehouse_layout.json')!);
+
+    expect(layout.units).toBe('m');
+    expect(layout.noGoAreas).toEqual([expect.objectContaining({
+      id: area.id, x: 9.9, y: 3.7, z: 0.025, length: 1.1, width: 0.7, yaw: 30,
+    })]);
+    expect(files.get('warehouse_layout.usda')).toContain(area.id);
+    expect(files.get('warehouse_assets.usda')).toContain('warehouse-kit/no_go_area.usda');
+    expect(files.get('omniverse-assets/warehouse-kit/no_go_area.usda')).toContain('inputs:opacity = 0.5');
+    expect(files.get('warehouse_physics.usda')).not.toContain('NoGoArea');
+  });
+
   it('lets a model uploaded for a class replace the configuration asset of that class', async () => {
     const withUpload = JSON.parse(JSON.stringify(metamodel)) as Metamodel;
     withUpload.classes.find(metaClass => metaClass.name === 'MobileRobot')!.concreteSyntax = { three_d: { modelFileId: 'my-robot' } } as any;

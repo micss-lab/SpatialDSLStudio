@@ -209,7 +209,7 @@ describe('Smart Warehouse code generation project fixtures', () => {
     const generatedLayout = JSON.parse(outputs['warehouse_layout.json']);
     expect(generatedLayout.robots).toHaveLength(2);
     expect(generatedLayout.drones).toEqual([
-      expect.objectContaining({ name: 'Inspection Drone Alpha', z: 4500, kinematic: true }),
+      expect.objectContaining({ name: 'Inspection Drone Alpha', z: 4.5, kinematic: true }),
       expect.objectContaining({ name: 'Inspection Drone Beta', z: 0, kinematic: true }),
     ]);
     Object.values(generatedLayout)
@@ -223,7 +223,7 @@ describe('Smart Warehouse code generation project fixtures', () => {
     expect(outputs['generate_warehouse_usd.py']).toContain('GetReferences().AddReference');
     expect(outputs['generate_warehouse_usd.py']).toContain('Asset not found; using placeholder');
     expect(outputs['generate_warehouse_usd.py']).toContain('Referenced assets: ');
-    expect(outputs['generate_warehouse_usd.py'].match(/"class_name":/g)).toHaveLength(30);
+    expect(outputs['generate_warehouse_usd.py'].match(/"class_name":/g)).toHaveLength(31);
     expect(outputs['generate_warehouse_usd.py']).toContain('"z_mm": 4500');
     expect(outputs['generate_warehouse_usd.py']).toContain('"z_mm": 0');
     expect(outputs['generate_warehouse_usd.py']).toContain('spatialDsl:baseElevationMm');

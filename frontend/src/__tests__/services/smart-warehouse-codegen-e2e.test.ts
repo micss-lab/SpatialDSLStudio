@@ -205,7 +205,7 @@ describe('Smart Warehouse codegen end-to-end (import -> generate -> zip)', () =>
     expect(parsedLayout.chargers).toHaveLength(2);
     expect(parsedLayout.walkways).toHaveLength(18);
     expect(parsedLayout.drones).toEqual([
-      expect.objectContaining({ name: 'Inspection Drone Alpha', z: 4500 }),
+      expect.objectContaining({ name: 'Inspection Drone Alpha', z: 4.5 }),
       expect.objectContaining({ name: 'Inspection Drone Beta', z: 0 }),
     ]);
     Object.values(parsedLayout)

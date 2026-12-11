@@ -11,7 +11,7 @@ namespace SpatialDsl.Warehouse
     {
         public string Id;
         public string Name;
-        /// <summary>The layout group: robots, obstacles, pickups, dropoffs, chargers, walkways or drones.</summary>
+        /// <summary>The layout group from warehouse_layout.json.</summary>
         public string Group;
         /// <summary>The 3D model file the element is drawn with, relative to examples/omniverse-assets; empty for robots.</summary>
         public string Asset;
@@ -50,7 +50,7 @@ namespace SpatialDsl.Warehouse
     public sealed class WarehouseLayout
     {
         public const string RobotGroup = "robots";
-        public static readonly string[] Groups = { RobotGroup, "obstacles", "pickups", "dropoffs", "chargers", "walkways", "drones" };
+        public static readonly string[] Groups = { RobotGroup, "obstacles", "pickups", "dropoffs", "chargers", "walkways", "noGoAreas", "drones" };
 
         public readonly List<LayoutElement> Elements;
 

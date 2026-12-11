@@ -20,6 +20,7 @@ const MODELS = [
   'warehouse-kit/conveyor.usda',
   'warehouse-kit/dock.usda',
   'warehouse-kit/inspection_drone.usda',
+  'warehouse-kit/no_go_area.usda',
   'warehouse-kit/output_location.usda',
   'warehouse-kit/pathway_area.usda',
   'warehouse-kit/storage_rack.usda',

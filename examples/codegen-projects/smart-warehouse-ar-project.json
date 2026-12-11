@@ -88,6 +88,10 @@
         "metersPerUnit": 1,
         "upAxis": "Z",
         "forwardAxis": "+X"
+      },
+      "NoGoArea": {
+        "asset": "warehouse-kit/no_go_area.usda",
+        "scaleMode": "fit"
       }
     },
     "overrides": {}

@@ -41,6 +41,9 @@ To use your own model, generate it with the Smart Warehouse Omniverse
 configuration in Code Generation, and give the same `warehouse_layout.json` to
 the controller and to Layout Path.
 
+No-go areas show as transparent red floor markings. The controller keeps the
+robots out of them. The markings have no colliders.
+
 The robots stop for good at the conveyors in the Dynamic and Articulation
 modes. The controller sends each robot to the centre of the station. The
 generated physics layer makes the station solid, so the robot never gets

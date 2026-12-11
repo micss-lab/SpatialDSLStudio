@@ -25,6 +25,7 @@ namespace SpatialDsl.Warehouse.Editor
             ("warehouse-kit/conveyor.usda", "conveyor"),
             ("warehouse-kit/dock.usda", "dock"),
             ("warehouse-kit/inspection_drone.usda", "inspection_drone"),
+            ("warehouse-kit/no_go_area.usda", "no_go_area"),
             ("warehouse-kit/output_location.usda", "output_location"),
             ("warehouse-kit/pathway_area.usda", "pathway_area"),
             ("warehouse-kit/storage_rack.usda", "storage_rack"),
@@ -59,8 +60,7 @@ namespace SpatialDsl.Warehouse.Editor
                 Asset = prop.asset,
                 Prefab = SavePrefab(string.Concat(prop.model.Split('_').Select(word => char.ToUpperInvariant(word[0]) + word.Substring(1))), prop.model, root =>
                 {
-                    // As in the generated physics layer: walkways are floor markings, everything else collides.
-                    if (prop.model == "pathway_area") return;
+                    if (prop.model == "pathway_area" || prop.model == "no_go_area") return;
                     var collider = root.AddComponent<BoxCollider>();
                     if (prop.model != "inspection_drone") return;
                     var bounds = root.GetComponentsInChildren<Renderer>().Select(renderer => renderer.bounds)

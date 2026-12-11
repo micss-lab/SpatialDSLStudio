@@ -173,7 +173,7 @@ describe('Smart Warehouse AR generation', () => {
 
     expect(report.issues).toEqual(expect.objectContaining({ numErrors: 0, numWarnings: 0 }));
     // One node per visible shape: what RealityKit counts as model parts in the .usdz.
-    expect(meshNodes).toBe(154);
+    expect(meshNodes).toBe(155);
     expect(size[0]).toBeCloseTo(0.8, 4);
     expect(size[1]).toBeCloseTo(0.0586, 4);
     expect(size[2]).toBeCloseTo(0.6, 4);

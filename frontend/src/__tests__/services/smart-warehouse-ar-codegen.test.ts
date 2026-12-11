@@ -87,12 +87,19 @@ describe('Smart Warehouse AR generation in the browser', () => {
     expect(files[2].content).toContain('double3 xformOp:scale = (0.01, 0.01, 0.01)');
     const stored = readUsdz(base64Decode(files[3].content));
     expect(stored.map(entry => entry.path)).toEqual(files[3].entries);
-    expect(stored).toHaveLength(15);
+    expect(stored.map(entry => entry.path)).toContain('omniverse-assets/warehouse-kit/no_go_area.usda');
     expect(stored[0].path).toBe('warehouse_ar.usda');
     expect(utf8Decode(stored[0].data)).toBe(files[2].content);
     stored.forEach(entry => expect(entry.dataOffset % USDZ_ALIGNMENT).toBe(0));
     const glb = base64Decode(files[4].content);
     expect(utf8Decode(glb.subarray(0, 4))).toBe('glTF');
+    const jsonLength = new DataView(glb.buffer, glb.byteOffset).getUint32(12, true);
+    const scene = JSON.parse(utf8Decode(glb.subarray(20, 20 + jsonLength)));
+    expect(scene.nodes).toContainEqual(expect.objectContaining({ name: 'Closed_Inspection_Area_0' }));
+    expect(scene.materials).toContainEqual(expect.objectContaining({
+      alphaMode: 'BLEND',
+      pbrMetallicRoughness: expect.objectContaining({ baseColorFactor: [0.85, 0.04, 0.04, 0.5] }),
+    }));
   });
 
   it('names the template when Studio\'s 3D model library cannot be read', async () => {
