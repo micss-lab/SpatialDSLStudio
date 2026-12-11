@@ -28,13 +28,14 @@ import ErrorIcon from '@mui/icons-material/Error';
 import WarningIcon from '@mui/icons-material/Warning';
 import InfoIcon from '@mui/icons-material/Info';
 import { v4 as uuidv4 } from 'uuid';
-import { Metamodel, SpatialRule, SpatialRuleKind } from '../../models/types';
+import { Metamodel, SpatialRule, SpatialRuleKind, WalkwayReachabilityClasses } from '../../models/types';
 import { metamodelService } from '../../services/metamodel';
 import {
   SPATIAL_RULE_KINDS,
   spatialRuleRequiresDistance,
   spatialRuleUsesDistance,
   validateSpatialRule,
+  WALKWAY_ROLES,
 } from '../../services/spatial';
 
 interface SpatialRulesEditorProps {
@@ -49,6 +50,7 @@ const KIND_LABELS: Record<SpatialRuleKind, string> = {
   maxDistance: 'Maximum distance',
   within: 'Within',
   adjacentTo: 'Adjacent to',
+  walkwayReachability: 'Reachable on walkways',
 };
 
 const DISTANCE_LABELS: Record<SpatialRuleKind, string> = {
@@ -57,13 +59,27 @@ const DISTANCE_LABELS: Record<SpatialRuleKind, string> = {
   maxDistance: 'Maximum centre distance (mm)',
   within: 'Margin from the target boundary (mm)',
   adjacentTo: 'Maximum gap (mm)',
+  walkwayReachability: '',
 };
+
+const ROLE_LABELS: Record<keyof WalkwayReachabilityClasses, string> = {
+  walkways: 'Walkway classes',
+  dropoffs: 'Drop-off classes',
+  chargers: 'Charger classes',
+  obstacles: 'Obstacle classes',
+  noGoAreas: 'No-go area classes',
+};
+
+const emptyWalkwayClasses = (): WalkwayReachabilityClasses => ({
+  walkways: [], dropoffs: [], chargers: [], obstacles: [], noGoAreas: [],
+});
 
 interface RuleDraft {
   name: string;
   kind: SpatialRuleKind;
   sourceClassId: string;
   targetClassId: string;
+  walkwayClasses: WalkwayReachabilityClasses;
   distance: string;
   mode: 'plan' | 'volume';
   severity: SpatialRule['severity'];
@@ -76,6 +92,7 @@ const emptyDraft = (): RuleDraft => ({
   kind: 'noOverlap',
   sourceClassId: '',
   targetClassId: '',
+  walkwayClasses: emptyWalkwayClasses(),
   distance: '',
   mode: 'volume',
   severity: 'error',
@@ -88,6 +105,7 @@ const draftFromRule = (rule: SpatialRule): RuleDraft => ({
   kind: rule.kind,
   sourceClassId: rule.sourceClassId,
   targetClassId: rule.targetClassId,
+  walkwayClasses: rule.walkwayClasses ?? emptyWalkwayClasses(),
   distance: rule.distanceMm === undefined ? '' : String(rule.distanceMm),
   mode: rule.mode || 'volume',
   severity: rule.severity,
@@ -111,6 +129,8 @@ export const describeSpatialRule = (rule: SpatialRule, metamodel: Metamodel): st
       return `Each ${source} lies inside a ${target}${distance > 0 ? ` (${distance} mm margin)` : ''}`;
     case 'adjacentTo':
       return `Each ${source} is within ${distance} mm of a ${target}`;
+    case 'walkwayReachability':
+      return `Routes from ${source} to ${target}, drop-offs and chargers follow the walkways`;
     default:
       return rule.kind;
   }
@@ -137,6 +157,9 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [draft, setDraft] = useState<RuleDraft>(emptyDraft);
   const [error, setError] = useState<string | null>(null);
+  const checksRoutes = draft.kind === 'walkwayReachability';
+  const sourceLabel = checksRoutes ? 'Robot class' : 'Source class';
+  const targetLabel = checksRoutes ? 'Pickup class' : 'Target class';
 
   const updateDraft = (changes: Partial<RuleDraft>) => setDraft(current => ({ ...current, ...changes }));
 
@@ -164,7 +187,11 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
       return;
     }
     if (!draft.sourceClassId || !draft.targetClassId) {
-      setError('Choose both a source class and a target class.');
+      setError(checksRoutes ? 'Choose a robot class and a pickup class.' : 'Choose both a source class and a target class.');
+      return;
+    }
+    if (checksRoutes && draft.walkwayClasses.walkways.length === 0) {
+      setError('Choose at least one walkway class.');
       return;
     }
     const usesDistance = spatialRuleUsesDistance(draft.kind);
@@ -186,9 +213,9 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
       sourceClassId: draft.sourceClassId,
       targetClassId: draft.targetClassId,
       ...(distanceMm !== undefined && { distanceMm }),
-      mode: draft.mode,
+      ...(checksRoutes ? { walkwayClasses: draft.walkwayClasses } : { mode: draft.mode }),
       severity: draft.severity,
-      ...(draft.message.trim() && { message: draft.message.trim() }),
+      ...(!checksRoutes && draft.message.trim() && { message: draft.message.trim() }),
       ...(!draft.enabled && { enabled: false }),
     };
     const ruleErrors = validateSpatialRule(rule, metamodel);
@@ -262,7 +289,9 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
               </Typography>
               <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5, flexWrap: 'wrap' }}>
                 <Chip size="small" label={KIND_LABELS[rule.kind] || rule.kind} />
-                <Chip size="small" variant="outlined" label={rule.mode === 'plan' ? 'Plan view' : 'Volume'} />
+                <Chip size="small" variant="outlined" label={
+                  rule.kind === 'walkwayReachability' || rule.mode === 'plan' ? 'Plan view' : 'Volume'
+                } />
                 {rule.enabled === false && <Chip size="small" variant="outlined" label="Disabled" />}
               </Box>
             </ListItem>
@@ -296,10 +325,10 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
             </Select>
           </FormControl>
           <FormControl fullWidth margin="dense">
-            <InputLabel id="spatial-rule-source-label">Source class</InputLabel>
+            <InputLabel id="spatial-rule-source-label">{sourceLabel}</InputLabel>
             <Select
               labelId="spatial-rule-source-label"
-              label="Source class"
+              label={sourceLabel}
               value={draft.sourceClassId}
               onChange={event => updateDraft({ sourceClassId: event.target.value })}
             >
@@ -310,10 +339,10 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
             <FormHelperText>Instances of this class and its subclasses are checked.</FormHelperText>
           </FormControl>
           <FormControl fullWidth margin="dense">
-            <InputLabel id="spatial-rule-target-label">Target class</InputLabel>
+            <InputLabel id="spatial-rule-target-label">{targetLabel}</InputLabel>
             <Select
               labelId="spatial-rule-target-label"
-              label="Target class"
+              label={targetLabel}
               value={draft.targetClassId}
               onChange={event => updateDraft({ targetClassId: event.target.value })}
             >
@@ -322,6 +351,25 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
               ))}
             </Select>
           </FormControl>
+          {checksRoutes && WALKWAY_ROLES.map(role => (
+            <FormControl key={role} fullWidth margin="dense" required={role === 'walkways'}>
+              <InputLabel id={`spatial-rule-${role}-label`}>{ROLE_LABELS[role]}</InputLabel>
+              <Select
+                multiple
+                labelId={`spatial-rule-${role}-label`}
+                label={ROLE_LABELS[role]}
+                value={draft.walkwayClasses[role]}
+                onChange={event => {
+                  const value = event.target.value;
+                  updateDraft({ walkwayClasses: { ...draft.walkwayClasses, [role]: typeof value === 'string' ? value.split(',') : value } });
+                }}
+              >
+                {metamodel.classes.map(cls => (
+                  <MenuItem key={cls.id} value={cls.id}>{cls.name}</MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          ))}
           {spatialRuleUsesDistance(draft.kind) && (
             <TextField
               margin="dense"
@@ -334,7 +382,7 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
               helperText={draft.kind === 'within' ? 'Optional; defaults to 0.' : undefined}
             />
           )}
-          <FormControl fullWidth margin="dense">
+          {!checksRoutes && <FormControl fullWidth margin="dense">
             <InputLabel id="spatial-rule-mode-label">Geometry</InputLabel>
             <Select
               labelId="spatial-rule-mode-label"
@@ -345,7 +393,7 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
               <MenuItem value="volume">Volume (footprint and elevation)</MenuItem>
               <MenuItem value="plan">Plan view (footprint only)</MenuItem>
             </Select>
-          </FormControl>
+          </FormControl>}
           <FormControl fullWidth margin="dense">
             <InputLabel id="spatial-rule-severity-label">Severity</InputLabel>
             <Select
@@ -359,14 +407,14 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
               <MenuItem value="info">Info</MenuItem>
             </Select>
           </FormControl>
-          <TextField
+          {!checksRoutes && <TextField
             margin="dense"
             label="Message (optional)"
             fullWidth
             value={draft.message}
             onChange={event => updateDraft({ message: event.target.value })}
             helperText="Placeholders: {source}, {target}, {distance}, {rule}"
-          />
+          />}
           <FormControlLabel
             control={(
               <Checkbox

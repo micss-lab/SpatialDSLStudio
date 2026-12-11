@@ -40,6 +40,7 @@ import { viewpointService } from './viewpoint.service';
 import { modelService } from './model.service';
 import { diagramService } from './diagram.service';
 import { normalizePosition3D } from '../../../shared/spatial';
+import { mapWalkwayClasses, spatialRuleClassIds } from '../../../shared/spatial-rules';
 
 interface XmlNode {
   name: string;
@@ -592,7 +593,7 @@ class SiriusInteropService {
 
     const classNames = new Map(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
     const spatialRules = (metamodel.spatialRules || []).filter(rule => (
-      classNames.has(rule.sourceClassId) && classNames.has(rule.targetClassId)
+      spatialRuleClassIds(rule).every(id => classNames.has(id))
     ));
     if (spatialRules.length > 0) {
       // One detail per rule, keyed by rule name; the JSON value names classes instead of IDs.
@@ -602,6 +603,7 @@ class SiriusInteropService {
           kind: rule.kind,
           source: classNames.get(rule.sourceClassId),
           target: classNames.get(rule.targetClassId),
+          walkwayClasses: mapWalkwayClasses(rule.walkwayClasses, classNames),
           distanceMm: rule.distanceMm,
           mode: rule.mode,
           severity: rule.severity,

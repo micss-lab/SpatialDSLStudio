@@ -35,9 +35,12 @@ def load_layout(path):
     }
 
 
-def scene_bounds(layout, margin=5.0):
+def scene_bounds(layout, margin=5.0, include_drones=True):
     pts = []
-    for group in ("robots", "obstacles", "pickups", "dropoffs", "chargers", "drones"):
+    groups = ("robots", "obstacles", "pickups", "dropoffs", "chargers")
+    if include_drones:
+        groups += ("drones",)
+    for group in groups:
         pts += [(rec["x"], rec["y"]) for rec in layout.get(group, [])]
     for walkway in layout.get("walkways", []):
         reach = math.hypot(walkway["length"], walkway["width"]) / 2.0

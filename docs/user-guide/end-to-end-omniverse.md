@@ -119,6 +119,12 @@ transparent red marking. It has no collider, so it does not change the physics
 scene. The brain uses the area's position, size and rotation to keep the robots
 out. To add another, select **No-go Area** in the **Warehouse Floor Plan**.
 
+In the floor plan, open **Validation** and select **Validate view**. The **Warehouse
+routes** rule checks trips between robots, pickups, drop-offs and chargers.
+Open a finding to locate the elements involved. To set up this rule in a
+different metamodel, choose **Reachable on walkways** in **Spatial Rules** and
+select the classes that take part in each trip.
+
 ### Optional: Check the Files Before Using a GPU
 
 **Why:** catching a broken file now is cheaper than finding it on a paid GPU
