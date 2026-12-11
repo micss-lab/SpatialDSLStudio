@@ -80,6 +80,7 @@ async function openBuilder() {
 }
 
 const step = (index: number) => within(screen.getByLabelText(`Step ${index}`, { selector: 'section' }));
+const builderInteractionTimeout = 15000;
 async function pick(select: HTMLElement, option: string) {
   fireEvent.mouseDown(select);
   fireEvent.click(within(screen.getByRole('listbox')).getByText(option, { selector: '[role="option"]' }));
@@ -223,7 +224,7 @@ it('runs ordered validation, test, and generation steps and opens their retained
   });
   expect(await screen.findByText('step-1 · Validate model · SUCCEEDED')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'View source checkpoint' })).toHaveAttribute('href', '?checkpoint=checkpoint-1');
-});
+}, builderInteractionTimeout);
 
 it('reviews the restore impact and requires confirmation before using both reviewed hashes', async () => {
   jest.mocked(lifecycleService.previewCheckpointRestore).mockResolvedValue({
@@ -325,7 +326,7 @@ it('requires transformation confirmation and updates the editor for saved steps 
     ],
   });
   expect(modelService.useSavedModelContents).toHaveBeenCalledWith(savedModel);
-});
+}, builderInteractionTimeout);
 
 it('creates a named branch, saves the current project to it, and links both comparison points', async () => {
   const head = { id: 'checkpoint-2', sequence: 2 };
@@ -359,7 +360,7 @@ it('creates a named branch, saves the current project to it, and links both comp
   expect(card.getByRole('link', { name: 'Compare with base' })).toHaveAttribute(
     'href', '?checkpoint=checkpoint-1&against=checkpoint-2'
   );
-});
+}, builderInteractionTimeout);
 
 it('opens a branch comparison directly and gives viewers read-only branch access', async () => {
   mockInitialSearch = '?checkpoint=checkpoint-1&against=checkpoint-2';

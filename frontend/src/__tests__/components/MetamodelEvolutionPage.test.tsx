@@ -62,13 +62,13 @@ async function renderReady() {
 async function stageAndPreviewRename() {
   await renderReady();
   fireEvent.mouseDown(await screen.findByLabelText('Class', { selector: '[role="combobox"]' }));
-  fireEvent.click(screen.getByRole('option', { name: 'Robot' }));
+  fireEvent.click(within(screen.getByRole('listbox')).getByText('Robot', { selector: '[role="option"]' }));
   fireEvent.mouseDown(screen.getByLabelText('Attribute', { selector: '[role="combobox"]' }));
-  fireEvent.click(screen.getByRole('option', { name: 'speed' }));
+  fireEvent.click(within(screen.getByRole('listbox')).getByText('speed', { selector: '[role="option"]' }));
   fireEvent.change(screen.getByLabelText('New name'), { target: { value: 'maximumSpeed' } });
   fireEvent.click(screen.getByText('Stage change', { selector: 'button' }));
   fireEvent.click(screen.getByText('Preview migration', { selector: 'button' }));
-  return screen.findByRole('checkbox', { name: 'Move Robot.speed values to maximumSpeed' });
+  return screen.findByLabelText('Move Robot.speed values to maximumSpeed');
 }
 
 it('stages an attribute rename, previews explicit value migration, and links the recovery checkpoint', async () => {
@@ -84,10 +84,10 @@ it('stages an attribute rename, previews explicit value migration, and links the
 
   expect(await screen.findByText('0 blockers')).toBeInTheDocument();
   fireEvent.click(screen.getByText('Review and apply', { selector: 'button' }));
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apply migration' }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByText('Apply migration', { selector: 'button' }));
 
   expect(await screen.findByText(/Migration applied/)).toBeInTheDocument();
-  expect((await screen.findAllByRole('link', { name: 'View recovery checkpoint' }))[0])
+  expect((await screen.findAllByText('View recovery checkpoint', { selector: 'a' }))[0])
     .toHaveAttribute('href', '/projects/project-1/history?checkpoint=checkpoint-1');
   expect(lifecycleService.applyEvolution).toHaveBeenCalledWith(projectId, source.id, {
     expectedSourceHash: report.sourceHash,
@@ -104,7 +104,7 @@ it('requires a fresh preview after an apply conflict', async () => {
   jest.mocked(lifecycleService.applyEvolution).mockRejectedValueOnce(new Error('Metamodel changed after the preview'));
   await stageAndPreviewRename();
   fireEvent.click(screen.getByText('Review and apply', { selector: 'button' }));
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apply migration' }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByText('Apply migration', { selector: 'button' }));
 
   expect(await screen.findByText('Metamodel changed after the preview')).toBeInTheDocument();
   expect(await screen.findByText('Review and apply', { selector: 'button' })).toBeDisabled();

@@ -241,18 +241,18 @@ describe('ViewpointManager', () => {
 
     expect((await screen.findAllByText('Default Viewpoint')).length).toBeGreaterThan(0);
     expect(screen.getByText(/read-only role/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^create$/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^save$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^create$/i, { selector: 'button' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^save$/i, { selector: 'button' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/delete viewpoint/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /import sirius/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/import sirius/i, { selector: 'button' })).not.toBeInTheDocument();
   });
 
   it('creates a viewpoint through the service', async () => {
     renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^create$/i }));
+    fireEvent.click(await screen.findByText(/^create$/i, { selector: 'button' }));
     expect(await screen.findByDisplayValue('New Viewpoint')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    fireEvent.click(screen.getByText(/^save$/i, { selector: 'button' }));
 
     await waitFor(() => {
       expect(mockedViewpointService.createViewpoint).toHaveBeenCalledWith(expect.objectContaining({
@@ -265,7 +265,7 @@ describe('ViewpointManager', () => {
   it('excludes abstract metaclasses from the creatable selector', async () => {
     renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
 
     expect(screen.getByLabelText('AbstractBase (abstract)')).toBeInTheDocument();
     expect(screen.queryByLabelText('AbstractBase')).not.toBeInTheDocument();
@@ -275,7 +275,7 @@ describe('ViewpointManager', () => {
   it('imports a Sirius file and reloads viewpoints', async () => {
     const { container } = renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /import sirius/i }));
+    fireEvent.click(await screen.findByText(/import sirius/i, { selector: 'button' }));
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
     const file = new File(['<description:Group/>'], 'workflow.odesign', { type: 'application/xml' });
     fireEvent.change(input, { target: { files: [file] } });
@@ -290,7 +290,7 @@ describe('ViewpointManager', () => {
   it('exports Sirius .odesign content and downloads it', async () => {
     renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /export \.odesign/i }));
+    fireEvent.click(await screen.findByText(/export \.odesign/i, { selector: 'button' }));
 
     await waitFor(() => {
       expect(mockedSiriusInteropService.exportOdesign).toHaveBeenCalledWith('metamodel-1');
@@ -301,7 +301,7 @@ describe('ViewpointManager', () => {
   it('exports the full Sirius project ZIP for the primary model', async () => {
     renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /export zip/i }));
+    fireEvent.click(await screen.findByText(/export zip/i, { selector: 'button' }));
 
     await waitFor(() => {
       expect(mockedSiriusInteropService.exportProjectZip).toHaveBeenCalledWith(
@@ -318,14 +318,14 @@ describe('ViewpointManager', () => {
   it('authors an edge mapping and persists it on the representation', async () => {
     renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
 
     expect(screen.getByText('Edge Mappings')).toBeInTheDocument();
     expect(screen.getByText('Node Mappings')).toBeInTheDocument();
     expect(screen.getByText(/all references are drawable as edges/i)).toBeInTheDocument();
 
     fireEvent.mouseDown(screen.getByTestId('add-edge-mapping-select'));
-    fireEvent.click(await screen.findByRole('option', { name: /Task\.next/i }));
+    fireEvent.click(await screen.findByText(/Task\.next/i, { selector: '[role=\"option\"]' }));
 
     expect(await screen.findByText(/Task\.next to Task/i)).toBeInTheDocument();
 
@@ -345,13 +345,13 @@ describe('ViewpointManager', () => {
   it('authors a containment-backed container mapping and persists its style', async () => {
     renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
     expect(screen.getByText('Container Mappings')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /add container mapping/i }));
+    fireEvent.click(screen.getByText(/add container mapping/i, { selector: 'button' }));
 
-    expect(screen.getByRole('combobox', { name: 'Container metaclass' })).toHaveTextContent('Task');
-    expect(screen.getByRole('combobox', { name: 'Containment reference' })).toHaveTextContent('children');
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Container width' }), { target: { value: '640' } });
+    expect(screen.getByLabelText('Container metaclass', { selector: '[role=\"combobox\"]' })).toHaveTextContent('Task');
+    expect(screen.getByLabelText('Containment reference', { selector: '[role=\"combobox\"]' })).toHaveTextContent('children');
+    fireEvent.change(screen.getByLabelText('Container width'), { target: { value: '640' } });
     fireEvent.click(screen.getByTestId('save-representation'));
 
     await waitFor(() => {
@@ -375,13 +375,13 @@ describe('ViewpointManager', () => {
   it('authors representation property sections for attributes and references', async () => {
     renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
     expect(screen.getByText('Property Sections')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /add property section/i }));
+    fireEvent.click(screen.getByText(/add property section/i, { selector: 'button' }));
 
     expect(screen.getByDisplayValue('Properties')).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Attributes' })).toHaveTextContent('name, priority');
-    expect(screen.getByRole('combobox', { name: 'References' })).toHaveTextContent('next, children');
+    expect(screen.getByLabelText('Attributes', { selector: '[role=\"combobox\"]' })).toHaveTextContent('name, priority');
+    expect(screen.getByLabelText('References', { selector: '[role=\"combobox\"]' })).toHaveTextContent('next, children');
 
     fireEvent.click(screen.getByTestId('save-representation'));
 
@@ -425,8 +425,8 @@ describe('ViewpointManager', () => {
     mockedViewpointService.loadViewpoints.mockResolvedValue([elevationViewpoint]);
 
     renderManager();
-    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Step' }), {
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
+    fireEvent.change(screen.getByLabelText('Step'), {
       target: { value: '0' },
     });
 
@@ -476,7 +476,7 @@ describe('ViewpointManager', () => {
     mockedViewpointService.loadViewpoints.mockResolvedValue([advancedViewpoint]);
 
     renderManager();
-    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
 
     expect(screen.getByTestId('sirius-advanced-features')).toHaveTextContent('aql:self.priority > 3');
     fireEvent.click(screen.getByLabelText('Review notes layer enabled'));
@@ -500,12 +500,12 @@ describe('ViewpointManager', () => {
   it('authors a create-node tool and persists it on the representation', async () => {
     renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
 
     expect(screen.getByText('Tools')).toBeInTheDocument();
 
     fireEvent.mouseDown(screen.getByTestId('add-tool-select'));
-    fireEvent.click(await screen.findByRole('option', { name: /^create node$/i }));
+    fireEvent.click(await screen.findByText(/^create node$/i, { selector: '[role=\"option\"]' }));
 
     expect(await screen.findByDisplayValue('Create node')).toBeInTheDocument();
 
@@ -525,14 +525,14 @@ describe('ViewpointManager', () => {
   it('authors a safe initial attribute operation for a create-node tool', async () => {
     renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
     fireEvent.mouseDown(screen.getByTestId('add-tool-select'));
-    fireEvent.click(await screen.findByRole('option', { name: /^create node$/i }));
+    fireEvent.click(await screen.findByText(/^create node$/i, { selector: '[role=\"option\"]' }));
 
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Metaclass' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Task' }));
-    fireEvent.click(screen.getByRole('button', { name: /add value/i }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Value' }), {
+    fireEvent.mouseDown(screen.getByLabelText('Metaclass', { selector: '[role=\"combobox\"]' }));
+    fireEvent.click(await screen.findByText('Task', { selector: '[role=\"option\"]' }));
+    fireEvent.click(screen.getByText(/add value/i, { selector: 'button' }));
+    fireEvent.change(screen.getByLabelText('Value'), {
       target: { value: 'Configured task' },
     });
 
@@ -560,9 +560,9 @@ describe('ViewpointManager', () => {
   it('enables tree representations in the kind selector', async () => {
     renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kind' }));
-    const treeOption = await screen.findByRole('option', { name: 'tree' });
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
+    fireEvent.mouseDown(screen.getByLabelText('Kind', { selector: '[role=\"combobox\"]' }));
+    const treeOption = await screen.findByText('tree', { selector: '[role=\"option\"]' });
     expect(treeOption).not.toHaveAttribute('aria-disabled', 'true');
     fireEvent.click(treeOption);
     fireEvent.click(screen.getByTestId('save-representation'));
@@ -579,13 +579,13 @@ describe('ViewpointManager', () => {
   it('persists table column choices from the representation editor', async () => {
     renderManager();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^edit$/i }));
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kind' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'table' }));
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
+    fireEvent.mouseDown(screen.getByLabelText('Kind', { selector: '[role=\"combobox\"]' }));
+    fireEvent.click(await screen.findByText('table', { selector: '[role=\"option\"]' }));
 
     expect(await screen.findByText('Table Columns')).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByTestId('table-columns-select'));
-    fireEvent.click(await screen.findByRole('option', { name: 'priority' }));
+    fireEvent.click(await screen.findByText('priority', { selector: '[role=\"option\"]' }));
     fireEvent.click(screen.getByTestId('save-representation'));
 
     await waitFor(() => {
