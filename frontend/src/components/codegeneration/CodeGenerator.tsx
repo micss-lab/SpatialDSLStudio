@@ -2,7 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Box, Paper, Typography, TextField, Select, MenuItem, FormControl, InputLabel, Button, Dialog, DialogTitle, DialogContent, DialogActions, Divider, IconButton, Tabs, Tab, CircularProgress } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
+import { showError } from '../../services/common/error-notification.service';
 import { CodeGenerationTemplate, CodeGenerationResult, Metamodel, CodeGenerationProject, Model } from '../../models/types';
+import { TemplateGenerationError } from '../../services/codegeneration/codegen-model-generation.service';
 import { codeGenerationService } from '../../services/codegeneration';
 import { SceneAssetChoice } from '../../services/codegeneration/packaging/scene-assets';
 import { metamodelService } from '../../services/metamodel';
@@ -153,11 +155,11 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
 
   const handleGenerateCode = async () => {
     if (!canGenerate) {
-      alert('Your project role does not allow code generation');
+      showError('Your project role does not allow code generation.');
       return;
     }
     if (!projectManagement.selectedProject) {
-      alert('Please select a generator configuration first');
+      showError('Select a generator configuration first.');
       return;
     }
     
@@ -188,7 +190,9 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
       setActiveTab(TABS.generated);
     } catch (error) {
       console.error('Error generating code:', error);
-      alert(`Error generating code: ${error instanceof Error ? error.message : String(error)}`);
+      showError(error instanceof TemplateGenerationError
+        ? `Studio could not generate code. Check the template "${error.templateName}".`
+        : 'Studio could not generate code. Check the input model and the generator configuration.');
     } finally {
       setGenerating(false);
     }

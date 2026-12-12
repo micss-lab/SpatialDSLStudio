@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
+import { ErrorSnackbar } from '../../components/common/ErrorSnackbar';
 import MetamodelManager from '../../components/metamodel/MetamodelManager';
 import { metamodelService } from '../../services/metamodel';
 
@@ -53,6 +54,7 @@ const warehouse = { id: 'mm-1', name: 'Warehouse', classes: [] } as any;
 const renderManager = () =>
   render(
     <MemoryRouter>
+      <ErrorSnackbar />
       <MetamodelManager />
     </MemoryRouter>
   );

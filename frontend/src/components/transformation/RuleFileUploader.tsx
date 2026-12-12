@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button, Box, Alert, CircularProgress } from '@mui/material';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
+import { reportImportError } from '../../services/common/error-notification.service';
 import { transformationService } from '../../services/transformation';
 
 interface RuleFileUploaderProps {
@@ -9,15 +10,14 @@ interface RuleFileUploaderProps {
 
 const RuleFileUploader: React.FC<RuleFileUploaderProps> = ({ onRulesImported }) => {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    event.target.value = '';
     setLoading(true);
-    setError(null);
     setSuccess(null);
 
     const reader = new FileReader();
@@ -35,10 +35,10 @@ const RuleFileUploader: React.FC<RuleFileUploaderProps> = ({ onRulesImported }) 
           // Call the callback to refresh rule lists in parent component
           onRulesImported();
         } else {
-          setError(result.error || 'Failed to import rules');
+          reportImportError('the rules', result.error);
         }
       } catch (err) {
-        setError(`Error parsing file: ${err instanceof Error ? err.message : String(err)}`);
+        reportImportError('the rules', err);
       } finally {
         setLoading(false);
       }
@@ -46,7 +46,7 @@ const RuleFileUploader: React.FC<RuleFileUploaderProps> = ({ onRulesImported }) 
 
     reader.onerror = () => {
       setLoading(false);
-      setError('Failed to read file');
+      reportImportError('the rules', reader.error);
     };
 
     reader.readAsText(file);
@@ -75,12 +75,6 @@ const RuleFileUploader: React.FC<RuleFileUploaderProps> = ({ onRulesImported }) 
           </Box>
         )}
       </Box>
-
-      {error && (
-        <Alert severity="error" sx={{ mt: 2 }}>
-          {error}
-        </Alert>
-      )}
 
       {success && (
         <Alert severity="success" sx={{ mt: 2 }}>

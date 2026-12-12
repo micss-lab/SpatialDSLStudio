@@ -1,3 +1,4 @@
+import { reportSaveError } from '../common/error-notification.service';
 import { Model } from '../../models/types';
 import { metamodelService } from '../metamodel';
 import { modelService } from '../model';
@@ -66,7 +67,7 @@ class TestingService {
         }
       }
     } catch (error) {
-      console.error('Error saving test cases to API:', error);
+      reportSaveError('the test cases', error);
     }
   }
 
@@ -97,7 +98,7 @@ class TestingService {
         }
       }
     } catch (error) {
-      console.error('Error syncing test case to API:', error);
+      reportSaveError('the test cases', error);
     }
   }
 

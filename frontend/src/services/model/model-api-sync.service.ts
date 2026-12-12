@@ -1,3 +1,4 @@
+import { reportSaveError } from '../common/error-notification.service';
 import { Model } from '../../models/types';
 import { apiClient, API_ENDPOINTS } from '../core';
 
@@ -71,10 +72,10 @@ export class ModelApiSyncService {
             await apiClient.post<Model>(API_ENDPOINTS.MODELS, saveData);
             this.syncedToDb.add(model.id);
           } catch (postError) {
-            console.error('Error saving model to API (POST fallback):', postError);
+            reportSaveError('the model', postError);
           }
         } else {
-          console.error('Error syncing model to API:', error);
+          reportSaveError('the model', error);
         }
       }
     };
@@ -96,7 +97,7 @@ export class ModelApiSyncService {
         await apiClient.post<Model>(API_ENDPOINTS.MODELS, saveData);
         this.syncedToDb.add(model.id);
       } catch (err) {
-        console.error('Error saving model to API:', err);
+        reportSaveError('the model', err);
       }
     })().finally(() => {
       if (this.pendingSaves.get(model.id) === savePromise) this.pendingSaves.delete(model.id);
