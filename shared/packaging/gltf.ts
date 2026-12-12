@@ -195,7 +195,9 @@ const polygonGeometry = (prim: ComposedPrim): Geometry => {
   const uvSets = textureCoordinates(prim, points.length, faceIndices.length).map(set => ({ ...set, values: [] as number[] }));
   let offset = 0;
   counts.forEach((count, faceIndex) => {
-    const face = faceIndices.slice(offset, offset + Number(count));
+    const faceStart = offset;
+    offset += Number(count);
+    const face = faceIndices.slice(faceStart, offset);
     for (let corner = 1; corner + 1 < face.length; corner += 1) {
       const corners = leftHanded ? [0, corner + 1, corner] : [0, corner, corner + 1];
       const triangle = corners.map(index => point(face[index]));
@@ -207,13 +209,12 @@ const polygonGeometry = (prim: ComposedPrim): Geometry => {
         geometry.normals.push(...normal.map(item => item / length));
         const faceCorner = corners[index];
         uvSets.forEach(set => {
-          const uv = set.read(face[faceCorner], offset + faceCorner, faceIndex);
+          const uv = set.read(face[faceCorner], faceStart + faceCorner, faceIndex);
           if (uv) set.values.push(...uv);
         });
       });
       geometry.indices.push(base, base + 1, base + 2);
     }
-    offset += Number(count);
   });
   if (offset !== faceIndices.length) throw new Error(`${prim.path} has faceVertexCounts that do not add up to its faceVertexIndices`);
   if (uvSets.length) {
