@@ -17,6 +17,7 @@ export interface UsdPropertySpec {
   name: string;
   typeName: string;
   relationship: boolean;
+  interpolation?: string;
   value?: UsdValue;
   timeSamples?: UsdTimeSample[];
   /** Targets of a relationship or of an attribute connection. */
@@ -281,7 +282,10 @@ class UsdaParser {
         }
       }
     }
-    if (this.isPunct('(')) this.parseMetadata();
+    if (this.isPunct('(')) {
+      const { interpolation } = this.parseMetadata();
+      if (typeof interpolation === 'string') property.interpolation = interpolation;
+    }
   }
 
   private pathsOf(value: UsdValue, name: string): string[] {
