@@ -111,12 +111,16 @@ and a runnable simulation, from one web tool.
   file, driven by the same robot controller over OPC UA, recording runs the
   twin loop and AR replay read.
 - Robots drive only on the modelled walkways. A walkway can be one-way and can
-  have a speed limit. The robot brain refuses a layout where a trip has no
-  route, and names the trip.
+  have a speed limit, and an area can be closed to robots. The robot brain
+  refuses a layout where a trip has no route, and names the trip. A spatial
+  rule finds such trips in Studio before a run, and the Visual Components
+  script applies the same walkway rules.
 - The Omniverse download carries the robot brain and the Isaac Sim bridge, so
   a run needs no clone of this repository.
 - Uploaded `.glb` models keep their materials and their PNG and JPEG textures
-  in the Omniverse scene and the iPhone AR file.
+  in the Omniverse scene and in the iPhone and Android AR files.
+- The twin loop analyses a run of any project from its Studio download, model
+  and metamodel, not only the bundled sample.
 
 ## What is missing, and why it matters
 
@@ -140,11 +144,8 @@ and a runnable simulation, from one web tool.
 | Aerial runtime dynamics | Elevated placement and kinematic drone output are implemented, but autonomous flight, pitch/roll, sensors, and 3D planning are not. | Keep these in a later aerial-runtime phase rather than overloading the ground robot contract. |
 | Real robot runtime validation | The production AMR has joint mappings and a differential-drive articulation layer. | Validate its physical behavior in Isaac Sim on supported NVIDIA hardware. |
 | Isaac Sim QA loop | Verified runs on real hardware/cloud with screenshots, checksums, and version records. | Manual QA the team runs; not automatable here. |
-| Visual Components runtime parity | Generated JADE configuration now consumes Controller/Task/Product entities and shares the OPC UA contract. | Load it against a supported Visual Components/WarehouseMAS installation. |
-| No-go areas and reachability checks | Walkway directions and speed limits are modelled; areas closed to robots and a check that every goal is reachable are not. | Issue #78. |
+| Visual Components runtime parity | Generated JADE configuration now consumes Controller/Task/Product entities, shares the OPC UA contract, and applies the walkway rules. | Load it against a supported Visual Components/WarehouseMAS installation. |
 | Modelled robot behaviour | The brain follows a fixed cycle (pickup, drop-off, charge). The model cannot change it, and `DispatchPolicy`, `Priority`, `CollisionThreshold` and `AvoidanceOffset` have no effect in Isaac Sim and Unity. | Issue #79: state machines and Petri nets, checked before a run and followed by the brain. |
-| Twin loop for any project | The twin loop analyses runs of the bundled sample only, so a user's own run cannot reach Simulation Results. | Accept the project's own download and model. |
-| Textures in the Android AR file | The `.glb` export keeps base colours only. | The `.usdz` and the Omniverse scene keep textures. |
 | Placement as part of the language | Every element can carry a 3D position, whether or not its class is physical. | A Placement setting (None, 2D or 3D) on each metaclass, then placement stored apart from the diagram layout. |
 
 ## Recent phases
@@ -279,15 +280,14 @@ December 9, 2026):
     by element ID, runs can be watched as a stream, the Brev walkthrough
     matches Isaac Sim 6.2, robots stay on the walkways, and the download
     carries the robot brain (PRs #72, #77, #80).
-32. **Walkway rules.** One-way walkways and speed limits completed December 10,
-    2026 (PR #81). No-go areas, a spatial rule that checks every goal is
-    reachable, and the same rules in the Visual Components script remain
-    (issue #78).
-33. **Textures of uploaded models, completed December 10, 2026** for the
-    Omniverse scene and the iPhone AR file (PR #82). The Android `.glb`
-    remains.
-34. **Twin loop for any project.** Analyse a run recorded from a user's own
-    project and model, not only the bundled sample.
+32. **Walkway rules, completed December 12, 2026.** One-way walkways and
+    speed limits (PR #81), no-go areas (PR #85), a spatial rule that checks
+    every goal is reachable (PR #88), and the same rules in the Visual
+    Components script (PR #89). Issue #78 is closed.
+33. **Textures of uploaded models, completed December 12, 2026** for the
+    Omniverse scene and the iPhone AR file (PR #82) and the Android `.glb`
+    (PR #87).
+34. **Twin loop for any project, completed December 12, 2026** (PR #86).
 35. **Robot behaviour models.** State machines and Petri nets in the
     warehouse language, one Petri net runtime and analysis for both (a state
     machine becomes a net with one token per robot), deadlock and
