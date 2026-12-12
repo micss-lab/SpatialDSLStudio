@@ -267,6 +267,28 @@ cd examples/omniverse-assets/warehouse_sim
 python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_observe
 ```
 
+## Check a Run in Studio
+
+Add `--observe-out observations.jsonl` when you start the bridge. Download the
+recording and keep the unzipped bundle that Isaac Sim ran. In Studio, export the
+model and metamodel used for that generation as JSON.
+
+Set up the [benchmark tools](../../benchmarks/README.md#prerequisites). From
+`benchmarks/`, run:
+
+```bash
+npm run twin-loop -- --observations observations.jsonl \
+  --bundle ./warehouse-bundle --model model.json --metamodel metamodel.json
+```
+
+If your generator uses different file names, use `--scene` and `--layout` to
+give their paths within the bundle. Pass the original generator configuration
+JSON file with `--configuration` to include the names of matching templates.
+
+In Studio, open the project and go to **Simulation Results**. Import
+`results/twin-loop/external/report.json` to see which elements moved and which
+spatial rules the run broke.
+
 ## Troubleshooting
 
 | What you see | Why | Fix |

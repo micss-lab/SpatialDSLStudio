@@ -7,6 +7,7 @@
     "fidelity:generate": "../backend/node_modules/.bin/ts-node --transpile-only --project ../backend/tsconfig.json fidelity-generate.ts",
     "fidelity": ".venv/bin/python fidelity.py",
     "twin-loop": "../backend/node_modules/.bin/ts-node --transpile-only --project ../backend/tsconfig.json twin-loop.ts",
+    "test:twin-loop": "../backend/node_modules/.bin/ts-node --transpile-only --project ../backend/tsconfig.json twin-loop.test.ts",
     "ar-package": "../backend/node_modules/.bin/ts-node --transpile-only --project ../backend/tsconfig.json ar-package.ts",
     "ar-replay": "../backend/node_modules/.bin/ts-node --transpile-only --project ../backend/tsconfig.json ar-replay.ts"
   }

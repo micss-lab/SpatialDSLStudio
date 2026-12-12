@@ -1,21 +1,15 @@
 /**
- * Twin loop on the Smart Warehouse example: generate the scene, run it, record
- * what happens, lift the observations back onto the model, and re-evaluate the
- * design-time spatial rules on what was observed.
- *
- *   npm run twin-loop                                   # four stand-in scenarios, self-checking
- *   npm run twin-loop -- --observations <log.jsonl>     # analyse a log recorded by the Isaac Sim bridge
- *
- * The stand-in scenarios need no simulator. A log recorded in Isaac Sim
- * (run_warehouse_sim.py --scene ... --observe-out ...) must come from the
- * bundle this script generates in results/twin-loop/bundle; the bundle
- * fingerprint in the log is checked against it.
+ * Check the Smart Warehouse scenarios or analyse a recording from a Studio bundle.
+ * Run npm run twin-loop -- --help for the input options.
  */
 import './lib/offline-env';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { CodeGenerationTemplate, Metamodel, Model } from '../shared/types';
+import { parseArgs } from 'util';
+import { CodeGenerationProject, Metamodel, Model } from '../shared/types';
+import type { GeneratedFile } from '../backend/src/services/pipeline/code-generation.engine';
 import { codeGenerationEngine } from '../backend/src/services/pipeline/code-generation.engine';
 import { contentHash } from '../backend/src/services/lifecycle/canonical';
 import {
@@ -32,13 +26,19 @@ const BUNDLE_FILES = [
   'warehouse_layout.usda', 'warehouse_assets.usda', 'warehouse_physics.usda', 'warehouse_simulation.usda',
   'warehouse_layout.json',
 ];
+const SCENE = 'warehouse_simulation.usda';
+const LAYOUT = 'warehouse_layout.json';
 const RACK_AISLE_RULE = '10000000-0000-4000-8000-000000000302';
 
-const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
-const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
-const model = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
-const omniverseProject = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json');
-const templates = omniverseProject.templates as CodeGenerationTemplate[];
+const readJson = <T>(filename: string): T => JSON.parse(fs.readFileSync(filename, 'utf8').replace(/^\uFEFF/, ''));
+const readSample = <T>(filename: string): T => readJson(path.join(repoRoot, filename));
+
+interface AnalysisInputs {
+  model: Model;
+  metamodel: Metamodel;
+  generatedFiles: GeneratedFileTrace[];
+  authored: ObservationLog;
+}
 
 interface Scenario {
   name: string;
@@ -118,25 +118,60 @@ const scenarios: Scenario[] = [
   },
 ];
 
-// Read a log given on the command line before the results folder is cleaned: it may live inside it.
-const externalIndex = process.argv.indexOf('--observations');
-const externalFile = externalIndex >= 0 ? path.resolve(process.argv[externalIndex + 1] || '') : undefined;
-const external = externalFile ? readObservationLog(externalFile) : undefined;
-
 const runPython = (args: string[]): void => {
   if (!fs.existsSync(python)) throw new Error(`Missing ${python}; see benchmarks/README.md for the venv setup`);
   execFileSync(python, args, { cwd: simDir, stdio: ['ignore', 'ignore', 'inherit'] });
 };
 
-const main = async (): Promise<void> => {
-  // Generate the bundle once; every scenario runs against the same generation.
-  const generated = await codeGenerationEngine.generate(model, metamodel, templates, { assets: omniverseProject.assets });
-  const generatedFiles: GeneratedFileTrace[] = generated.slice(0, templates.length).map((file, index) => ({
+const snapshot = (scene: string, layout: string, output: string): ObservationLog => {
+  runPython(['observe.py', 'snapshot', '--scene', scene, '--layout', layout, '--out', output]);
+  return readObservationLog(output);
+};
+
+const templateTrace = (generated: GeneratedFile[], configuration: CodeGenerationProject): GeneratedFileTrace[] =>
+  generated.slice(0, configuration.templates.length).map((file, index) => ({
     filename: file.filename,
     contentHash: file.contentHash,
-    templateId: templates[index].id,
-    templateName: templates[index].name,
+    templateId: configuration.templates[index].id,
+    templateName: configuration.templates[index].name,
   }));
+
+function assertMatchingBundle(name: string, authored: ObservationLog, observations: ObservationLog): void {
+  const { bundleFingerprint } = authored.header;
+  if (bundleFingerprint && observations.header.bundleFingerprint === bundleFingerprint) return;
+  const expected = authored.header.bundleFiles || {};
+  const recorded = observations.header.bundleFiles || {};
+  const differing = [...new Set([...Object.keys(expected), ...Object.keys(recorded)])]
+    .filter(file => expected[file] !== recorded[file]);
+  const unknown = observations.header.bundleFingerprint ? 'unknown' : 'unknown (the log carries no bundle fingerprint)';
+  throw new Error(`${name}: the log was recorded against a different generation of the model; `
+    + `generated files that differ: ${differing.join(', ') || unknown}`);
+}
+
+function analyse(name: string, title: string, inputs: AnalysisInputs, observations: ObservationLog): TwinReport {
+  const { model, metamodel, authored } = inputs;
+  assertMatchingBundle(name, authored, observations);
+  const { report, reconciledModel } = analyzeRun({
+    ...inputs, modelHash: contentHash(model), metamodelHash: contentHash(metamodel), observations,
+  });
+  const directory = path.join(outDir, name);
+  fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(path.join(directory, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+  fs.writeFileSync(path.join(directory, 'report.md'), renderReport(title, report));
+  const reconciledPath = path.join(directory, 'reconciled-model.json');
+  if (report.reconciliation.patch.length > 0) {
+    fs.writeFileSync(reconciledPath, `${JSON.stringify(reconciledModel, null, 2)}\n`);
+  } else {
+    fs.rmSync(reconciledPath, { force: true });
+  }
+  return report;
+}
+
+async function generateSample(): Promise<AnalysisInputs> {
+  const metamodel = readSample<Metamodel>('frontend/src/examples/data/smart-warehouse-metamodel.json');
+  const model = readSample<Model>('frontend/src/examples/data/smart-warehouse-model.json');
+  const configuration = readSample<CodeGenerationProject>('examples/codegen-projects/smart-warehouse-omniverse-project.json');
+  const generated = await codeGenerationEngine.generate(model, metamodel, configuration.templates, { assets: configuration.assets });
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(bundleDir, { recursive: true });
   BUNDLE_FILES.forEach(name => {
@@ -148,44 +183,72 @@ const main = async (): Promise<void> => {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, file.kind === 'packed' ? Buffer.from(file.content, 'base64') : file.content);
   });
-  const layoutPath = path.join(bundleDir, 'warehouse_layout.json');
-  const authoredPath = path.join(bundleDir, 'authored.jsonl');
-  runPython([
-    'observe.py', 'snapshot', '--scene', path.join(bundleDir, 'warehouse_simulation.usda'), '--layout', layoutPath,
-    '--out', authoredPath,
-  ]);
-  const authored = readObservationLog(authoredPath);
-  const bundleFingerprint = authored.header.bundleFingerprint;
-
-  const analyse = (name: string, title: string, observations: ObservationLog): TwinReport => {
-    if (!bundleFingerprint || observations.header.bundleFingerprint !== bundleFingerprint) {
-      const expected = authored.header.bundleFiles || {};
-      const recorded = observations.header.bundleFiles || {};
-      const differing = [...new Set([...Object.keys(expected), ...Object.keys(recorded)])]
-        .filter(file => expected[file] !== recorded[file]);
-      throw new Error(`${name}: the log was recorded against a different generation of the model; `
-        + `generated files that differ: ${differing.join(', ') || 'unknown (the log carries no bundle fingerprint)'}`);
-    }
-    const { report, reconciledModel } = analyzeRun({
-      model, metamodel, modelHash: contentHash(model), metamodelHash: contentHash(metamodel),
-      generatedFiles, authored, observations,
-    });
-    const directory = path.join(outDir, name);
-    fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(path.join(directory, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
-    fs.writeFileSync(path.join(directory, 'report.md'), renderReport(title, report));
-    if (report.reconciliation.patch.length > 0) {
-      fs.writeFileSync(path.join(directory, 'reconciled-model.json'), `${JSON.stringify(reconciledModel, null, 2)}\n`);
-    }
-    return report;
+  return {
+    model, metamodel, generatedFiles: templateTrace(generated, configuration),
+    authored: snapshot(path.join(bundleDir, SCENE), path.join(bundleDir, LAYOUT), path.join(bundleDir, 'authored.jsonl')),
   };
+}
 
-  if (externalFile && external) {
-    const report = analyse('external', path.basename(externalFile), external);
-    process.stdout.write(`${renderReport(path.basename(externalFile), report)}\nReport written to ${path.join(outDir, 'external')}\n`);
-    process.exit(0);
+const options = {
+  observations: { type: 'string' },
+  bundle: { type: 'string' },
+  model: { type: 'string' },
+  metamodel: { type: 'string' },
+  configuration: { type: 'string' },
+  scene: { type: 'string' },
+  layout: { type: 'string' },
+  help: { type: 'boolean', short: 'h' },
+} as const;
+
+async function readBundleInputs(args: {
+  bundle: string; model: string; metamodel: string; configuration?: string; scene?: string; layout?: string;
+}, observations: ObservationLog): Promise<AnalysisInputs> {
+  const model = readJson<Model>(args.model);
+  const metamodel = readJson<Metamodel>(args.metamodel);
+  if (!model?.id || !Array.isArray(model.elements)) throw new Error('Choose a model JSON export from Studio for --model.');
+  if (!metamodel?.id || !Array.isArray(metamodel.classes)) throw new Error('Choose a metamodel JSON export from Studio for --metamodel.');
+  if ((model.conformsTo || model.metamodelId) !== metamodel.id) {
+    throw new Error(`Model "${model.name}" does not conform to metamodel "${metamodel.name}".`);
   }
+  const bundle = path.resolve(args.bundle);
+  const bundleFile = (filename: string): string => {
+    const file = path.resolve(bundle, filename);
+    if (!file.startsWith(bundle + path.sep)) throw new Error(`Choose a file inside the bundle: ${filename}`);
+    return file;
+  };
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'spatialdsl-twin-'));
+  let authored: ObservationLog;
+  try {
+    authored = snapshot(bundleFile(args.scene ?? SCENE), bundleFile(args.layout ?? LAYOUT), path.join(temporary, 'authored.jsonl'));
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+  assertMatchingBundle('external', authored, observations);
 
+  let generatedFiles: GeneratedFileTrace[] = [];
+  if (args.configuration) {
+    const configuration = readJson<CodeGenerationProject>(args.configuration);
+    if (!Array.isArray(configuration?.templates)) {
+      throw new Error('Choose a generator configuration JSON file with templates for --configuration.');
+    }
+    const templates = configuration.templates.map(template => ({ ...template, packages: undefined }));
+    try {
+      const generated = await codeGenerationEngine.generate(model, metamodel, templates, { assets: configuration.assets });
+      generatedFiles = templateTrace(generated, configuration).filter((trace, index) => {
+        const filename = bundleFile(trace.filename);
+        return fs.existsSync(filename) && fs.statSync(filename).isFile()
+          && Buffer.from(generated[index].content).equals(fs.readFileSync(filename));
+      });
+    } catch (error) {
+      process.stderr.write(`Could not match the generator templates: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
+  }
+  return { model, metamodel, authored, generatedFiles };
+}
+
+function runScenarios(inputs: AnalysisInputs): void {
+  const layoutPath = path.join(bundleDir, LAYOUT);
+  const authoredPath = path.join(bundleDir, 'authored.jsonl');
   const started = Date.now();
   const rows = scenarios.map(scenario => {
     const directory = path.join(outDir, scenario.name);
@@ -195,7 +258,7 @@ const main = async (): Promise<void> => {
       'run_standin_sim.py', '--layout', layoutPath, '--authored', authoredPath, '--observe-out', observationsPath,
       ...scenario.disturbances.flatMap(disturbance => ['--disturb', disturbance]),
     ]);
-    const report = analyse(scenario.name, scenario.name, readObservationLog(observationsPath));
+    const report = analyse(scenario.name, scenario.name, inputs, readObservationLog(observationsPath));
     return { scenario, report, failures: scenario.check(report) };
   });
 
@@ -212,7 +275,7 @@ const main = async (): Promise<void> => {
     tracedElements: rows[0].report.provenance.observation.tracedElements,
     samplesPerRun: rows[0].report.provenance.observation.samples,
     modelHash: rows[0].report.provenance.modelHash,
-    bundleFingerprint,
+    bundleFingerprint: inputs.authored.header.bundleFingerprint,
     seconds: Math.round((Date.now() - started) / 100) / 10,
   };
   fs.writeFileSync(path.join(resultsDir, 'twin-loop.json'), `${JSON.stringify(summary, null, 2)}\n`);
@@ -234,8 +297,40 @@ const main = async (): Promise<void> => {
   ];
   fs.writeFileSync(path.join(resultsDir, 'twin-loop.md'), lines.join('\n'));
   process.stdout.write(`${lines.join('\n')}\n`);
-  process.exit(summary.scenarios.every(row => row.passed) ? 0 : 1);
-};
+  process.exitCode = summary.scenarios.every(row => row.passed) ? 0 : 1;
+}
+
+async function main(): Promise<void> {
+  const { values: args } = parseArgs({ options });
+  if (args.help) {
+    process.stdout.write(
+      'npm run twin-loop\n'
+      + 'npm run twin-loop -- --observations <log.jsonl>\n'
+      + 'npm run twin-loop -- --observations <log.jsonl> --bundle <folder> --model <model.json> --metamodel <metamodel.json>\n'
+      + '  Optional with --bundle: --configuration <configuration.json> --scene <scene.usda> --layout <layout.json>\n',
+    );
+    return;
+  }
+  const { observations: log, bundle, model, metamodel } = args;
+  if (bundle !== undefined || model !== undefined || metamodel !== undefined || args.configuration || args.scene || args.layout) {
+    if (!log || !bundle || !model || !metamodel) {
+      throw new Error('Supply --observations, --bundle, --model and --metamodel together for a Studio run.');
+    }
+  }
+  if (log === undefined) {
+    runScenarios(await generateSample());
+    return;
+  }
+  if (!log) throw new Error('Supply a recording path for --observations.');
+  // The default run can replace its results folder, which may contain this recording.
+  const observations = readObservationLog(log);
+  const inputs = bundle && model && metamodel
+    ? await readBundleInputs({ ...args, bundle, model, metamodel }, observations)
+    : await generateSample();
+  const name = path.basename(log);
+  const report = analyse('external', name, inputs, observations);
+  process.stdout.write(`${renderReport(name, report)}\nReport written to ${path.join(outDir, 'external')}\n`);
+}
 
 main().catch(error => {
   console.error(error);

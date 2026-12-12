@@ -1,11 +1,29 @@
 import { concatBytes, utf8Encode } from './bytes';
+import { resolveAssetPath } from './paths';
 import { ComposedPrim, ComposedStage, findPrim } from './usd-stage';
 import { Matrix4, axisRotationMatrix, decomposeTrs, identityMatrix, localTransform, multiplyMatrices, propertyValueAt, scaleMatrix, transformSampleTimes } from './usd-xform';
 import { UsdValue } from './usda';
 
 type Shape = 'cube' | 'sphere' | 'cylinder' | 'cone';
 
-interface Geometry { positions: number[]; normals: number[]; indices: number[] }
+interface Geometry {
+  positions: number[];
+  normals: number[];
+  indices: number[];
+  texCoords?: Record<string, number[]>;
+}
+
+interface TextureInfo { index: number; texCoord?: number }
+
+interface SurfaceTexture {
+  path: string;
+  channel: string;
+  texCoord: number;
+  wrapS: number;
+  wrapT: number;
+  scale: number[];
+  bias: number[];
+}
 
 interface MaterialFactors {
   baseColor: [number, number, number, number];
@@ -13,6 +31,13 @@ interface MaterialFactors {
   roughness: number;
   emissive: [number, number, number];
   doubleSided: boolean;
+  baseColorTexture?: TextureInfo;
+  metallicRoughnessTexture?: TextureInfo;
+  emissiveTexture?: TextureInfo;
+  normalTexture?: TextureInfo;
+  occlusionTexture?: TextureInfo & { strength?: number };
+  alphaCutoff?: number;
+  alphaBlend?: boolean;
 }
 
 interface GltfNode {
@@ -122,6 +147,32 @@ const GEOMETRY: Record<Shape, () => Geometry> = {
 };
 
 const cross = (a: number[], b: number[]): number[] => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a: number[], b: number[]): number => a.reduce((sum, entry, index) => sum + entry * b[index], 0);
+
+const textureCoordinates = (prim: ComposedPrim, pointCount: number, cornerCount: number) => (
+  Object.values(prim.properties).flatMap(property => {
+    const { name, typeName, interpolation } = property;
+    if (!name.startsWith('primvars:') || !['texCoord2f[]', 'float2[]'].includes(typeName)) return [];
+    const values = propertyValueAt(property);
+    if (!Array.isArray(values) || !values.length) return [];
+    const indices = propertyValueAt(prim.properties[`${name}:indices`]);
+    const indexed = Array.isArray(indices);
+    const count = indexed ? indices.length : values.length;
+    const mode = interpolation || (count === pointCount ? 'vertex' : count === cornerCount ? 'faceVarying' : 'constant');
+    return [{
+      name: name.slice('primvars:'.length),
+      read: (point: UsdValue, corner: number, face: number): number[] | undefined => {
+        const slot = mode === 'faceVarying' ? corner : mode === 'uniform' ? face
+          : mode === 'vertex' || mode === 'varying' ? point : 0;
+        if (typeof slot !== 'number') return undefined;
+        const index = indexed ? indices[slot] : slot;
+        const uv = typeof index === 'number' ? values[index] : undefined;
+        if (!Array.isArray(uv) || typeof uv[0] !== 'number' || typeof uv[1] !== 'number') return undefined;
+        return [uv[0], 1 - uv[1]];
+      },
+    }];
+  })
+);
 
 /** A polygon mesh as flat-shaded triangles: each face is split into a fan and keeps its own normal. */
 const polygonGeometry = (prim: ComposedPrim): Geometry => {
@@ -141,25 +192,92 @@ const polygonGeometry = (prim: ComposedPrim): Geometry => {
   };
   const leftHanded = value('orientation') === 'leftHanded';
   const geometry: Geometry = { positions: [], normals: [], indices: [] };
+  const uvSets = textureCoordinates(prim, points.length, faceIndices.length).map(set => ({ ...set, values: [] as number[] }));
   let offset = 0;
-  counts.forEach(count => {
+  counts.forEach((count, faceIndex) => {
     const face = faceIndices.slice(offset, offset + Number(count));
-    offset += Number(count);
     for (let corner = 1; corner + 1 < face.length; corner += 1) {
-      const triangle = (leftHanded ? [face[0], face[corner + 1], face[corner]] : [face[0], face[corner], face[corner + 1]]).map(point);
+      const corners = leftHanded ? [0, corner + 1, corner] : [0, corner, corner + 1];
+      const triangle = corners.map(index => point(face[index]));
       const normal = cross(triangle[1].map((item, axis) => item - triangle[0][axis]), triangle[2].map((item, axis) => item - triangle[0][axis]));
       const length = Math.hypot(...normal) || 1;
       const base = geometry.positions.length / 3;
-      triangle.forEach(vertex => {
+      triangle.forEach((vertex, index) => {
         geometry.positions.push(...vertex.slice(0, 3));
         geometry.normals.push(...normal.map(item => item / length));
+        const faceCorner = corners[index];
+        uvSets.forEach(set => {
+          const uv = set.read(face[faceCorner], offset + faceCorner, faceIndex);
+          if (uv) set.values.push(...uv);
+        });
       });
       geometry.indices.push(base, base + 1, base + 2);
     }
+    offset += Number(count);
   });
   if (offset !== faceIndices.length) throw new Error(`${prim.path} has faceVertexCounts that do not add up to its faceVertexIndices`);
+  if (uvSets.length) {
+    geometry.texCoords = Object.fromEntries(uvSets
+      .filter(set => set.values.length === geometry.positions.length / 3 * 2)
+      .map(set => [set.name, set.values]));
+  }
   return geometry;
 };
+
+function vertexTangents(geometry: Geometry, uv: number[]): number[] {
+  const tangents: number[] = [];
+  for (let a = 0; a < geometry.positions.length / 3; a += 3) {
+    const normal = geometry.normals.slice(a * 3, a * 3 + 3);
+    const edge = (vertex: number) => geometry.positions.slice(vertex * 3, vertex * 3 + 3)
+      .map((value, axis) => value - geometry.positions[a * 3 + axis]);
+    const ab = edge(a + 1), ac = edge(a + 2);
+    const [u1, v1, u2, v2] = uv.slice((a + 1) * 2, (a + 3) * 2).map((value, index) => value - uv[a * 2 + index % 2]);
+    const determinant = u1 * v2 - u2 * v1;
+    const tangent = Math.abs(determinant) > 1e-12
+      ? ab.map((value, axis) => (v2 * value - v1 * ac[axis]) / determinant)
+      : cross(normal, Math.abs(normal[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]);
+    const bitangent = ac.map((value, axis) => u1 * value - u2 * ab[axis]);
+    const length = Math.hypot(...tangent) || 1;
+    const unit = tangent.map(value => value / length);
+    const sign = dot(cross(normal, unit), bitangent) * determinant < 0 ? -1 : 1;
+    tangents.push(...unit, sign, ...unit, sign, ...unit, sign);
+  }
+  return tangents;
+}
+
+const wrapMode = (value: UsdValue | undefined): number => (
+  value === 'clamp' ? 33071 : value === 'mirror' ? 33648 : 10497
+);
+
+const vector4 = (value: UsdValue | undefined, fallback: number[]): number[] => (
+  Array.isArray(value) && value.length === 4 && value.every(item => typeof item === 'number') ? value as number[] : fallback
+);
+
+function surfaceTexture(stage: ComposedStage, shader: ComposedPrim, input: string, uvSets: string[]): SurfaceTexture | undefined {
+  const connected = shader.properties[`inputs:${input}`]?.targets?.[0];
+  if (!connected || !uvSets.length) return undefined;
+  const [path, channel] = connected.split('.');
+  const texture = findPrim(stage, path);
+  if (!texture || propertyValueAt(texture.properties['info:id']) !== 'UsdUVTexture') return undefined;
+  const file = texture.properties['inputs:file'];
+  const asset = propertyValueAt(file);
+  if (!asset || typeof asset !== 'object' || Array.isArray(asset) || asset.kind !== 'asset') return undefined;
+  const readerPath = texture.properties['inputs:st']?.targets?.[0]?.split('.')[0];
+  const reader = readerPath ? findPrim(stage, readerPath) : undefined;
+  const varname = propertyValueAt(reader?.properties['inputs:varname']);
+  const texCoord = uvSets.indexOf(typeof varname === 'string' ? varname : 'st');
+  if (texCoord < 0) return undefined;
+  const property = (name: string) => propertyValueAt(texture.properties[`inputs:${name}`]);
+  return {
+    path: resolveAssetPath(file.sourceLayer || stage.rootLayer.path, asset.asset),
+    channel, texCoord, wrapS: wrapMode(property('wrapS')), wrapT: wrapMode(property('wrapT')),
+    scale: vector4(property('scale'), [1, 1, 1, 1]), bias: vector4(property('bias'), [0, 0, 0, 0]),
+  };
+}
+
+const sameTexture = (first: SurfaceTexture, second: SurfaceTexture): boolean => (
+  first.path === second.path && first.texCoord === second.texCoord && first.wrapS === second.wrapS && first.wrapT === second.wrapT
+);
 
 const numberOr = (value: UsdValue | undefined, fallback: number): number => (
   typeof value === 'number' && Number.isFinite(value) ? value : fallback
@@ -215,17 +333,25 @@ const metadataString = (value: UsdValue | undefined, key: string): string | unde
  * UsdPreviewSurface or display colours become glTF materials. A Z-up stage is
  * turned to glTF's Y-up at the root.
  */
-export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array => {
+export const stageToGlb = (
+  stage: ComposedStage, generator: string, packageFiles: ReadonlyMap<string, Uint8Array> = new Map()
+): Uint8Array => {
   const nodes: GltfNode[] = [];
   const meshes: Array<{ name: string; primitives: Array<{ attributes: Record<string, number>; indices: number; material: number }> }> = [];
   const materials: Array<Record<string, unknown>> = [];
   const accessors: Array<Record<string, unknown>> = [];
   const bufferViews: Array<Record<string, unknown>> = [];
+  const images: Array<{ bufferView: number; mimeType: 'image/png' | 'image/jpeg' }> = [];
+  const textures: Array<{ source: number; sampler: number }> = [];
+  const samplers: Array<{ wrapS: number; wrapT: number }> = [];
   const binary: Uint8Array[] = [];
   let binaryLength = 0;
   const materialIndex = new Map<string, number>();
   const meshIndex = new Map<string, number>();
-  const geometryAccessors = new Map<string, { position: number; normal: number; indices: number }>();
+  const imageIndex = new Map<string, number>();
+  const samplerIndex = new Map<string, number>();
+  const textureIndex = new Map<string, number>();
+  const geometryAccessors = new Map<string, { attributes: Record<string, number>; indices: number }>();
 
   const addView = (bytes: Uint8Array, target?: number): number => {
     const padding = (4 - (binaryLength % 4)) % 4;
@@ -239,22 +365,69 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
     return bufferViews.length - 1;
   };
 
-  const accessorsFor = (key: string, build: () => Geometry) => {
+  const textureFor = (map: SurfaceTexture | undefined): TextureInfo | undefined => {
+    if (!map) return undefined;
+    const bytes = packageFiles.get(map.path);
+    if (!bytes) return undefined;
+    const mimeType = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 ? 'image/png'
+      : bytes[0] === 0xff && bytes[1] === 0xd8 ? 'image/jpeg' : undefined;
+    if (!mimeType) return undefined;
+    let source = imageIndex.get(map.path);
+    if (source === undefined) {
+      source = images.length;
+      imageIndex.set(map.path, source);
+      images.push({ bufferView: addView(bytes), mimeType });
+    }
+    const samplerKey = `${map.wrapS}:${map.wrapT}`;
+    let sampler = samplerIndex.get(samplerKey);
+    if (sampler === undefined) {
+      sampler = samplers.length;
+      samplerIndex.set(samplerKey, sampler);
+      samplers.push({ wrapS: map.wrapS, wrapT: map.wrapT });
+    }
+    const key = `${source}:${sampler}`;
+    let index = textureIndex.get(key);
+    if (index === undefined) {
+      index = textures.length;
+      textureIndex.set(key, index);
+      textures.push({ source, sampler });
+    }
+    return { index, ...(map.texCoord > 0 ? { texCoord: map.texCoord } : {}) };
+  };
+
+  const accessorsFor = (key: string, build: () => Geometry, tangentSet?: number) => {
     let found = geometryAccessors.get(key);
     if (!found) {
       const geometry = build();
       const positions = Float32Array.from(geometry.positions);
-      const min = [0, 1, 2].map(axis => Math.min(...Array.from(positions).filter((_, index) => index % 3 === axis)));
-      const max = [0, 1, 2].map(axis => Math.max(...Array.from(positions).filter((_, index) => index % 3 === axis)));
+      const min = [Infinity, Infinity, Infinity];
+      const max = [-Infinity, -Infinity, -Infinity];
+      positions.forEach((value, index) => {
+        const axis = index % 3;
+        min[axis] = Math.min(min[axis], value);
+        max[axis] = Math.max(max[axis], value);
+      });
       const vertexCount = positions.length / 3;
       accessors.push({ bufferView: addView(new Uint8Array(positions.buffer), 34962), componentType: 5126, count: vertexCount, type: 'VEC3', min, max });
       const position = accessors.length - 1;
       accessors.push({ bufferView: addView(new Uint8Array(Float32Array.from(geometry.normals).buffer), 34962), componentType: 5126, count: vertexCount, type: 'VEC3' });
       const normal = accessors.length - 1;
+      const attributes: Record<string, number> = { POSITION: position, NORMAL: normal };
+      const uvSets = Object.values(geometry.texCoords || {});
+      uvSets.forEach((uv, index) => {
+        const data = Float32Array.from(uv);
+        attributes[`TEXCOORD_${index}`] = accessors.length;
+        accessors.push({ bufferView: addView(new Uint8Array(data.buffer), 34962), componentType: 5126, count: vertexCount, type: 'VEC2' });
+      });
+      if (tangentSet !== undefined) {
+        const data = Float32Array.from(vertexTangents(geometry, uvSets[tangentSet]));
+        attributes.TANGENT = accessors.length;
+        accessors.push({ bufferView: addView(new Uint8Array(data.buffer), 34962), componentType: 5126, count: vertexCount, type: 'VEC4' });
+      }
       const wide = vertexCount > 0xffff;
       const indexBytes = new Uint8Array((wide ? Uint32Array : Uint16Array).from(geometry.indices).buffer);
       accessors.push({ bufferView: addView(indexBytes, 34963), componentType: wide ? 5125 : 5123, count: geometry.indices.length, type: 'SCALAR' });
-      found = { position, normal, indices: accessors.length - 1 };
+      found = { attributes, indices: accessors.length - 1 };
       geometryAccessors.set(key, found);
     }
     return found;
@@ -266,12 +439,18 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
       baseColorFactor: factors.baseColor.map(round),
       metallicFactor: round(factors.metallic),
       roughnessFactor: round(factors.roughness),
+      ...(factors.baseColorTexture ? { baseColorTexture: factors.baseColorTexture } : {}),
+      ...(factors.metallicRoughnessTexture ? { metallicRoughnessTexture: factors.metallicRoughnessTexture } : {}),
     };
     const emissive = factors.emissive.map(round);
     const material: Record<string, unknown> = {
       pbrMetallicRoughness: pbr,
       ...(emissive.some(value => value > 0) ? { emissiveFactor: emissive } : {}),
-      ...(factors.baseColor[3] < 1 ? { alphaMode: 'BLEND' } : {}),
+      ...(factors.alphaCutoff !== undefined ? { alphaMode: 'MASK', alphaCutoff: factors.alphaCutoff }
+        : factors.alphaBlend || factors.baseColor[3] < 1 ? { alphaMode: 'BLEND' } : {}),
+      ...(factors.normalTexture ? { normalTexture: factors.normalTexture } : {}),
+      ...(factors.occlusionTexture ? { occlusionTexture: factors.occlusionTexture } : {}),
+      ...(factors.emissiveTexture ? { emissiveTexture: factors.emissiveTexture } : {}),
       ...(factors.doubleSided ? { doubleSided: true } : {}),
     };
     const key = JSON.stringify(material);
@@ -284,7 +463,7 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
     return index;
   };
 
-  const surfaceFactors = (prim: ComposedPrim, bindingPath: string | undefined): MaterialFactors => {
+  const surfaceFactors = (prim: ComposedPrim, bindingPath: string | undefined, uvSets: string[]): MaterialFactors => {
     const display = colorOf(propertyValueAt(prim.properties['primvars:displayColor'])) || DEFAULT_COLOR;
     const doubleSided = propertyValueAt(prim.properties.doubleSided) === true;
     const fallback: MaterialFactors = { baseColor: [...display, 1], metallic: 0, roughness: 0.5, emissive: [0, 0, 0], doubleSided };
@@ -296,24 +475,50 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
       : material.children.find(child => propertyValueAt(child.properties['info:id']) === 'UsdPreviewSurface');
     if (!shader || propertyValueAt(shader.properties['info:id']) !== 'UsdPreviewSurface') return fallback;
     const input = (name: string) => propertyValueAt(shader.properties[`inputs:${name}`]);
+    const map = (name: string) => surfaceTexture(stage, shader, name, uvSets);
+    const base = map('diffuseColor');
+    const opacity = map('opacity');
+    const metallic = map('metallic');
+    const roughness = map('roughness');
+    const emission = map('emissiveColor');
+    const normal = map('normal');
+    const occlusion = map('occlusion');
+    const baseColorTexture = base?.channel === 'outputs:rgb' ? textureFor(base) : undefined;
+    const hasAlpha = !!(baseColorTexture && base && opacity?.channel === 'outputs:a' && sameTexture(base, opacity));
+    const metallicRoughnessTexture = metallic?.channel === 'outputs:b' && roughness?.channel === 'outputs:g'
+      && sameTexture(metallic, roughness) ? textureFor(metallic) : undefined;
+    const emissiveTexture = emission?.channel === 'outputs:rgb' ? textureFor(emission) : undefined;
+    const normalTexture = normal?.channel === 'outputs:rgb' ? textureFor(normal) : undefined;
+    const strength = occlusion?.scale[0] ?? 1;
+    const occlusionMap = occlusion?.channel === 'outputs:r' && Math.abs(occlusion.bias[0] + strength - 1) < 1e-6
+      ? textureFor(occlusion) : undefined;
+    const alphaCutoff = numberOr(input('opacityThreshold'), 0);
+    const diffuse = colorOf(baseColorTexture ? base?.scale : input('diffuseColor')) || [0.18, 0.18, 0.18] as const;
     return {
-      baseColor: [...(colorOf(input('diffuseColor')) || [0.18, 0.18, 0.18]), numberOr(input('opacity'), 1)],
-      metallic: numberOr(input('metallic'), 0),
-      roughness: numberOr(input('roughness'), 0.5),
-      emissive: colorOf(input('emissiveColor')) || [0, 0, 0],
+      baseColor: [...diffuse, hasAlpha && opacity ? opacity.scale[3] : numberOr(input('opacity'), 1)],
+      metallic: metallicRoughnessTexture && metallic ? metallic.scale[2] : numberOr(input('metallic'), 0),
+      roughness: metallicRoughnessTexture && roughness ? roughness.scale[1] : numberOr(input('roughness'), 0.5),
+      emissive: colorOf(emissiveTexture ? emission?.scale : input('emissiveColor')) || [0, 0, 0],
       doubleSided,
+      baseColorTexture, metallicRoughnessTexture, emissiveTexture, normalTexture,
+      occlusionTexture: occlusionMap ? { ...occlusionMap, ...(strength !== 1 ? { strength } : {}) } : undefined,
+      alphaCutoff: alphaCutoff > 0 ? alphaCutoff : undefined,
+      alphaBlend: hasAlpha,
     };
   };
 
-  const meshFor = (geometryKey: string, build: () => Geometry, material: number): number => {
+  const meshFor = (geometryKey: string, build: () => Geometry, factors: MaterialFactors): number => {
+    const material = materialFor(factors);
+    const tangentSet = factors.normalTexture ? factors.normalTexture.texCoord || 0 : undefined;
     const key = `${geometryKey}:${material}`;
     let index = meshIndex.get(key);
     if (index === undefined) {
-      const geometry = accessorsFor(geometryKey, build);
+      const accessorKey = tangentSet === undefined ? geometryKey : `${geometryKey}:tangent:${tangentSet}`;
+      const geometry = accessorsFor(accessorKey, build, tangentSet);
       index = meshes.length;
       meshes.push({
         name: `${geometryKey.startsWith('mesh:') ? 'mesh' : geometryKey}${material}`,
-        primitives: [{ attributes: { POSITION: geometry.position, NORMAL: geometry.normal }, indices: geometry.indices, material }],
+        primitives: [{ ...geometry, material }],
       });
       meshIndex.set(key, index);
     }
@@ -352,13 +557,12 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
       if (children.length === 0) return undefined;
       return withMotion(addNode({ name: prim.name, ...trsFields(local, prim.path), children }));
     }
-    const material = materialFor(surfaceFactors(prim, binding));
     let mesh: number;
     if (shape) {
-      mesh = meshFor(shape, GEOMETRY[shape], material);
+      mesh = meshFor(shape, GEOMETRY[shape], surfaceFactors(prim, binding, []));
     } else {
       const geometry = polygonGeometry(prim);
-      mesh = meshFor(`mesh:${JSON.stringify(geometry)}`, () => geometry, material);
+      mesh = meshFor(`mesh:${JSON.stringify(geometry)}`, () => geometry, surfaceFactors(prim, binding, Object.keys(geometry.texCoords || {})));
     }
     const ownMatrix = shape ? shapeMatrix(prim, shape) : identityMatrix();
     const shaped = multiplyMatrices(local, ownMatrix);
@@ -439,6 +643,7 @@ export const stageToGlb = (stage: ComposedStage, generator: string): Uint8Array 
     scenes: [{ name: stage.defaultPrim || 'Scene', nodes: [stageRoot] }],
     nodes,
     ...(meshes.length ? { meshes, materials } : {}),
+    ...(textures.length ? { textures, images, samplers } : {}),
     ...(animation ? { animations: [animation] } : {}),
     ...(binaryLength ? { accessors, bufferViews, buffers: [{ byteLength: binaryLength }] } : {}),
   };
