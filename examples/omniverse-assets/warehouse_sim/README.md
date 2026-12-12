@@ -21,7 +21,7 @@ simulator over OPC UA.
   in degrees. The `walkways` group lists the pathway areas. If the layout has
   walkways, the brain plans and avoids on them only. It refuses to start if a
   robot, pickup, drop-off or charger is not on a walkway. Without walkways, the
-  whole floor is drivable.
+  brain can use the floor outside no-go areas.
 
 Inspection drones are rendered at their modeled X/Y/Z/yaw pose and receive a
 kinematic rigid body so gravity does not move them. They are intentionally absent
@@ -97,8 +97,14 @@ Each walkway can carry two traffic rules from the model:
   enters the walkway and keeps the limit inside it. Where walkways overlap, the
   lowest limit and every one-way rule apply.
 
-If a robot, pickup, drop-off or charger cannot reach the next place it must go
-without breaking a one-way rule, the brain refuses to start and names the trip.
+A `NoGoArea` marks a part of the floor that robots must avoid. The layout lists
+these areas in `noGoAreas`. New layouts give all positions and sizes in metres.
+The brain still reads earlier layouts with positions and sizes in millimetres.
+It blocks each grid cell that touches a closed area and keeps the robot's radius
+clear of it. The red marking has no collider or rigid body.
+
+If a trip cannot keep the walkway directions and avoid closed areas, the brain
+refuses to start and names the trip.
 
 ## Run it
 

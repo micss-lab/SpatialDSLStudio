@@ -19,7 +19,7 @@ namespace SpatialDsl.Warehouse.Tests
         {
             var layout = Sample.Layout;
 
-            Assert.That(layout.Elements, Has.Count.EqualTo(30));
+            Assert.That(layout.Elements, Has.Count.EqualTo(31));
             Assert.That(layout.Elements.Select(element => element.Id), Is.All.Not.Empty);
             Assert.That(layout.Robots.Select(robot => robot.Name), Is.EqualTo(new[] { "Mobile Robot Resource", "Mobile Robot Resource #2" }));
             Assert.That(layout.Elements.Count(element => element.Group == "walkways"), Is.EqualTo(18));
@@ -28,6 +28,21 @@ namespace SpatialDsl.Warehouse.Tests
             Assert.That(drone.ReferenceZ, Is.EqualTo(4.5).Within(1e-9));
             var rack = layout.Elements.First(element => element.Asset == "warehouse-kit/storage_rack.usda");
             Assert.That(rack.ReferenceZ, Is.EqualTo(rack.Z + rack.Height / 2).Within(1e-9));
+        }
+
+        [Test]
+        public void DrawsTheNoGoAreaWithoutACollider()
+        {
+            root = new GameObject("Warehouse");
+            var layout = Sample.Layout;
+            var area = layout.Elements.Single(element => element.Group == "noGoAreas");
+            var placed = WarehouseBuilder.Build(layout, Sample.Kit, root.transform);
+            var marking = placed.Single(element => element.ElementId == area.Id);
+
+            Assert.That(marking.GetComponentsInChildren<Renderer>(), Has.Length.EqualTo(1));
+            Assert.That(marking.GetComponentInChildren<Renderer>().sharedMaterial.renderQueue, Is.GreaterThan(2500));
+            Assert.That(marking.GetComponentsInChildren<Collider>(), Is.Empty);
+            Assert.That(marking.GetComponentsInChildren<Rigidbody>(), Is.Empty);
         }
 
         [Test]

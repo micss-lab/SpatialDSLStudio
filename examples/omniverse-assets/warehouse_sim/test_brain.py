@@ -9,6 +9,7 @@ OPC UA transport carries, minus the wire.
 import math
 import unittest
 
+from nav import in_area
 from warehouse_brain import WarehouseMAS
 
 
@@ -54,6 +55,29 @@ def bridge_step(mas, poses, outputs, dt):
 
 
 class MASControlTests(unittest.TestCase):
+    def test_the_brain_routes_around_a_no_go_area(self):
+        layout = {
+            "robots": [{"name": "Robot A", "x": -6.0, "y": 0.0}],
+            "pickups": [{"name": "Conveyor", "x": 6.0, "y": 0.0}],
+            "dropoffs": [{"name": "Output", "x": -5.0, "y": 0.0}],
+            "obstacles": [],
+            "walkways": [{"name": "Main walkway", "x": 0.0, "y": 0.0, "length": 16.0, "width": 10.0}],
+            "noGoAreas": [{"name": "Closed Area", "x": 0.0, "y": 0.0, "length": 2.0, "width": 2.0, "yaw": 25}],
+        }
+        mas = WarehouseMAS(layout)
+        poses = {"Robot A": (-6.0, 0.0, 0.0)}
+        for _ in range(300):
+            outputs = mas.update(poses)
+            poses = bridge_step(mas, poses, outputs, 0.1)
+            self.assertFalse(in_area((0.0, 0.0, 1.0, 1.0, 25), *poses["Robot A"][:2]))
+            if outputs["Robot A"]["has_product"]:
+                break
+        self.assertTrue(outputs["Robot A"]["has_product"])
+
+        layout["noGoAreas"][0].update(width=12.0, yaw=0)
+        with self.assertRaisesRegex(ValueError, "Robot A to Conveyor"):
+            WarehouseMAS(layout)
+
     def test_robots_ferry_and_avoid(self):
         mas = WarehouseMAS(make_layout(chargers=False), control_dt=0.1)
         poses = {r.name: (r.x, r.y, r.heading) for r in mas.robots}

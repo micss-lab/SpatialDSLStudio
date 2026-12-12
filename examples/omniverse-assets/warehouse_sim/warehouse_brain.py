@@ -63,15 +63,17 @@ def walkway_lanes(layout):
 
 
 def check_reachable(grid, layout):
-    """Every trip the robots make must have a route that keeps the one-way rules."""
+    """Every trip must keep the lane directions and avoid closed areas."""
     named = lambda group: [(rec["name"], (rec["x"], rec["y"])) for rec in layout.get(group, [])]
     pickups, dropoffs, chargers = named("pickups"), named("dropoffs"), named("chargers")
     trips = [(a, b) for a in named("robots") for b in pickups]
     trips += [(a, b) for a in pickups for b in dropoffs] + [(a, b) for a in dropoffs for b in pickups]
     trips += [(a, b) for a in pickups + dropoffs for b in chargers] + [(a, b) for a in chargers for b in pickups]
-    blocked = ["%s to %s" % (a[0], b[0]) for a, b in trips
-               if nav.astar(grid, a[1], grid.nearest_free_point(b[1])) is None]
+    blocked = ["%s to %s" % (a[0], b[0]) for a, b in trips if nav.astar(grid, a[1], b[1]) is None]
     if blocked:
+        if layout.get("noGoAreas"):
+            raise ValueError("No route keeps the walkway directions and avoids no-go areas: %s. "
+                             "Move a no-go area, change a walkway's Direction, or add a walkway." % ", ".join(blocked))
         raise ValueError("No route keeps the walkway directions: %s. Change a walkway's Direction, "
                          "or add a walkway." % ", ".join(blocked))
 
@@ -85,7 +87,7 @@ class WarehouseMAS:
     the battery falls below the robot's low-battery threshold. When the layout
     has walkways, robots plan and avoid on the walkways only, and keep each
     walkway's direction and speed limit; a layout without walkways leaves the
-    whole floor drivable.
+    whole floor drivable. No-go areas block the floor in both cases.
     """
 
     def __init__(self, layout, *, bounds=None, cell=0.5, radius=0.7, max_speed=1.4,
@@ -98,9 +100,11 @@ class WarehouseMAS:
         if walkways:
             check_on_walkways(layout, walkways)
         lanes = walkway_lanes(layout)
+        no_go = [(area["x"], area["y"], area["length"] / 2.0, area["width"] / 2.0, area.get("yaw", 0.0))
+                 for area in layout.get("noGoAreas", [])]
         self.grid = nav.OccupancyGrid(bounds[0], bounds[1], bounds[2], bounds[3], cell, obstacles,
-                                      inflate=radius, drivable=walkways, lanes=lanes)
-        if any(lane.heading for lane in lanes):
+                                      inflate=radius, drivable=walkways, lanes=lanes, no_go=no_go)
+        if no_go or any(lane.heading for lane in lanes):
             check_reachable(self.grid, layout)
         self.robots = [nav.Robot(r["name"], r["x"], r["y"], radius=radius,
                                  max_speed=r.get("maxSpeedMps") or max_speed,

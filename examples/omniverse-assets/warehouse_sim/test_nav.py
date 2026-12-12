@@ -7,6 +7,13 @@ import nav
 
 
 class AStarTests(unittest.TestCase):
+    def test_blocks_cells_touched_by_a_rotated_no_go_area(self):
+        grid = nav.OccupancyGrid(0, 0, 6, 6, 1, [], no_go=[(2, 2, 0.65, 0.08, 45)])
+        self.assertFalse(grid.is_free(2, 1))
+        self.assertFalse(grid.is_free(1, 2))
+        self.assertTrue(grid.is_free(0, 0))
+        self.assertIsNone(nav.astar(grid, (0.5, 0.5), (2.5, 1.5)))
+
     def test_routes_around_a_wall(self):
         # Vertical wall at x=5 spanning y in [1, 9], with a gap only at the top/bottom.
         grid = nav.OccupancyGrid(0, 0, 10, 10, 0.5, [(5, 5, 0.6, 4.0)], inflate=0.3)

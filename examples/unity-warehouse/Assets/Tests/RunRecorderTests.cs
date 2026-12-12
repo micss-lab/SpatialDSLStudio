@@ -29,7 +29,7 @@ namespace SpatialDsl.Warehouse.Tests
         public void RefusesASnapshotOfAnotherGeneration()
         {
             var otherLayout = Path.Combine(Path.GetTempPath(), "other-layout-" + System.Guid.NewGuid() + ".json");
-            File.WriteAllText(otherLayout, File.ReadAllText(Sample.LayoutFile).Replace("\"units\": \"mm\"", "\"units\":\"mm\""));
+            File.WriteAllText(otherLayout, File.ReadAllText(Sample.LayoutFile) + "\n");
             try
             {
                 Assert.That(() => AuthoredSnapshot.Load(Sample.AuthoredFile, otherLayout),

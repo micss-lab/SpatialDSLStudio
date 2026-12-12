@@ -159,6 +159,19 @@
           },
           "allowSelfReference": true,
           "attributes": []
+        },
+        {
+          "id": "ref-no-go-areas",
+          "name": "noGoAreas",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-00000000010e",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
         }
       ],
       "constraints": [],
@@ -887,6 +900,29 @@
       "position": {
         "x": 980,
         "y": 400
+      }
+    },
+    {
+      "id": "10000000-0000-4000-8000-00000000010e",
+      "name": "NoGoArea",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "attr-no-go-area-name",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        }
+      ],
+      "references": [],
+      "position": {
+        "x": -90,
+        "y": 630
       }
     }
   ],

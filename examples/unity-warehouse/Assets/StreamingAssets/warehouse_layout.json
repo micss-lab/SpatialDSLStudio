@@ -1,47 +1,50 @@
 {
-  "units": "mm",
+  "units": "m",
   "robots": [
-    {"id": "20000000-0000-4000-8000-000000000002", "name": "Mobile Robot Resource", "x": 4527.32751114, "y": 16706.0891961, "z": 0, "yaw": 0, "batteryLevel": 100, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324, "maxSpeedMps": 1.2, "safeDistanceM": 1 },
-    {"id": "20000000-0000-4000-8000-000000000003", "name": "Mobile Robot Resource #2", "x": 3804.86905984, "y": -15858.3726788, "z": 0, "yaw": 180, "batteryLevel": 10, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324, "maxSpeedMps": 1.2, "safeDistanceM": 1 }
+    {"id": "20000000-0000-4000-8000-000000000002", "name": "Mobile Robot Resource", "x": 4.52732751114, "y": 16.706089196100002, "z": 0, "yaw": 0, "batteryLevel": 100, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324, "maxSpeedMps": 1.2, "safeDistanceM": 1 },
+    {"id": "20000000-0000-4000-8000-000000000003", "name": "Mobile Robot Resource #2", "x": 3.8048690598399997, "y": -15.8583726788, "z": 0, "yaw": 180, "batteryLevel": 10, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324, "maxSpeedMps": 1.2, "safeDistanceM": 1 }
   ],
   "obstacles": [
-    {"id": "20000000-0000-4000-8000-000000000106", "name": "Storage Rack", "asset": "warehouse-kit/storage_rack.usda", "x": 10000, "y": 12000, "z": 0, "yaw": 0, "length": 2000, "width": 1000, "height": 2500 },
-    {"id": "20000000-0000-4000-8000-000000000107", "name": "Storage Rack #2", "asset": "warehouse-kit/storage_rack.usda", "x": 14000, "y": 12000, "z": 0, "yaw": 0, "length": 2000, "width": 1000, "height": 2500 },
-    {"id": "20000000-0000-4000-8000-000000000108", "name": "Loading Dock", "asset": "warehouse-kit/dock.usda", "x": -18000, "y": 15000, "z": 0, "yaw": 0, "length": 5000, "width": 3000, "height": 500 }
+    {"id": "20000000-0000-4000-8000-000000000106", "name": "Storage Rack", "asset": "warehouse-kit/storage_rack.usda", "x": 10, "y": 12, "z": 0, "yaw": 0, "length": 2, "width": 1, "height": 2.5 },
+    {"id": "20000000-0000-4000-8000-000000000107", "name": "Storage Rack #2", "asset": "warehouse-kit/storage_rack.usda", "x": 14, "y": 12, "z": 0, "yaw": 0, "length": 2, "width": 1, "height": 2.5 },
+    {"id": "20000000-0000-4000-8000-000000000108", "name": "Loading Dock", "asset": "warehouse-kit/dock.usda", "x": -18, "y": 15, "z": 0, "yaw": 0, "length": 5, "width": 3, "height": 0.5 }
   ],
   "pickups": [
-    {"id": "20000000-0000-4000-8000-000000000004", "name": "Conveyor", "asset": "warehouse-kit/conveyor.usda", "x": -22140.676, "y": -9669.243, "z": 0, "yaw": 0, "length": 6000, "width": 2000, "height": 3000 },
-    {"id": "20000000-0000-4000-8000-000000000005", "name": "Conveyor #2", "asset": "warehouse-kit/conveyor.usda", "x": -21906.9869673, "y": 10129.7838605, "z": 0, "yaw": 0, "length": 6000, "width": 2000, "height": 3000 }
+    {"id": "20000000-0000-4000-8000-000000000004", "name": "Conveyor", "asset": "warehouse-kit/conveyor.usda", "x": -22.140676, "y": -9.669243, "z": 0, "yaw": 0, "length": 6, "width": 2, "height": 3 },
+    {"id": "20000000-0000-4000-8000-000000000005", "name": "Conveyor #2", "asset": "warehouse-kit/conveyor.usda", "x": -21.9069869673, "y": 10.1297838605, "z": 0, "yaw": 0, "length": 6, "width": 2, "height": 3 }
   ],
   "dropoffs": [
-    {"id": "20000000-0000-4000-8000-000000000006", "name": "Output Location", "asset": "warehouse-kit/output_location.usda", "x": 32090.567, "y": 577, "z": 0, "yaw": 0, "length": 6000, "width": 3000, "height": 3000 }
+    {"id": "20000000-0000-4000-8000-000000000006", "name": "Output Location", "asset": "warehouse-kit/output_location.usda", "x": 32.090567, "y": 0.577, "z": 0, "yaw": 0, "length": 6, "width": 3, "height": 3 }
   ],
   "chargers": [
-    {"id": "20000000-0000-4000-8000-000000000007", "name": "Idle Location", "asset": "warehouse-kit/charging_station.usda", "x": 3897.20166951, "y": 18420.7445771, "z": 0, "yaw": 0, "length": 2000, "width": 2000, "height": 6000 },
-    {"id": "20000000-0000-4000-8000-000000000008", "name": "Idle Location #2", "asset": "warehouse-kit/charging_station.usda", "x": 3673.28218994, "y": -18004.326837, "z": 0, "yaw": 180, "length": 2000, "width": 2000, "height": 6000 }
+    {"id": "20000000-0000-4000-8000-000000000007", "name": "Idle Location", "asset": "warehouse-kit/charging_station.usda", "x": 3.8972016695100002, "y": 18.4207445771, "z": 0, "yaw": 0, "length": 2, "width": 2, "height": 6 },
+    {"id": "20000000-0000-4000-8000-000000000008", "name": "Idle Location #2", "asset": "warehouse-kit/charging_station.usda", "x": 3.67328218994, "y": -18.004326837, "z": 0, "yaw": 180, "length": 2, "width": 2, "height": 6 }
   ],
   "walkways": [
-    {"id": "20000000-0000-4000-8000-000000000009", "name": "Pathway Area", "asset": "warehouse-kit/pathway_area.usda", "x": 4142.011, "y": -11901.853, "z": 0, "yaw": 0, "length": 8000, "width": 5003.28764721, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000010", "name": "Pathway Area #2", "asset": "warehouse-kit/pathway_area.usda", "x": -3575.119, "y": -11821.99, "z": 0, "yaw": 0, "length": 7817.82207736, "width": 5022.88767315, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000011", "name": "Pathway Area #3", "asset": "warehouse-kit/pathway_area.usda", "x": -9359.314, "y": -6882.734, "z": 0, "yaw": 90, "length": 15317.1712797, "width": 4895.59627925, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000012", "name": "Pathway Area #4", "asset": "warehouse-kit/pathway_area.usda", "x": 4140.941, "y": -16221.492, "z": 0, "yaw": 90, "length": 4007.50971724, "width": 4298.32332311, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000013", "name": "Pathway Area #5", "asset": "warehouse-kit/pathway_area.usda", "x": -2288.116, "y": 935.992, "z": 0, "yaw": 0, "length": 10373.8809737, "width": 5474.01050959, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000014", "name": "Pathway Area #6", "asset": "warehouse-kit/pathway_area.usda", "x": 12026.251, "y": -11843.178, "z": 0, "yaw": 0, "length": 8351.18363324, "width": 5197.11837046, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000015", "name": "Pathway Area #7", "asset": "warehouse-kit/pathway_area.usda", "x": -3638.816, "y": 13340.438, "z": 0, "yaw": 0, "length": 8000, "width": 4298.32332311, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000016", "name": "Pathway Area #8", "asset": "warehouse-kit/pathway_area.usda", "x": 9159.431, "y": 1303.905, "z": 0, "yaw": 0, "length": 13199.2476892, "width": 5474.01050959, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000017", "name": "Pathway Area #9", "asset": "warehouse-kit/pathway_area.usda", "x": -16903.329, "y": -9517.167, "z": 0, "yaw": 0, "length": 11452.3087336, "width": 4298.32332311, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000018", "name": "Pathway Area #10", "asset": "warehouse-kit/pathway_area.usda", "x": -9628.315, "y": 8067.253, "z": 0, "yaw": 90, "length": 15307.055632, "width": 5082.55617776, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000019", "name": "Pathway Area #11", "asset": "warehouse-kit/pathway_area.usda", "x": -17472.264, "y": 10847.35, "z": 0, "yaw": 0, "length": 11753.8667325, "width": 5255.62654295, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000020", "name": "Pathway Area #12", "asset": "warehouse-kit/pathway_area.usda", "x": 18105.147, "y": 10840.556, "z": 0, "yaw": 90, "length": 9627.03108478, "width": 4989.85391508, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000021", "name": "Pathway Area #13", "asset": "warehouse-kit/pathway_area.usda", "x": 28357.021, "y": 392.098, "z": 0, "yaw": 0, "length": 16132.8686258, "width": 5626.47427146, "height": 200, "speedLimitMps": 0.6 },
-    {"id": "20000000-0000-4000-8000-000000000022", "name": "Pathway Area #14", "asset": "warehouse-kit/pathway_area.usda", "x": 12069.708, "y": 13326.669, "z": 0, "yaw": 0, "length": 8000, "width": 4543.99435415, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000023", "name": "Pathway Area #15", "asset": "warehouse-kit/pathway_area.usda", "x": 18213.197, "y": 1254.04, "z": 0, "yaw": 90, "length": 10373.8809737, "width": 5474.01050959, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000024", "name": "Pathway Area #16", "asset": "warehouse-kit/pathway_area.usda", "x": 18157.116, "y": -9138.552, "z": 0, "yaw": 90, "length": 10880.8218604, "width": 5216.51825945, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000025", "name": "Pathway Area #17", "asset": "warehouse-kit/pathway_area.usda", "x": 4222.269, "y": 13445.531, "z": 0, "yaw": 0, "length": 8000, "width": 4298.32332311, "height": 200 },
-    {"id": "20000000-0000-4000-8000-000000000026", "name": "Pathway Area #18", "asset": "warehouse-kit/pathway_area.usda", "x": 4194.029, "y": 17401.215, "z": 0, "yaw": 90, "length": 4007.50971724, "width": 4298.32332311, "height": 200 }
+    {"id": "20000000-0000-4000-8000-000000000009", "name": "Pathway Area", "asset": "warehouse-kit/pathway_area.usda", "x": 4.142011, "y": -11.901853, "z": 0, "yaw": 0, "length": 8, "width": 5.00328764721, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000010", "name": "Pathway Area #2", "asset": "warehouse-kit/pathway_area.usda", "x": -3.575119, "y": -11.82199, "z": 0, "yaw": 0, "length": 7.81782207736, "width": 5.0228876731500005, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000011", "name": "Pathway Area #3", "asset": "warehouse-kit/pathway_area.usda", "x": -9.359314, "y": -6.882734, "z": 0, "yaw": 90, "length": 15.3171712797, "width": 4.89559627925, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000012", "name": "Pathway Area #4", "asset": "warehouse-kit/pathway_area.usda", "x": 4.140941, "y": -16.221492, "z": 0, "yaw": 90, "length": 4.0075097172400005, "width": 4.29832332311, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000013", "name": "Pathway Area #5", "asset": "warehouse-kit/pathway_area.usda", "x": -2.288116, "y": 0.9359919999999999, "z": 0, "yaw": 0, "length": 10.373880973699999, "width": 5.47401050959, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000014", "name": "Pathway Area #6", "asset": "warehouse-kit/pathway_area.usda", "x": 12.026251, "y": -11.843178, "z": 0, "yaw": 0, "length": 8.35118363324, "width": 5.19711837046, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000015", "name": "Pathway Area #7", "asset": "warehouse-kit/pathway_area.usda", "x": -3.638816, "y": 13.340438, "z": 0, "yaw": 0, "length": 8, "width": 4.29832332311, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000016", "name": "Pathway Area #8", "asset": "warehouse-kit/pathway_area.usda", "x": 9.159431, "y": 1.3039049999999999, "z": 0, "yaw": 0, "length": 13.1992476892, "width": 5.47401050959, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000017", "name": "Pathway Area #9", "asset": "warehouse-kit/pathway_area.usda", "x": -16.903329000000003, "y": -9.517166999999999, "z": 0, "yaw": 0, "length": 11.4523087336, "width": 4.29832332311, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000018", "name": "Pathway Area #10", "asset": "warehouse-kit/pathway_area.usda", "x": -9.628315, "y": 8.067253, "z": 0, "yaw": 90, "length": 15.307055631999999, "width": 5.08255617776, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000019", "name": "Pathway Area #11", "asset": "warehouse-kit/pathway_area.usda", "x": -17.472264, "y": 10.84735, "z": 0, "yaw": 0, "length": 11.7538667325, "width": 5.25562654295, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000020", "name": "Pathway Area #12", "asset": "warehouse-kit/pathway_area.usda", "x": 18.105147000000002, "y": 10.840556000000001, "z": 0, "yaw": 90, "length": 9.627031084779999, "width": 4.989853915079999, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000021", "name": "Pathway Area #13", "asset": "warehouse-kit/pathway_area.usda", "x": 28.357021, "y": 0.392098, "z": 0, "yaw": 0, "length": 16.1328686258, "width": 5.626474271459999, "height": 0.2, "speedLimitMps": 0.6 },
+    {"id": "20000000-0000-4000-8000-000000000022", "name": "Pathway Area #14", "asset": "warehouse-kit/pathway_area.usda", "x": 12.069708, "y": 13.326668999999999, "z": 0, "yaw": 0, "length": 8, "width": 4.54399435415, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000023", "name": "Pathway Area #15", "asset": "warehouse-kit/pathway_area.usda", "x": 18.213197, "y": 1.25404, "z": 0, "yaw": 90, "length": 10.373880973699999, "width": 5.47401050959, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000024", "name": "Pathway Area #16", "asset": "warehouse-kit/pathway_area.usda", "x": 18.157116000000002, "y": -9.138551999999999, "z": 0, "yaw": 90, "length": 10.8808218604, "width": 5.21651825945, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000025", "name": "Pathway Area #17", "asset": "warehouse-kit/pathway_area.usda", "x": 4.222269, "y": 13.445531, "z": 0, "yaw": 0, "length": 8, "width": 4.29832332311, "height": 0.2 },
+    {"id": "20000000-0000-4000-8000-000000000026", "name": "Pathway Area #18", "asset": "warehouse-kit/pathway_area.usda", "x": 4.1940290000000005, "y": 17.401215, "z": 0, "yaw": 90, "length": 4.0075097172400005, "width": 4.29832332311, "height": 0.2 }
+  ],
+  "noGoAreas": [
+    {"id": "20000000-0000-4000-8000-000000000111", "name": "Closed Inspection Area", "asset": "warehouse-kit/no_go_area.usda", "x": 9.9, "y": 3.7, "z": 0.025, "yaw": 30, "length": 1.1, "width": 0.7, "height": 0.03 }
   ],
   "drones": [
-    {"id": "20000000-0000-4000-8000-000000000109", "name": "Inspection Drone Alpha", "asset": "warehouse-kit/inspection_drone.usda", "x": 12000, "y": 6000, "z": 4500, "yaw": 15, "length": 1200, "width": 1200, "height": 400, "kinematic": true, "massKg": 1.5 },
-    {"id": "20000000-0000-4000-8000-000000000110", "name": "Inspection Drone Beta", "asset": "warehouse-kit/inspection_drone.usda", "x": 18000, "y": 6000, "z": 0, "yaw": 0, "length": 1200, "width": 1200, "height": 400, "kinematic": true, "massKg": 1.5 }
+    {"id": "20000000-0000-4000-8000-000000000109", "name": "Inspection Drone Alpha", "asset": "warehouse-kit/inspection_drone.usda", "x": 12, "y": 6, "z": 4.5, "yaw": 15, "length": 1.2, "width": 1.2, "height": 0.4, "kinematic": true, "massKg": 1.5 },
+    {"id": "20000000-0000-4000-8000-000000000110", "name": "Inspection Drone Beta", "asset": "warehouse-kit/inspection_drone.usda", "x": 18, "y": 6, "z": 0, "yaw": 0, "length": 1.2, "width": 1.2, "height": 0.4, "kinematic": true, "massKg": 1.5 }
   ]
 }

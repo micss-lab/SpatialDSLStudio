@@ -60,6 +60,9 @@
         "drones": [
           "20000000-0000-4000-8000-000000000109",
           "20000000-0000-4000-8000-000000000110"
+        ],
+        "noGoAreas": [
+          "20000000-0000-4000-8000-000000000111"
         ]
       },
       "presentation": {
@@ -1113,6 +1116,31 @@
           "widthMm": 1200,
           "heightMm": 1200,
           "depthMm": 400
+        }
+      }
+    },
+    {
+      "id": "20000000-0000-4000-8000-000000000111",
+      "modelElementId": "10000000-0000-4000-8000-00000000010e",
+      "style": {
+        "name": "Closed Inspection Area"
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 9900,
+          "y": 3700
+        },
+        "position3D": {
+          "x": 9900,
+          "y": 3700,
+          "z": 25
+        },
+        "rotationZ": 30,
+        "size3D": {
+          "widthMm": 1100,
+          "heightMm": 700,
+          "depthMm": 30
         }
       }
     }

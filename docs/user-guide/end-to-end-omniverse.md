@@ -114,6 +114,11 @@ one ZIP.
 Keep the files together: the scene finds its 3D models in the
 `omniverse-assets/` folder beside it. See [Code Generation](code-generation.md).
 
+The starter's **Closed Inspection Area** is a `NoGoArea`. It appears as a
+transparent red marking. It has no collider, so it does not change the physics
+scene. The brain uses the area's position, size and rotation to keep the robots
+out. To add another, select **No-go Area** in the **Warehouse Floor Plan**.
+
 ### Optional: Check the Files Before Using a GPU
 
 **Why:** catching a broken file now is cheaper than finding it on a paid GPU
@@ -264,6 +269,7 @@ python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_obse
 | Generated Files warns about a robot's `wheel radius` or `wheel separation` | The model's wheel sizes differ from the robot's 3D model | Fix the values in the model, or pick a 3D model built for them |
 | The brain stops with `Not on any walkway in the model` | Robots drive only on walkways, and the named robot or goal is off every walkway | Move it onto a walkway in the model, or extend a walkway to reach it, then generate again |
 | The brain stops with `No route keeps the walkway directions` | A walkway's `Direction` makes the named trip impossible | Change that walkway's `Direction` to `Both`, or add a walkway for the way back, then generate again |
+| The brain stops with `No route keeps the walkway directions and avoids no-go areas` | The named trip has no route that follows the floor markings | Move a no-go area, change a walkway's direction, or add a walkway |
 | Boxes instead of props in Isaac Sim, or `Asset not found` | The `omniverse-assets/` folder is not beside the scene | Unzip the download again and keep its folders together |
 | `No module named 'pxr'` | The OpenUSD modules are unavailable | Run the bridge with `/isaac-sim/python.sh`. The bridge starts `SimulationApp` before loading `pxr`. |
 | `No module named 'asyncua'` | OPC UA library missing | Install it with `/isaac-sim/python.sh` (Step 6). |
@@ -291,6 +297,7 @@ python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_obse
 | Kit, Kitless | The Launchable options with and without Isaac Sim |
 | Secure Link | The Brev address that opens VS Code and the browser viewer |
 | Prim | An object in an OpenUSD scene |
+| No-go area | A marked part of the floor that robots must avoid |
 
 ## References
 
