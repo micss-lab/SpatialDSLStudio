@@ -102,6 +102,13 @@ describe('Smart Warehouse AR generation in the browser', () => {
     }));
   });
 
+  it('rejects the run when a template fails', async () => {
+    const template = project.templates[0];
+    template.templateContent = '{{#if missing}}';
+    await expect(codegenModelGenerationService.generateProjectCodeFromModel(smartWarehouseModel.id, project.id, readLibrary))
+      .rejects.toThrow(`Template ${template.name}:`);
+  });
+
   it('names the template when Studio\'s 3D model library cannot be read', async () => {
     const failing = async () => {
       throw new Error('Could not load omniverse-assets/warehouse-kit/dock.usda from Studio\'s 3D model library: Download failed: 503');

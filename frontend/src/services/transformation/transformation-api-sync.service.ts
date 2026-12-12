@@ -1,3 +1,4 @@
+import { reportSaveError } from '../common/error-notification.service';
 import { TransformationPattern, TransformationRule, TransformationExecution } from '../../models/types';
 import { apiClient, API_ENDPOINTS } from '../core';
 
@@ -121,7 +122,7 @@ export class TransformationApiSyncService {
         }
       }
     } catch (error) {
-      console.error('Error syncing pattern to API:', error);
+      reportSaveError('the transformation', error);
     }
   }
 
@@ -160,7 +161,7 @@ export class TransformationApiSyncService {
       }
       console.log('Rule synced to API:', rule.name);
     } catch (error) {
-      console.error('Error syncing rule to API:', error);
+      reportSaveError('the transformation', error);
     }
   }
 

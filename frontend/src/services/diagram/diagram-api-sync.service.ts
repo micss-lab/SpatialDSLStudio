@@ -1,3 +1,4 @@
+import { reportSaveError } from '../common/error-notification.service';
 import { Diagram, ModelElement, ModelElementPresentation } from '../../models/types';
 import { apiClient, API_ENDPOINTS } from '../core';
 
@@ -74,10 +75,10 @@ export class DiagramApiSyncService {
             await apiClient.post<Diagram>(API_ENDPOINTS.DIAGRAMS, saveData);
             this.syncedToDb.add(diagram.id);
           } catch (postError) {
-            console.error('Error saving diagram to API (POST fallback):', postError);
+            reportSaveError('the view', postError);
           }
         } else {
-          console.error('Error syncing diagram to API:', error);
+          reportSaveError('the view', error);
         }
       } finally {
         this.pendingSaves.delete(diagram.id);
@@ -111,7 +112,7 @@ export class DiagramApiSyncService {
         await apiClient.post<Diagram>(API_ENDPOINTS.DIAGRAMS, saveData);
         this.syncedToDb.add(diagram.id);
       } catch (err) {
-        console.error('Error saving diagram to API:', err);
+        reportSaveError('the view', err);
       } finally {
         this.pendingSaves.delete(diagram.id);
       }

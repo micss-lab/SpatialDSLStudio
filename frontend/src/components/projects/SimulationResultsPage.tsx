@@ -5,6 +5,7 @@ import {
   CircularProgress, Container, MenuItem, Paper, Stack, TextField, Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { reportSaveError, showError } from '../../services/common/error-notification.service';
 import { ArReplayDialog } from './ArReplayDialog';
 import { useProject } from '../../contexts/ProjectContext';
 import { Model } from '../../models/types';
@@ -157,7 +158,6 @@ export function SimulationResultsPage() {
   const [modelId, setModelId] = useState('');
   const [uploading, setUploading] = useState(false);
   const [reading, setReading] = useState(false);
-  const [importError, setImportError] = useState('');
   const [listError, setListError] = useState('');
   const [reportError, setReportError] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -191,7 +191,6 @@ export function SimulationResultsPage() {
 
   const selectFile = async (file: File) => {
     setReading(true);
-    setImportError('');
     setPending(null);
     try {
       const report = parseSimulationReport(await file.text());
@@ -200,7 +199,7 @@ export function SimulationResultsPage() {
       setPending({ file, report, models });
       setModelId(models.length === 1 ? models[0].id : '');
     } catch (error) {
-      setImportError(errorMessage(error, 'Could not read the report file.'));
+      showError(errorMessage(error, 'Studio could not read the report file.'));
     } finally {
       setReading(false);
     }
@@ -209,17 +208,19 @@ export function SimulationResultsPage() {
   const saveReport = async () => {
     if (!pending || !modelId) return;
     setUploading(true);
-    setImportError('');
     try {
       const model = modelService.getModelById(modelId);
-      if (!model) throw new Error('The selected model is unavailable. Choose a model in this project.');
+      if (!model) {
+        showError('The selected model is unavailable. Choose a model in this project.');
+        return;
+      }
       const metamodel = metamodelService.getMetamodelById(model.conformsTo || model.metamodelId);
       const result = await simulationResultsService.store(project.id, pending.file, pending.report, model, metamodel);
       setSaved(previous => [result, ...(previous ?? [])]);
       setParams({ report: result.id });
       setPending(null);
     } catch (error) {
-      setImportError(errorMessage(error, 'Could not save the simulation report.'));
+      reportSaveError('the simulation report', error);
     } finally {
       setUploading(false);
     }
@@ -244,7 +245,6 @@ export function SimulationResultsPage() {
             </>
           )}
         </Stack>
-        {importError && <Alert severity="error">{importError}</Alert>}
         {pending && (
           <Paper variant="outlined" sx={{ p: 2 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} alignItems={{ sm: 'center' }}>

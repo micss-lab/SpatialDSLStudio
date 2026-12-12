@@ -1,3 +1,4 @@
+import { reportSaveError } from '../common/error-notification.service';
 import { CodeGenerationProject } from '../../models/types';
 import { apiClient, API_ENDPOINTS } from '../core';
 
@@ -56,7 +57,7 @@ export class CodegenApiSyncService {
           this.syncedToDb.add(project.id);
         }
       } catch (error) {
-        console.error('Error syncing project to API:', error);
+        reportSaveError('the generator configuration', error);
       } finally {
         this.pendingSaves.delete(project.id);
       }
