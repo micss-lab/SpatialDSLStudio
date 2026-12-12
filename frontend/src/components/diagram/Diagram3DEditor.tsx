@@ -6,7 +6,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import GridOnIcon from '@mui/icons-material/GridOn';
 import * as THREE from 'three';
 import { Diagram, DiagramElement, Metamodel, Model, ModelElement, ValidationIssue } from '../../models/types';
-import { concreteSyntaxResolver, diagramService, diagramToolExecutionService, viewValidationService } from '../../services/diagram';
+import { appearanceService, concreteSyntaxResolver, diagramService, diagramToolExecutionService, isDrawnIn3D, viewValidationService } from '../../services/diagram';
 import { metamodelService } from '../../services/metamodel';
 import viewpointService from '../../services/viewpoint.service';
 import DiagramPalette, { DiagramPaletteDragItem } from '../palette/DiagramPalette';
@@ -689,12 +689,24 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bringToFront, selectedElement]);
   
+  const viewContext = React.useMemo(
+    () => diagram ? viewpointService.resolveRepresentationDescription(diagram) : {},
+    [diagram]
+  );
+
   // Sort elements by z-index for rendering so elements with higher z-index appear "on top"
   const getSortedElements = useCallback(() => {
     if (!diagram?.elements) return [];
     
     const sorted = [...diagram.elements]
       .filter(element => element.type === 'node')
+      .filter(element => isDrawnIn3D(appearanceService.get3DAppearanceSettings(
+        element,
+        model,
+        metamodel,
+        viewContext.representationDescription,
+        viewContext.viewpoint
+      )))
       .map(element => ({
         element,
         zIndex: elementZIndexes[element.id] || 0
@@ -708,12 +720,8 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
       visible[limit - 1] = selected;
     }
     return visible;
-  }, [diagram?.elements, elementZIndexes, lowPerformanceMode, selectedElement?.id]);
+  }, [diagram?.elements, elementZIndexes, lowPerformanceMode, metamodel, model, selectedElement?.id, viewContext]);
 
-  const viewContext = React.useMemo(
-    () => diagram ? viewpointService.resolveRepresentationDescription(diagram) : {},
-    [diagram]
-  );
   const maxSceneElevation = React.useMemo(() => (
     Math.max(0, ...(diagram?.elements || []).map(element => {
       const position = canonicalElementPosition3D(element);

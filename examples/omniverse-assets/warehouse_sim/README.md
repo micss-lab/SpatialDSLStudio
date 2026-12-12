@@ -81,6 +81,9 @@ modifying any generated source layer.
 The brain drains `BatteryLevel` as a robot moves and, when it drops below the
 robot's `lowBattery` threshold (from the model), routes the robot to the nearest
 charging station and recharges at its `chargeRate` before resuming tasks.
+The Smart Warehouse starter shows this cycle as the state machine
+`Default robot cycle`, with the same state names. The brain does not read
+behaviour models yet: it always runs this cycle.
 
 Each robot's speed limit and the least distance between robot centres also come
 from the model: `maxSpeedMps` from `MaxSpeed` (mm/s) and `safeDistanceM` from
