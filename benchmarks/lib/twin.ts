@@ -461,7 +461,7 @@ export const shortHash = (hash: string): string => hash.replace(/^sha256:/, '').
 
 const traceCell = (trace: TraceChain): string => (
   `${trace.elementName} (${trace.className})<br>\`${trace.prim}\`<br>${trace.generatedFile || 'unknown file'}`
-  + ` from template "${trace.template?.name || 'unknown'}"`
+  + (trace.template ? ` from template "${trace.template.name}"` : '<br>Template information is unavailable.')
 );
 
 export function renderReport(title: string, report: TwinReport): string {

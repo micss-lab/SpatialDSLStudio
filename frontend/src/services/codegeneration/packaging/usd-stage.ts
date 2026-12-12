@@ -5,6 +5,8 @@ export interface ComposedProperty {
   name: string;
   typeName: string;
   relationship: boolean;
+  interpolation?: string;
+  sourceLayer?: string;
   value?: UsdValue;
   timeSamples?: UsdTimeSample[];
   targets?: string[];
@@ -150,9 +152,15 @@ export const composeStage = (rootPath: string, readLayer: (path: string) => stri
           typeName: spec.typeName,
           relationship: spec.relationship,
         });
+        if (property.interpolation === undefined && spec.interpolation !== undefined) property.interpolation = spec.interpolation;
         const resolved = property.value !== undefined || property.timeSamples || property.targets;
         if (resolved) return;
-        if (spec.value !== undefined) property.value = spec.value;
+        if (spec.value !== undefined) {
+          property.value = spec.value;
+          if (spec.value && typeof spec.value === 'object' && !Array.isArray(spec.value) && spec.value.kind === 'asset') {
+            property.sourceLayer = opinion.layer.path;
+          }
+        }
         if (spec.timeSamples) property.timeSamples = spec.timeSamples;
         if (spec.targets) property.targets = spec.targets.map(target => mapPath(opinion, target));
       });

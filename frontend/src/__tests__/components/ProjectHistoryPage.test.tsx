@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ProjectHistoryPage } from '../../components/projects/ProjectHistoryPage';
 import { useProject } from '../../contexts/ProjectContext';
 import { HeadlessPipelineDefinition, HeadlessPipelineRun } from '../../models/lifecycle.types';
@@ -63,21 +63,27 @@ beforeEach(() => {
 });
 afterEach(() => apiClient.setProjectId(null));
 
+async function renderReady() {
+  await act(async () => {
+    render(<ProjectHistoryPage />);
+  });
+}
+
 async function openBuilder() {
-  render(<ProjectHistoryPage />);
+  await renderReady();
   fireEvent.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
   await screen.findByText('No pipeline runs yet.');
-  fireEvent.click(screen.getByRole('button', { name: 'New pipeline run' }));
+  fireEvent.click(screen.getByText('New pipeline run', { selector: 'button' }));
   const dialog = within(screen.getByRole('dialog', { name: 'New pipeline run' }));
   await dialog.findByRole('textbox', { name: 'Pipeline name' });
   return dialog;
 }
 
-const step = (index: number) => within(screen.getByRole('region', { name: `Step ${index}` }));
+const step = (index: number) => within(screen.getByLabelText(`Step ${index}`, { selector: 'section' }));
 const builderInteractionTimeout = 15000;
 async function pick(select: HTMLElement, option: string) {
   fireEvent.mouseDown(select);
-  fireEvent.click(await screen.findByRole('option', { name: option }));
+  fireEvent.click(within(screen.getByRole('listbox')).getByText(option, { selector: '[role="option"]' }));
 }
 
 it('creates a checkpoint and compares it with the current project', async () => {
@@ -85,14 +91,16 @@ it('creates a checkpoint and compares it with the current project', async () => 
   jest.mocked(lifecycleService.diffCheckpoint).mockResolvedValue({
     fromHash: 'hash-2', toHash: 'hash-3', added: [], removed: [], changed: [{ type: 'model', id: 'warehouse' }], unchanged: 12,
   });
-  render(<ProjectHistoryPage />);
-  await screen.findByRole('combobox', { name: 'From checkpoint' });
-  fireEvent.change(screen.getByRole('textbox', { name: 'Tag' }), { target: { value: 'Before review' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Create checkpoint' }));
-  await waitFor(() => expect(screen.getByRole('combobox', { name: 'From checkpoint' })).toHaveTextContent('Before review'));
+  await renderReady();
+  await screen.findByLabelText('From checkpoint', { selector: '[role="combobox"]' });
+  fireEvent.change(screen.getByLabelText('Tag'), { target: { value: 'Before review' } });
+  await act(async () => {
+    fireEvent.click(screen.getByText('Create checkpoint', { selector: 'button' }));
+  });
+  expect(screen.getByLabelText('From checkpoint', { selector: '[role="combobox"]' })).toHaveTextContent('Before review');
   expect(lifecycleService.createCheckpoint).toHaveBeenCalledWith(projectId, { tag: 'Before review', message: undefined });
 
-  fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+  fireEvent.click(screen.getByText('Compare', { selector: 'button' }));
   expect(await screen.findByText('12 unchanged')).toBeInTheDocument();
   expect(lifecycleService.diffCheckpoint).toHaveBeenCalledWith(projectId, 'checkpoint-2', undefined);
 });
@@ -105,7 +113,7 @@ it('lets a viewer review the recorded pipeline failure without a checkpoint writ
     results: [{ stepId: 'validation', kind: 'validate-model', status: 'FAILED', error: 'Rack clearance failed' }],
     createdById: 'user-1', createdAt: date, startedAt: date,
   }]);
-  render(<ProjectHistoryPage />);
+  await renderReady();
   await waitFor(() => expect(lifecycleService.listCheckpoints).toHaveBeenCalledWith(projectId));
   expect(screen.queryByRole('button', { name: 'Create checkpoint' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Review restore' })).not.toBeInTheDocument();
@@ -141,7 +149,7 @@ it('downloads the packed AR file a pipeline run generated', async () => {
   });
   const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
 
-  render(<ProjectHistoryPage />);
+  await renderReady();
   fireEvent.click(screen.getByRole('tab', { name: 'Pipeline runs' }));
   fireEvent.click(await screen.findByRole('button', { name: /Warehouse AR/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Download warehouse_ar.usdz' }));
@@ -159,14 +167,14 @@ it('forks the selected checkpoint and opens the new project at its baseline', as
     projectId: 'fork-project', checkpointId: 'fork-base',
   });
 
-  render(<ProjectHistoryPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Fork checkpoint' }));
+  await renderReady();
+  fireEvent.click(await screen.findByText('Fork checkpoint', { selector: 'button' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Fork checkpoint' }));
   expect(dialog.getByText(/artifacts from Checkpoint #1/)).toBeInTheDocument();
   const name = dialog.getByRole('textbox', { name: 'New project name' });
   expect(name).toHaveValue('Warehouse (fork)');
   fireEvent.change(name, { target: { value: '  Alternate layout  ' } });
-  fireEvent.click(dialog.getByRole('button', { name: 'Create fork' }));
+  fireEvent.click(dialog.getByText('Create fork', { selector: 'button' }));
 
   await waitFor(() => expect(context.openProject).toHaveBeenCalledWith('fork-project', 'history?checkpoint=fork-base'));
   expect(lifecycleService.forkCheckpoint).toHaveBeenCalledWith(
@@ -189,25 +197,26 @@ it('runs ordered validation, test, and generation steps and opens their retained
   const dialog = await openBuilder();
   fireEvent.change(dialog.getByRole('textbox', { name: 'Pipeline name' }), { target: { value: ' Warehouse gate ' } });
   fireEvent.change(dialog.getByRole('textbox', { name: /Checkpoint tag/ }), { target: { value: 'browser-ci' } });
-  await pick(step(1).getByRole('combobox', { name: 'Model' }), 'Warehouse');
-  fireEvent.click(dialog.getByRole('button', { name: 'Add step' }));
-  await pick(step(2).getByRole('combobox', { name: 'Step type' }), 'Generate code');
-  await pick(step(2).getByRole('combobox', { name: 'Model' }), 'Warehouse');
-  fireEvent.mouseDown(step(2).getByRole('combobox', { name: 'Code generation project' }));
-  expect(screen.queryByRole('option', { name: 'Other JSON' })).not.toBeInTheDocument();
-  fireEvent.click(await screen.findByRole('option', { name: 'Warehouse USD' }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Add step' }));
-  await pick(step(3).getByRole('combobox', { name: 'Step type' }), 'Run model tests');
-  await pick(step(3).getByRole('combobox', { name: 'Model' }), 'Warehouse');
-  fireEvent.click(step(3).getByRole('button', { name: 'Move up' }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Add step' }));
-  fireEvent.click(step(4).getByRole('button', { name: 'Remove' }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Run pipeline' }));
+  await pick(step(1).getByLabelText('Model', { selector: '[role=\"combobox\"]' }), 'Warehouse');
+  fireEvent.click(dialog.getByText('Add step', { selector: 'button' }));
+  await pick(step(2).getByLabelText('Step type', { selector: '[role=\"combobox\"]' }), 'Generate code');
+  await pick(step(2).getByLabelText('Model', { selector: '[role=\"combobox\"]' }), 'Warehouse');
+  fireEvent.mouseDown(step(2).getByLabelText('Code generation project', { selector: '[role=\"combobox\"]' }));
+  const options = within(screen.getByRole('listbox'));
+  expect(options.queryByText('Other JSON')).not.toBeInTheDocument();
+  fireEvent.click(options.getByText('Warehouse USD', { selector: '[role="option"]' }));
+  fireEvent.click(dialog.getByText('Add step', { selector: 'button' }));
+  await pick(step(3).getByLabelText('Step type', { selector: '[role=\"combobox\"]' }), 'Run model tests');
+  await pick(step(3).getByLabelText('Model', { selector: '[role=\"combobox\"]' }), 'Warehouse');
+  fireEvent.click(step(3).getByText('Move up', { selector: 'button' }));
+  fireEvent.click(dialog.getByText('Add step', { selector: 'button' }));
+  fireEvent.click(step(4).getByText('Remove', { selector: 'button' }));
+  fireEvent.click(dialog.getByText('Run pipeline', { selector: 'button' }));
 
   await waitFor(() => expect(lifecycleService.runPipeline).toHaveBeenCalledWith(projectId, definition));
   expect(modelApiSyncService.waitForPendingSave).toHaveBeenCalledTimes(1);
   expect(modelApiSyncService.waitForPendingSave).toHaveBeenCalledWith('warehouse');
-  expect(dialog.getByRole('button', { name: 'Running…' })).toBeDisabled();
+  expect(dialog.getByText('Running…', { selector: 'button' })).toBeDisabled();
   finishRun({
     id: 'run-2', projectId, name: definition.name, definition, status: 'SUCCEEDED', sourceCheckpointId: checkpoint.id,
     results: [{ stepId: 'step-1', kind: 'validate-model', status: 'SUCCEEDED', output: { valid: true } }],
@@ -231,14 +240,14 @@ it('reviews the restore impact and requires confirmation before using both revie
     recoveryCheckpoint: { ...checkpoint, id: 'recovery-2', sequence: 2, contentHash: 'current-hash' },
   });
 
-  render(<ProjectHistoryPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review restore' }));
+  await renderReady();
+  fireEvent.click(await screen.findByText('Review restore', { selector: 'button' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Restore Checkpoint #1' }));
   expect(await dialog.findByText('Warehouse approved')).toBeInTheDocument();
   expect(dialog.getByText('Warehouse draft')).toBeInTheDocument();
   fireEvent.click(dialog.getByRole('button', { name: '1 will be removed' }));
   expect(dialog.getByText('Scratch model · model')).toBeInTheDocument();
-  const restore = dialog.getByRole('button', { name: 'Restore checkpoint' });
+  const restore = dialog.getByText('Restore checkpoint', { selector: 'button' });
   expect(restore).toBeDisabled();
   expect(lifecycleService.restoreCheckpointWithRecovery).not.toHaveBeenCalled();
   fireEvent.click(dialog.getByRole('checkbox', { name: 'Replace the current project with this checkpoint' }));
@@ -264,17 +273,17 @@ it('requires a fresh review after a stale restore and prevents a restore when th
   });
   jest.mocked(lifecycleService.restoreCheckpointWithRecovery).mockRejectedValueOnce(new Error('The project changed after the preview.'));
 
-  render(<ProjectHistoryPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Review restore' }));
+  await renderReady();
+  fireEvent.click(await screen.findByText('Review restore', { selector: 'button' }));
   const dialog = within(screen.getByRole('dialog'));
   fireEvent.click(await dialog.findByRole('checkbox'));
-  fireEvent.click(dialog.getByRole('button', { name: 'Restore checkpoint' }));
+  fireEvent.click(dialog.getByText('Restore checkpoint', { selector: 'button' }));
   expect(await dialog.findByText('The project changed after the preview.')).toBeInTheDocument();
-  expect(dialog.getByRole('button', { name: 'Restore checkpoint' })).toBeDisabled();
-  fireEvent.click(dialog.getByRole('button', { name: 'Refresh preview' }));
+  expect(dialog.getByText('Restore checkpoint', { selector: 'button' })).toBeDisabled();
+  fireEvent.click(dialog.getByText('Refresh preview', { selector: 'button' }));
   expect(await dialog.findByText('The current project already matches this checkpoint.')).toBeInTheDocument();
   expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
-  expect(dialog.getByRole('button', { name: 'Restore checkpoint' })).toBeDisabled();
+  expect(dialog.getByText('Restore checkpoint', { selector: 'button' })).toBeDisabled();
   expect(lifecycleService.restoreCheckpointWithRecovery).toHaveBeenCalledTimes(1);
   expect(context.openProject).not.toHaveBeenCalled();
 });
@@ -293,17 +302,17 @@ it('requires transformation confirmation and updates the editor for saved steps 
 
   const dialog = await openBuilder();
   fireEvent.change(dialog.getByRole('textbox', { name: 'Pipeline name' }), { target: { value: 'Assign and validate' } });
-  await pick(step(1).getByRole('combobox', { name: 'Step type' }), 'Apply transformation');
-  await pick(step(1).getByRole('combobox', { name: 'Model' }), 'Warehouse');
-  await pick(step(1).getByRole('combobox', { name: 'Transformation rule' }), 'Assign a dock');
-  fireEvent.click(dialog.getByRole('button', { name: 'Add step' }));
-  await pick(step(2).getByRole('combobox', { name: 'Model' }), 'Warehouse');
-  const run = dialog.getByRole('button', { name: 'Run pipeline' });
+  await pick(step(1).getByLabelText('Step type', { selector: '[role=\"combobox\"]' }), 'Apply transformation');
+  await pick(step(1).getByLabelText('Model', { selector: '[role=\"combobox\"]' }), 'Warehouse');
+  await pick(step(1).getByLabelText('Transformation rule', { selector: '[role=\"combobox\"]' }), 'Assign a dock');
+  fireEvent.click(dialog.getByText('Add step', { selector: 'button' }));
+  await pick(step(2).getByLabelText('Model', { selector: '[role=\"combobox\"]' }), 'Warehouse');
+  const run = dialog.getByText('Run pipeline', { selector: 'button' });
   const confirm = dialog.getByRole('checkbox', { name: /save model changes/ });
   expect(run).toBeDisabled();
   fireEvent.click(confirm);
   expect(run).toBeEnabled();
-  fireEvent.change(step(1).getByRole('spinbutton', { name: 'Maximum iterations' }), { target: { value: '3' } });
+  fireEvent.change(step(1).getByLabelText('Maximum iterations'), { target: { value: '3' } });
   expect(run).toBeDisabled();
   fireEvent.click(confirm);
   fireEvent.click(run);
@@ -328,20 +337,20 @@ it('creates a named branch, saves the current project to it, and links both comp
   jest.mocked(lifecycleService.createCheckpointBranch).mockResolvedValue(branch);
   jest.mocked(lifecycleService.saveBranchCheckpoint).mockResolvedValue({ ...branch, revision: 2, headCheckpoint: head });
 
-  render(<ProjectHistoryPage />);
+  await renderReady();
   fireEvent.click(screen.getByRole('tab', { name: 'Branches' }));
   await screen.findByText('No checkpoint branches yet.');
-  fireEvent.click(screen.getByRole('button', { name: 'New branch' }));
+  fireEvent.click(screen.getByText('New branch', { selector: 'button' }));
   const create = within(screen.getByRole('dialog', { name: 'New branch' }));
   fireEvent.change(create.getByRole('textbox', { name: 'Branch name' }), { target: { value: ' Alternate layout ' } });
-  expect(await create.findByRole('combobox', { name: 'Starting checkpoint' })).toHaveTextContent('Checkpoint #1');
-  fireEvent.click(create.getByRole('button', { name: 'Create branch' }));
+  expect(await create.findByLabelText('Starting checkpoint', { selector: '[role="combobox"]' })).toHaveTextContent('Checkpoint #1');
+  fireEvent.click(create.getByText('Create branch', { selector: 'button' }));
 
-  const card = within(await screen.findByRole('region', { name: 'Alternate layout' }));
+  const card = within(await screen.findByLabelText('Alternate layout', { selector: 'section' }));
   expect(lifecycleService.createCheckpointBranch).toHaveBeenCalledWith(projectId, 'Alternate layout', checkpoint.id);
   expect(card.getByRole('link', { name: 'View head' })).toHaveAttribute('href', '?checkpoint=checkpoint-1');
 
-  fireEvent.click(card.getByRole('button', { name: 'Save checkpoint' }));
+  fireEvent.click(card.getByText('Save checkpoint', { selector: 'button' }));
   const save = within(screen.getByRole('dialog', { name: 'Save to Alternate layout' }));
   fireEvent.change(save.getByRole('textbox', { name: 'Checkpoint message (optional)' }), { target: { value: 'Adjust racks' } });
   fireEvent.click(save.getByRole('button', { name: 'Save checkpoint' }));
@@ -365,7 +374,7 @@ it('opens a branch comparison directly and gives viewers read-only branch access
     id: 'branch-1', name: 'Branch evidence', revision: 2, baseCheckpoint: checkpoint, headCheckpoint: head,
   }]);
 
-  render(<ProjectHistoryPage />);
+  await renderReady();
   expect(await screen.findByText('8 unchanged')).toBeInTheDocument();
   expect(lifecycleService.diffCheckpoint).toHaveBeenCalledWith(projectId, checkpoint.id, head.id);
   fireEvent.click(screen.getByRole('tab', { name: 'Branches' }));
@@ -397,11 +406,11 @@ it('previews conflicting branch edits against their common starting checkpoint',
     }],
   });
 
-  render(<ProjectHistoryPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Preview merge' }));
+  await renderReady();
+  fireEvent.click(await screen.findByText('Preview merge', { selector: 'button' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Preview branch merge' }));
-  expect(await dialog.findByRole('combobox', { name: 'Base checkpoint' })).toHaveTextContent('Checkpoint #1');
-  fireEvent.click(dialog.getByRole('button', { name: 'Preview merge' }));
+  expect(await dialog.findByLabelText('Base checkpoint', { selector: '[role="combobox"]' })).toHaveTextContent('Checkpoint #1');
+  fireEvent.click(dialog.getByText('Preview merge', { selector: 'button' }));
 
   expect(await dialog.findByText('Conflicts · 1')).toBeInTheDocument();
   expect(dialog.getByText('Source · removed · Rack')).toBeInTheDocument();
@@ -424,11 +433,11 @@ it('requires an explicit common checkpoint when the selected branches have diffe
     { id: 'target', name: 'Later line', revision: 1, baseCheckpoint: head, headCheckpoint: head },
   ]);
 
-  render(<ProjectHistoryPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Preview merge' }));
+  await renderReady();
+  fireEvent.click(await screen.findByText('Preview merge', { selector: 'button' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Preview branch merge' }));
-  const base = await dialog.findByRole('combobox', { name: 'Base checkpoint' });
-  const preview = dialog.getByRole('button', { name: 'Preview merge' });
+  const base = await dialog.findByLabelText('Base checkpoint', { selector: '[role="combobox"]' });
+  const preview = dialog.getByText('Preview merge', { selector: 'button' });
   expect(preview).toBeDisabled();
   fireEvent.mouseDown(base);
   expect(screen.queryByRole('option', { name: 'Checkpoint #2' })).not.toBeInTheDocument();
@@ -451,15 +460,15 @@ it('saves a reviewed clean merge as the new target branch head', async () => {
   });
   jest.mocked(lifecycleService.applyCheckpointMerge).mockResolvedValue({ ...target, revision: 3, headCheckpoint: mergedHead });
 
-  render(<ProjectHistoryPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Preview merge' }));
+  await renderReady();
+  fireEvent.click(await screen.findByText('Preview merge', { selector: 'button' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Preview branch merge' }));
-  await dialog.findByRole('combobox', { name: 'Base checkpoint' });
+  await dialog.findByLabelText('Base checkpoint', { selector: '[role="combobox"]' });
   expect(dialog.queryByRole('button', { name: 'Save merge checkpoint' })).not.toBeInTheDocument();
-  fireEvent.click(dialog.getByRole('button', { name: 'Preview merge' }));
-  fireEvent.click(await dialog.findByRole('button', { name: 'Save merge checkpoint' }));
+  fireEvent.click(dialog.getByText('Preview merge', { selector: 'button' }));
+  fireEvent.click(await dialog.findByText('Save merge checkpoint', { selector: 'button' }));
 
-  const branch = within(await screen.findByRole('region', { name: 'Review' }));
+  const branch = within(await screen.findByLabelText('Review', { selector: 'section' }));
   expect(await branch.findByText('Head · Checkpoint #4')).toBeInTheDocument();
   expect(lifecycleService.applyCheckpointMerge).toHaveBeenCalledWith(projectId, target.id, {
     sourceBranchId: source.id, baseCheckpointId: checkpoint.id, sourceCheckpointId: sourceHead.id,
@@ -499,11 +508,11 @@ it('saves a merge only after a previewed version is chosen for each conflict', a
     });
   jest.mocked(lifecycleService.applyCheckpointMerge).mockResolvedValue({ ...target, revision: 3 });
 
-  render(<ProjectHistoryPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Preview merge' }));
+  await renderReady();
+  fireEvent.click(await screen.findByText('Preview merge', { selector: 'button' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Preview branch merge' }));
-  await dialog.findByRole('combobox', { name: 'Base checkpoint' });
-  fireEvent.click(dialog.getByRole('button', { name: 'Preview merge' }));
+  await dialog.findByLabelText('Base checkpoint', { selector: '[role="combobox"]' });
+  fireEvent.click(dialog.getByText('Preview merge', { selector: 'button' }));
 
   expect(await dialog.findByText(/Choose the source or target version/)).toBeInTheDocument();
   const floorChoice = within(dialog.getByRole('group', { name: 'Version of Revised floor to keep' }));
@@ -511,7 +520,7 @@ it('saves a merge only after a previewed version is chosen for each conflict', a
   fireEvent.click(floorChoice.getByRole('button', { name: 'Keep source' }));
   fireEvent.click(nameChoice.getByRole('button', { name: 'Keep target' }));
   expect(dialog.getByText('Preview the merge again to check the chosen versions.')).toBeInTheDocument();
-  fireEvent.click(dialog.getByRole('button', { name: 'Preview merge' }));
+  fireEvent.click(dialog.getByText('Preview merge', { selector: 'button' }));
 
   expect(await dialog.findByText('Floor plan (view) depends on Floor (model).')).toBeInTheDocument();
   expect(dialog.getByText('Missing dependencies prevent saving this merge.')).toBeInTheDocument();
@@ -522,8 +531,8 @@ it('saves a merge only after a previewed version is chosen for each conflict', a
 
   fireEvent.click(within(dialog.getByRole('group', { name: 'Version of Revised floor to keep' }))
     .getByRole('button', { name: 'Keep target' }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Preview merge' }));
-  fireEvent.click(await dialog.findByRole('button', { name: 'Save merge checkpoint' }));
+  fireEvent.click(dialog.getByText('Preview merge', { selector: 'button' }));
+  fireEvent.click(await dialog.findByText('Save merge checkpoint', { selector: 'button' }));
 
   await waitFor(() => expect(lifecycleService.applyCheckpointMerge).toHaveBeenCalledWith(projectId, target.id, {
     sourceBranchId: source.id, baseCheckpointId: checkpoint.id, sourceCheckpointId: sourceHead.id,
