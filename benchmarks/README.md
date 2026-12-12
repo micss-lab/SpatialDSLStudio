@@ -98,8 +98,8 @@ The report lists, per run:
   state would make (`reconciled-model.json`, importable as a model), and the
   rule issues that model would gain or lose.
 
-Each finding names the model element, the prim, the generated file, and the
-template that produced that file.
+Each finding names the model element. The report shows its prim, generated file
+and template when that information is available.
 
 Without arguments the script runs four scenarios on the simulator stand-in
 (`run_standin_sim.py`: the MAS brain drives the robots kinematically, with no
@@ -134,6 +134,34 @@ The log records the fingerprint of the generated bundle it ran against; the
 script refuses a log recorded against a different generation of the model and
 names the generated files that differ. A log may be read from anywhere,
 including `results/twin-loop/`, which the script cleans only after reading it.
+
+### Check a run from your Studio project
+
+1. Go to **Code Generation**, generate the scene, and select **Download All**.
+   Unzip the download and keep its folders together.
+2. In **Models**, use **Export Model** to save the model as JSON. In
+   **Metamodels**, use **Export (JSON or Ecore)** and choose **JSON**.
+   Keep the versions used for the generation.
+3. In `benchmarks/`, run:
+
+   ```bash
+   npm run twin-loop -- --observations observations.jsonl \
+     --bundle ./generated-artifacts --model model.json --metamodel metamodel.json
+   ```
+
+4. Open the same project in Studio. In **Simulation Results**, import
+   `results/twin-loop/external/report.json` and save it.
+
+If your configuration uses other scene or layout names, pass `--scene` and
+`--layout` with paths relative to the unzipped folder. The defaults are
+`warehouse_simulation.usda` and `warehouse_layout.json`.
+
+If you have the generator configuration JSON used for **Import Configuration**,
+pass it with `--configuration`. The script names the template for each file it
+can reproduce byte for byte. The report flags deviations with no template
+information.
+
+Run `npm run test:twin-loop` to test this workflow with a changed model.
 
 Outputs: `results/twin-loop.json`, `results/twin-loop.md`, and per-scenario
 `report.json`, `report.md`, `observations.jsonl`, and `reconciled-model.json`
