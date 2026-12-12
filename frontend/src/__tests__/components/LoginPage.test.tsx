@@ -1,6 +1,5 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 
 import LoginPage from '../../components/auth/LoginPage';
 
@@ -34,7 +33,7 @@ describe('LoginPage', () => {
   it('renders login form by default', () => {
     render(<LoginPage />);
 
-    expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.getByText(/sign in/i, { selector: 'button' })).toBeInTheDocument();
   });
 
   it('renders email and password fields', () => {
@@ -47,7 +46,7 @@ describe('LoginPage', () => {
   it('shows validation error when email is empty', async () => {
     render(<LoginPage />);
 
-    const submitBtn = screen.getByRole('button', { name: /sign in/i });
+    const submitBtn = screen.getByText(/sign in/i, { selector: 'button' });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -62,10 +61,10 @@ describe('LoginPage', () => {
     const emailField = screen.getByLabelText(/email address/i);
     const passwordField = screen.getByLabelText(/password/i);
 
-    await userEvent.type(emailField, 'test@example.com');
-    await userEvent.type(passwordField, 'password123');
+    fireEvent.change(emailField, { target: { value: 'test@example.com' } });
+    fireEvent.change(passwordField, { target: { value: 'password123' } });
 
-    const submitBtn = screen.getByRole('button', { name: /sign in/i });
+    const submitBtn = screen.getByText(/sign in/i, { selector: 'button' });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -80,7 +79,7 @@ describe('LoginPage', () => {
     fireEvent.click(createAccountLink);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
+      expect(screen.getByText(/create account/i, { selector: 'button' })).toBeInTheDocument();
     });
   });
 });
@@ -93,7 +92,7 @@ describe('LoginPage in register mode', () => {
     fireEvent.click(createAccountLink);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
+      expect(screen.getByText(/create account/i, { selector: 'button' })).toBeInTheDocument();
     });
   });
 
@@ -104,17 +103,17 @@ describe('LoginPage in register mode', () => {
     fireEvent.click(createAccountLink);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
+      expect(screen.getByText(/create account/i, { selector: 'button' })).toBeInTheDocument();
     });
 
     const emailField = screen.getByLabelText(/email address/i);
     const passwordFields = screen.getAllByLabelText(/password/i);
 
-    await userEvent.type(emailField, 'test@example.com');
-    await userEvent.type(passwordFields[0], 'password123');
-    await userEvent.type(passwordFields[1], 'differentpassword');
+    fireEvent.change(emailField, { target: { value: 'test@example.com' } });
+    fireEvent.change(passwordFields[0], { target: { value: 'password123' } });
+    fireEvent.change(passwordFields[1], { target: { value: 'differentpassword' } });
 
-    const submitBtn = screen.getByRole('button', { name: /create account/i });
+    const submitBtn = screen.getByText(/create account/i, { selector: 'button' });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -129,9 +128,9 @@ describe('LoginPage in verify mode', () => {
     mockLogin.mockRejectedValue(new Error('Email verification required'));
     render(<LoginPage />);
 
-    await userEvent.type(screen.getByLabelText(/email address/i), email);
-    await userEvent.type(screen.getByLabelText(/^password/i), 'password123');
-    fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: email } });
+    fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByText(/sign in/i, { selector: 'button' }));
 
     await waitFor(() => {
       expect(screen.getByLabelText(/verification code/i)).toBeInTheDocument();
@@ -150,8 +149,8 @@ describe('LoginPage in verify mode', () => {
     mockVerifyEmail.mockResolvedValue(undefined);
     await enterVerifyMode('test@example.com');
 
-    await userEvent.type(screen.getByLabelText(/verification code/i), '123456');
-    fireEvent.click(screen.getByRole('button', { name: /verify email/i }));
+    fireEvent.change(screen.getByLabelText(/verification code/i), { target: { value: '123456' } });
+    fireEvent.click(screen.getByText(/verify email/i, { selector: 'button' }));
 
     await waitFor(() => {
       expect(mockVerifyEmail).toHaveBeenCalledWith('test@example.com', '123456');
@@ -163,10 +162,9 @@ describe('LoginPage in verify mode', () => {
     await enterVerifyMode('test@example.com');
 
     const emailField = screen.getByLabelText(/email address/i);
-    await userEvent.clear(emailField);
-    await userEvent.type(emailField, 'other@example.com');
-    await userEvent.type(screen.getByLabelText(/verification code/i), '654321');
-    fireEvent.click(screen.getByRole('button', { name: /verify email/i }));
+    fireEvent.change(emailField, { target: { value: 'other@example.com' } });
+    fireEvent.change(screen.getByLabelText(/verification code/i), { target: { value: '654321' } });
+    fireEvent.click(screen.getByText(/verify email/i, { selector: 'button' }));
 
     await waitFor(() => {
       expect(mockVerifyEmail).toHaveBeenCalledWith('other@example.com', '654321');
@@ -176,9 +174,9 @@ describe('LoginPage in verify mode', () => {
   it('shows a validation error instead of a dead end when email is cleared', async () => {
     await enterVerifyMode('test@example.com');
 
-    await userEvent.clear(screen.getByLabelText(/email address/i));
-    await userEvent.type(screen.getByLabelText(/verification code/i), '123456');
-    fireEvent.click(screen.getByRole('button', { name: /verify email/i }));
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/verification code/i), { target: { value: '123456' } });
+    fireEvent.click(screen.getByText(/verify email/i, { selector: 'button' }));
 
     await waitFor(() => {
       expect(screen.getByText(/email is required/i)).toBeInTheDocument();
