@@ -1,5 +1,5 @@
 import { Metamodel, Model, ModelElement, Position3D, SpatialQuickFixRequest, SpatialRule, ValidationIssue } from '../../../shared/types';
-import { evaluateSpatialRules, defaultSizeForClass, isSubtype } from '../../../shared/spatial-rules';
+import { evaluateSpatialRules, defaultSizeForClass, isSubtype, spatialRuleClassIds } from '../../../shared/spatial-rules';
 import {
   GEOMETRY_EPSILON_MM, OrientedBox, PlanPoint, elementBox, planContains, planGap, planOverlap, verticalContains, verticalGap,
 } from '../../../shared/spatial-geometry';
@@ -165,6 +165,7 @@ export function planSpatialQuickFix(
 ): { status: 'ready'; plan: Plan } | { status: 'stale' | 'unavailable' } {
   const rule = metamodel.spatialRules?.find(candidate => candidate?.id === request.ruleId);
   if (!rule || rule.enabled === false) return { status: 'stale' };
+  if (rule.kind === 'walkwayReachability') return { status: 'unavailable' };
   const paired = rule.kind === 'noOverlap' || rule.kind === 'minClearance';
   const pair = [request.elementId, request.relatedElementId];
   if (paired) {
@@ -178,8 +179,7 @@ export function planSpatialQuickFix(
   // Only rules involving the moving class can change verdicts. Recheck all
   // instances of those rules, including elements outside the active view.
   const affected = { ...metamodel, spatialRules: metamodel.spatialRules?.filter(candidate => candidate && (
-    isSubtype(metamodel, moving.modelElementId, candidate.sourceClassId)
-    || isSubtype(metamodel, moving.modelElementId, candidate.targetClassId)
+    spatialRuleClassIds(candidate).some(id => isSubtype(metamodel, moving.modelElementId, id))
   )) };
   const baseline = new Set(evaluateSpatialRules(affected, model, moving.id).map(issueKey));
   const selected = issueKey({

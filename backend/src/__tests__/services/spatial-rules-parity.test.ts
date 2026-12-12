@@ -96,6 +96,7 @@ describe('spatial geometry and rules parity between shared/ and the frontend mir
   it.each([
     ['shared/spatial-geometry.ts', 'frontend/src/services/spatial/spatial-geometry.ts'],
     ['shared/spatial-rules.ts', 'frontend/src/services/spatial/spatial-rules.ts'],
+    ['shared/walkway-reachability.ts', 'frontend/src/services/spatial/walkway-reachability.ts'],
   ])('keeps %s and %s identical below the imports', (shared, frontend) => {
     const sharedBody = bodyOf(shared);
     expect(sharedBody.length).toBeGreaterThan(1000);

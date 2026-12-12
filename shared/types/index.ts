@@ -446,7 +446,15 @@ export type Constraint = OCLConstraint | JSConstraint;
 
 // ============ Spatial Rule Types ============
 
-export type SpatialRuleKind = 'noOverlap' | 'minClearance' | 'maxDistance' | 'within' | 'adjacentTo';
+export type SpatialRuleKind = 'noOverlap' | 'minClearance' | 'maxDistance' | 'within' | 'adjacentTo' | 'walkwayReachability';
+
+export interface WalkwayReachabilityClasses {
+  walkways: string[];
+  dropoffs: string[];
+  chargers: string[];
+  obstacles: string[];
+  noGoAreas: string[];
+}
 
 /**
  * Declarative spatial rule, part of the language definition. Rules quantify
@@ -459,6 +467,7 @@ export interface SpatialRule {
   kind: SpatialRuleKind;
   sourceClassId: string;
   targetClassId: string;
+  walkwayClasses?: WalkwayReachabilityClasses;
   /** Required for minClearance, maxDistance, adjacentTo; the margin for within (default 0). */
   distanceMm?: number;
   /** Plan-view footprint or full volume; default 'volume'. */

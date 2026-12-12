@@ -1,5 +1,6 @@
 import { Metamodel, MetaClass, EPackage } from '../../models/types';
 import { v4 as uuidv4 } from 'uuid';
+import { spatialRuleClassIds } from '../spatial/spatial-rules';
 
 /**
  * Adds a new MetaClass to a metamodel.
@@ -120,7 +121,7 @@ export function deleteMetaClass(
   });
   if (metamodel.spatialRules) {
     metamodel.spatialRules = metamodel.spatialRules.filter(rule => (
-      rule.sourceClassId !== classId && rule.targetClassId !== classId
+      !spatialRuleClassIds(rule).includes(classId)
     ));
   }
 

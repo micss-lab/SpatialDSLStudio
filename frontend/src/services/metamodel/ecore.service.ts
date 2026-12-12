@@ -9,7 +9,7 @@ import {
   SpatialRule,
 } from '../../models/types';
 import { metamodelService } from './metamodel.service';
-import { validateSpatialRule } from '../spatial/spatial-rules';
+import { mapWalkwayClasses, spatialRuleClassIds, validateSpatialRule } from '../spatial/spatial-rules';
 import { v4 as uuidv4 } from 'uuid';
 
 export interface EcoreExportWarning {
@@ -111,12 +111,13 @@ class EcoreService {
   private generateSpatialRulesAnnotationXml(metamodel: Metamodel): string {
     const classNames = new Map(metamodel.classes.map(cls => [cls.id, cls.name]));
     const details = (metamodel.spatialRules || [])
-      .filter(rule => classNames.has(rule.sourceClassId) && classNames.has(rule.targetClassId))
+      .filter(rule => spatialRuleClassIds(rule).every(id => classNames.has(id)))
       .map(rule => {
         const value = JSON.stringify({
           kind: rule.kind,
           source: classNames.get(rule.sourceClassId),
           target: classNames.get(rule.targetClassId),
+          walkwayClasses: mapWalkwayClasses(rule.walkwayClasses, classNames),
           distanceMm: rule.distanceMm,
           mode: rule.mode,
           severity: rule.severity,
@@ -158,6 +159,7 @@ class EcoreService {
             kind: parsed.kind,
             sourceClassId,
             targetClassId,
+            ...(parsed.kind === 'walkwayReachability' && { walkwayClasses: mapWalkwayClasses(parsed.walkwayClasses, nameToClassId) }),
             ...(parsed.distanceMm !== undefined && { distanceMm: parsed.distanceMm }),
             ...(parsed.mode !== undefined && { mode: parsed.mode }),
             severity: parsed.severity || 'error',

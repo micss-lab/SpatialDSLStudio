@@ -1,6 +1,7 @@
-import { ConcreteSyntax3D, Metamodel, Model, ModelElement, Size3D, SpatialRuleKind, ValidationIssue } from './types';
+import { ConcreteSyntax3D, Metamodel, Model, ModelElement, Size3D, SpatialRule, SpatialRuleKind, ValidationIssue, WalkwayReachabilityClasses } from './types';
 import { isFiniteNumber } from './spatial';
 import { GEOMETRY_EPSILON_MM, OrientedBox, PlanBounds, elementBox, isValidSize3D, planCenterDistance, planContains, planEnvelope, planGap, planOverlap, verticalContains, verticalGap, verticalOverlap, volumeCenterDistance, volumeGap } from './spatial-geometry';
+import { checkWalkwayReachability } from './walkway-reachability';
 
 // Mirrored by shared/spatial-rules.ts (backend) and
 // frontend/src/services/spatial/spatial-rules.ts. Keep both copies identical
@@ -34,7 +35,27 @@ import { GEOMETRY_EPSILON_MM, OrientedBox, PlanBounds, elementBox, isValidSize3D
  * with the target in `relatedElementIds`.
  */
 
-export const SPATIAL_RULE_KINDS: SpatialRuleKind[] = ['noOverlap', 'minClearance', 'maxDistance', 'within', 'adjacentTo'];
+export const SPATIAL_RULE_KINDS: SpatialRuleKind[] = ['noOverlap', 'minClearance', 'maxDistance', 'within', 'adjacentTo', 'walkwayReachability'];
+export const WALKWAY_ROLES = ['walkways', 'dropoffs', 'chargers', 'obstacles', 'noGoAreas'] as const;
+
+export const spatialRuleClassIds = (rule: SpatialRule | undefined): string[] => [
+  rule?.sourceClassId,
+  rule?.targetClassId,
+  ...WALKWAY_ROLES.flatMap(role => rule?.kind === 'walkwayReachability' ? rule.walkwayClasses?.[role] ?? [] : []),
+].filter((id): id is string => typeof id === 'string');
+
+export function mapWalkwayClasses(
+  classes: WalkwayReachabilityClasses | undefined, mapping: ReadonlyMap<string, string>
+): WalkwayReachabilityClasses | undefined {
+  if (!classes || WALKWAY_ROLES.some(role => (
+    !Array.isArray(classes[role]) || classes[role].some(id => !mapping.has(id))
+  ))) return undefined;
+  const map = (role: keyof WalkwayReachabilityClasses) => classes[role].map(id => mapping.get(id)!);
+  return {
+    walkways: map('walkways'), dropoffs: map('dropoffs'), chargers: map('chargers'),
+    obstacles: map('obstacles'), noGoAreas: map('noGoAreas'),
+  };
+}
 
 const SEVERITIES = ['error', 'warning', 'info'];
 
@@ -44,7 +65,7 @@ export const spatialRuleRequiresDistance = (kind: SpatialRuleKind): boolean => (
 );
 
 /** Kinds that read `distanceMm` at all (`within` treats it as an optional margin). */
-export const spatialRuleUsesDistance = (kind: SpatialRuleKind): boolean => kind !== 'noOverlap';
+export const spatialRuleUsesDistance = (kind: SpatialRuleKind): boolean => kind !== 'noOverlap' && kind !== 'walkwayReachability';
 
 export const isSubtype = (
   metamodel: Pick<Metamodel, 'classes'>,
@@ -87,6 +108,23 @@ export function validateSpatialRule(
       errors.push(`${path}.${field} references unknown metaclass ${classId}`);
     }
   });
+  if (kind === 'walkwayReachability') {
+    const classes = rule.walkwayClasses as Partial<WalkwayReachabilityClasses> | undefined;
+    WALKWAY_ROLES.forEach(role => {
+      const ids = classes?.[role];
+      const field = `${path}.walkwayClasses.${role}`;
+      if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !id)) {
+        errors.push(`${field} must list class IDs`);
+        return;
+      }
+      if (role === 'walkways' && ids.length === 0) errors.push(`${field} must include a walkway class`);
+      ids.forEach(id => {
+        if (metamodel && !metamodel.classes.some(metaClass => metaClass.id === id)) {
+          errors.push(`${field} references unknown metaclass ${id}`);
+        }
+      });
+    });
+  }
   if (rule.distanceMm !== undefined && rule.distanceMm !== null) {
     if (!isFiniteNumber(rule.distanceMm) || rule.distanceMm < 0) {
       errors.push(`${path}.distanceMm must be a non-negative number`);
@@ -165,6 +203,31 @@ interface PlacedElement {
   envelope: PlanBounds;
 }
 
+function checkPlacedRoutes(metamodel: Metamodel, rule: SpatialRule, placed: PlacedElement[], moved?: PlacedElement) {
+  const belongs = (item: PlacedElement, ids: string[]) => ids.some(id => isSubtype(metamodel, item.element.modelElementId, id));
+  if (moved && !belongs(moved, spatialRuleClassIds(rule))) return [];
+
+  const members = (ids: string[]) => placed.filter(item => belongs(item, ids));
+  const site = (item: PlacedElement) => ({
+    id: item.element.id, name: elementLabel(item.element), x: item.box.center.x / 1000, y: item.box.center.y / 1000,
+  });
+  const area = (item: PlacedElement) => ({
+    ...site(item), length: item.box.halfWidth * 2 / 1000, width: item.box.halfHeight * 2 / 1000, yaw: item.box.rotationZ,
+  });
+  const classes = rule.walkwayClasses!;
+  return checkWalkwayReachability({
+    robots: members([rule.sourceClassId]).map(site),
+    pickups: members([rule.targetClassId]).map(site),
+    dropoffs: members(classes.dropoffs).map(site),
+    chargers: members(classes.chargers).map(site),
+    obstacles: members(classes.obstacles).map(area),
+    noGoAreas: members(classes.noGoAreas).map(area),
+    walkways: members(classes.walkways).map(item => ({
+      ...area(item), direction: String(item.element.style?.Direction || '').trim().toLowerCase(),
+    })),
+  });
+}
+
 const envelopeGap = (a: PlanBounds, b: PlanBounds): number => {
   const dx = Math.max(a.minX - b.maxX, b.minX - a.maxX, 0);
   const dy = Math.max(a.minY - b.maxY, b.minY - a.maxY, 0);
@@ -214,6 +277,21 @@ export function evaluateSpatialRules(metamodel: Metamodel, model: Model, movedEl
         location,
         constraintId: rule.id,
       });
+      return;
+    }
+    if (rule.kind === 'walkwayReachability') {
+      try {
+        for (const finding of checkPlacedRoutes(metamodel, rule, placed, moved)) {
+          issues.push({
+            severity: rule.severity, message: `${rule.name}: ${finding.message}`,
+            elementId: finding.site.id, relatedElementIds: finding.related.map(site => site.id),
+            location, constraintId: rule.id,
+          });
+        }
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        issues.push({ severity: 'error', message: `${rule.name}: ${error.message}`, location, constraintId: rule.id });
+      }
       return;
     }
 

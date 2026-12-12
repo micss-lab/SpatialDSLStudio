@@ -93,7 +93,7 @@ class WarehouseMAS:
     def __init__(self, layout, *, bounds=None, cell=0.5, radius=0.7, max_speed=1.4,
                  control_dt=0.1, lookahead=0.7, goal_tol=1.0, drain_per_m=DRAIN_PER_M):
         if bounds is None:
-            bounds = scene_bounds(layout)
+            bounds = scene_bounds(layout, include_drones=False)
         obstacles = [(o["x"], o["y"], o["length"] / 2.0, o["width"] / 2.0) for o in layout["obstacles"]]
         walkways = [(w["x"], w["y"], w["length"] / 2.0, w["width"] / 2.0, w.get("yaw", 0.0))
                     for w in layout.get("walkways", [])]

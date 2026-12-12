@@ -243,6 +243,11 @@ describe('Ecore spatial rules annotation', () => {
           id: 'rule-zone', name: 'Inside a zone', kind: 'within', sourceClassId: rack.id,
           targetClassId: zone.id, severity: 'warning', enabled: false,
         },
+        {
+          id: 'rule-routes', name: 'Warehouse routes', kind: 'walkwayReachability',
+          sourceClassId: rack.id, targetClassId: rack.id, severity: 'error',
+          walkwayClasses: { walkways: [zone.id], dropoffs: [], chargers: [], obstacles: [rack.id], noGoAreas: [] },
+        },
       ],
     });
 
@@ -265,6 +270,10 @@ describe('Ecore spatial rules annotation', () => {
       expect.objectContaining({
         name: 'Inside a zone', kind: 'within', sourceClassId: importedRack.id, targetClassId: importedZone.id,
         severity: 'warning', enabled: false,
+      }),
+      expect.objectContaining({
+        name: 'Warehouse routes', kind: 'walkwayReachability', sourceClassId: importedRack.id, targetClassId: importedRack.id,
+        walkwayClasses: { walkways: [importedZone.id], dropoffs: [], chargers: [], obstacles: [importedRack.id], noGoAreas: [] },
       }),
     ]);
   });

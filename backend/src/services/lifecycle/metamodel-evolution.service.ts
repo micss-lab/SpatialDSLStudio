@@ -17,7 +17,7 @@ import {
   SpatialRule,
 } from '../../../../shared/types';
 import { validateConcreteSyntaxVerticalPlacement } from '../../../../shared/spatial';
-import { validateSpatialRules } from '../../../../shared/spatial-rules';
+import { spatialRuleClassIds, validateSpatialRules } from '../../../../shared/spatial-rules';
 import { contentHash, stableStringify } from './canonical';
 import { projectCheckpointService } from './project-checkpoint.service';
 import { inheritedFeatures } from '../pipeline/model-validation.engine';
@@ -422,8 +422,8 @@ class MetamodelEvolutionService {
     const nextClassNames = new Map(next.classes.map(metaClass => [metaClass.id, metaClass.name]));
     const currentClassNames = new Map(context.current.classes.map(metaClass => [metaClass.id, metaClass.name]));
     asArray<SpatialRule>(next.spatialRules).forEach(rule => {
-      [rule?.sourceClassId, rule?.targetClassId].forEach(classId => {
-        if (typeof classId !== 'string' || nextClassNames.has(classId)) return;
+      new Set(spatialRuleClassIds(rule)).forEach(classId => {
+        if (nextClassNames.has(classId)) return;
         const removedName = currentClassNames.get(classId);
         blockers.push(removedName
           ? `Spatial rule ${rule.name} references removed class ${removedName}; update or delete the rule before applying this evolution`

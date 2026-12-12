@@ -19,6 +19,8 @@ const metamodel: Metamodel = {
   classes: [
     { id: 'rack', name: 'StorageRack', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [] },
     { id: 'conveyor', name: 'Conveyor', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [] },
+    { id: 'robot', name: 'MobileRobot', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [] },
+    { id: 'path', name: 'PathwayArea', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [] },
   ],
   spatialRules: [{
     id: 'rule-1',
@@ -99,6 +101,28 @@ describe('SpatialRulesEditor', () => {
 
     expect(screen.getByText('Choose both a source class and a target class.')).toBeInTheDocument();
     expect(metamodelService.updateMetamodel).not.toHaveBeenCalled();
+  });
+
+  it('saves the classes used by the walkway reachability rule', () => {
+    render(<SpatialRulesEditor metamodel={metamodel} onUpdateMetamodel={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Rule' }));
+    fireEvent.change(screen.getByLabelText('Rule name'), { target: { value: 'Warehouse routes' } });
+    chooseOption('Kind', 'Reachable on walkways');
+    chooseOption('Robot class', 'MobileRobot');
+    chooseOption('Pickup class', 'Conveyor');
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByText('Choose at least one walkway class.')).toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: /Walkway classes/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'PathwayArea' }));
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(metamodelService.updateMetamodel).toHaveBeenCalledWith('mm-1', expect.objectContaining({
+      spatialRules: expect.arrayContaining([expect.objectContaining({
+        name: 'Warehouse routes', kind: 'walkwayReachability', sourceClassId: 'robot', targetClassId: 'conveyor',
+        walkwayClasses: { walkways: ['path'], dropoffs: [], chargers: [], obstacles: [], noGoAreas: [] },
+      })]),
+    }));
   });
 
   it('deletes a rule and hides editing controls when read-only', () => {

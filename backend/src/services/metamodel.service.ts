@@ -14,7 +14,7 @@ import {
 import { sharingService } from './sharing.service';
 import { canPerformOperation } from '../middleware/permissions';
 import { validateConcreteSyntaxVerticalPlacement } from '../../../shared/spatial';
-import { validateSpatialRules } from '../../../shared/spatial-rules';
+import { spatialRuleClassIds, validateSpatialRules } from '../../../shared/spatial-rules';
 
 // Extended metamodel type with permission info
 export interface MetamodelWithPermission extends Metamodel, ResourceWithPermission {}
@@ -404,7 +404,7 @@ class MetamodelService {
     const classes = ((metamodel.classes as unknown as MetaClass[]) || []).filter(c => c.id !== classId);
     // Rules over a deleted class can no longer be evaluated.
     const spatialRules = ((metamodel.spatialRules as unknown as SpatialRule[]) || []).filter(rule => (
-      rule.sourceClassId !== classId && rule.targetClassId !== classId
+      !spatialRuleClassIds(rule).includes(classId)
     ));
 
     const updated = await prisma.metamodel.update({
