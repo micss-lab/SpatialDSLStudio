@@ -56,12 +56,19 @@ The importable project contains eight templates:
 - `SimulationScript.py`: Visual Components setup script.
 - `Config.java`: JADE/MAS configuration, including model-driven controller,
   task, and product records.
-- `PathwayAreaLocation.json`: pathway area placement and dimensions.
+- `PathwayAreaLocation.json`: pathway area placement, dimensions, directions
+  and speed limits in millimetres per second.
 - `RobotLocation.json`: mobile robot placement.
 - `ConveyorLocation.json`: conveyor placement.
 - `OutputLocation.json`: output location placement.
 - `ChargingStationLocation.json`: charging station placement.
 - `OPCUAConfig.xml`: OPC UA connectivity configuration.
+
+Use the new `PathwayAreaLocation.json` with `SimulationScript.py` from the same
+download. The script keeps one-way directions and sets the vehicle speed limit
+for each leg of the route. It leaves closed areas out of the routes. If no route
+reaches a target, the script stops the robot and names that target in the log.
+See the [Visual Components vehicle API](https://help.visualcomponents.com/4.10/Premium/en/Python_API/vcSimVehicle.htm).
 
 The Smart Warehouse model now also contains `InspectionDrone` elements. The
 Visual Components templates intentionally do not iterate that class, so their
