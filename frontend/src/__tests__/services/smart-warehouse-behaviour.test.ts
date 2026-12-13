@@ -35,19 +35,27 @@ const validate = (target: Model, targetMetamodel: Metamodel) => {
   return modelValidationService.validateModel(target).issues;
 };
 
-/** The names of the constraints and other checks that fail for one element. */
-const failedChecks = (target: Model, targetMetamodel: Metamodel, element: ModelElement) => {
+/** The names of the constraints and other checks that fail, for each element ID. */
+const failedChecksByElement = (target: Model, targetMetamodel: Metamodel) => {
   const constraints = targetMetamodel.classes.flatMap(cls => cls.constraints || []);
-  return validate(target, targetMetamodel)
-    .filter(issue => issue.elementId === element.id)
-    .map(issue => constraints.find(constraint => constraint.id === issue.constraintId)?.name || issue.message);
+  const checks = new Map<string, string[]>();
+  validate(target, targetMetamodel).forEach(issue => {
+    const name = constraints.find(constraint => constraint.id === issue.constraintId)?.name || issue.message;
+    const elementId = issue.elementId || '';
+    checks.set(elementId, [...(checks.get(elementId) || []), name]);
+  });
+  return checks;
 };
+
+const failedChecks = (target: Model, targetMetamodel: Metamodel, element: ModelElement) =>
+  failedChecksByElement(target, targetMetamodel).get(element.id) || [];
 
 const behaviourIssues = (target: Model, targetMetamodel: Metamodel) => {
   const robotClass = classId('MobileRobot', targetMetamodel);
+  const checks = failedChecksByElement(target, targetMetamodel);
   return target.elements
     .filter(element => isBehaviour(targetMetamodel)(element) || element.modelElementId === robotClass)
-    .flatMap(element => failedChecks(target, targetMetamodel, element)
+    .flatMap(element => (checks.get(element.id) || [])
       .filter(check => element.modelElementId !== robotClass || check === 'One behaviour')
       .map(check => `${element.style.name}: ${check}`));
 };

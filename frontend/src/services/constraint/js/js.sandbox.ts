@@ -132,9 +132,6 @@ export function createJSSandbox(
     }
   };
 
-  // Log about current element
-  console.log('Creating sandbox for element:', context.self);
-
   // Special handling for common variable names that might be used in constraints
   // Add any model elements with style.name property to the global scope for easier access
   // Also create lowercase version of metaclass name as a reference to self
@@ -145,7 +142,6 @@ export function createJSSandbox(
     
     if (metaClass) {
       const className = metaClass.name.toLowerCase();
-      console.log(`Adding ${className} as reference to self`);
       
       // Create a variable with the lowercase metaclass name that refers to self
       // For example, if metaclass name is "Cafeteria", create a variable "cafeteria" = self
@@ -154,7 +150,6 @@ export function createJSSandbox(
   }
 
   if (model.elements) {
-    console.log('Adding named elements to sandbox:');
     for (const element of model.elements) {
       if (element.style && typeof element.style.name === 'string' && element.style.name.trim()) {
         // Make the element accessible via its name for convenience
@@ -162,7 +157,6 @@ export function createJSSandbox(
         
         // Only add if it's a valid JavaScript identifier and doesn't conflict with existing properties
         if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(safeName) && !(safeName in sandbox)) {
-          console.log(`  - Adding ${safeName} for element ${element.id}`);
           sandbox[safeName] = element;
         }
       }
@@ -178,20 +172,6 @@ export function createJSSandbox(
  */
 export function evaluateInSandbox(expression: string, sandbox: Record<string, any>): boolean | string {
   try {
-    // Debug: Log the available variables in the sandbox and the exact constraint expression
-    console.log('Evaluating expression:', JSON.stringify(expression));
-    console.log('Available vars in sandbox:', Object.keys(sandbox));
-    console.log('Self in sandbox:', sandbox.self ? Object.keys(sandbox.self) : 'not defined');
-    
-    // Show the actual values of attributes that might be referenced in the expression
-    if (sandbox.self) {
-      const keys = Object.keys(sandbox.self);
-      for (const key of keys) {
-        if (typeof sandbox.self[key] !== 'object' || sandbox.self[key] === null) {
-          console.log(`  - ${key}: ${sandbox.self[key]} (type: ${typeof sandbox.self[key]})`);
-        }
-      }
-    }
     
     // Check if the expression is simple or complex (contains control structures)
     const isSimpleExpression = !expression.includes('return') && 
@@ -207,7 +187,6 @@ export function evaluateInSandbox(expression: string, sandbox: Record<string, an
         "use strict";
         try {
           const self = arguments[0];
-          console.log('JS constraint evaluating with self:', self ? {id: self.id, type: self.type} : 'undefined');
           return (${expression});
         } catch (err) {
           console.error('Error in constraint simple expression:', err);
@@ -220,7 +199,6 @@ export function evaluateInSandbox(expression: string, sandbox: Record<string, an
         "use strict";
         try {
           const self = arguments[0];
-          console.log('JS constraint evaluating with self:', self ? {id: self.id, type: self.type} : 'undefined');
           
           // Complex function with explicit return
           ${expression}
@@ -234,7 +212,6 @@ export function evaluateInSandbox(expression: string, sandbox: Record<string, an
       `;
     }
     
-    console.log('Function body:', functionBody);
     
     try {
       // Create a function using the sandbox as context
