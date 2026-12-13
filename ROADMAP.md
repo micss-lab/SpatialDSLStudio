@@ -145,7 +145,7 @@ and a runnable simulation, from one web tool.
 | Real robot runtime validation | The production AMR has joint mappings and a differential-drive articulation layer. | Validate its physical behavior in Isaac Sim on supported NVIDIA hardware. |
 | Isaac Sim QA loop | Verified runs on real hardware/cloud with screenshots, checksums, and version records. | Manual QA the team runs; not automatable here. |
 | Visual Components runtime parity | Generated JADE configuration now consumes Controller/Task/Product entities, shares the OPC UA contract, and applies the walkway rules. | Load it against a supported Visual Components/WarehouseMAS installation. |
-| Modelled robot behaviour | The brain follows a fixed cycle (pickup, drop-off, charge). The model cannot change it, and `DispatchPolicy`, `Priority`, `CollisionThreshold` and `AvoidanceOffset` have no effect in Isaac Sim and Unity. | Issue #79: state machines and Petri nets, checked before a run and followed by the brain. |
+| Modelled robot behaviour | Robots follow the state machine or Petri net in the model (PR #93 and this change). Checks before a run, a trace of each fired transition, task dispatch and giving way are still missing; `DispatchPolicy`, `Priority`, `CollisionThreshold` and `AvoidanceOffset` have no effect in Isaac Sim and Unity yet. | Issue #79. |
 | Placement as part of the language | Every element can carry a 3D position, whether or not its class is physical. | A Placement setting (None, 2D or 3D) on each metaclass, then placement stored apart from the diagram layout. |
 
 ## Recent phases

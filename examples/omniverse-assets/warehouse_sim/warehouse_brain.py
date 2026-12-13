@@ -6,14 +6,14 @@ the WarehouseMAS node layout:
 
   ns=<idx>;s=Robot{n}/Location      Double[3] [x, y, headingDeg]  (simulator writes)
   ns=<idx>;s=Robot{n}/Target        Double[3] [x, y, speed]       (brain writes)
-  ns=<idx>;s=Robot{n}/State         String     to_pickup/to_dropoff/to_charge/charging
+  ns=<idx>;s=Robot{n}/State         String     the behaviour place (state) that holds the robot
   ns=<idx>;s=Robot{n}/HasProduct    Boolean    carrying a product (brain writes)
   ns=<idx>;s=Robot{n}/BatteryLevel  Double     percent 0..capacity (brain writes)
 
 The brain hosts the OPC UA server (as WarehouseMAS does); the simulator is the
-client. Global planning and collision avoidance live in nav.py; this module adds
-task coordination, battery management (drain while moving, recharge at charging
-stations), and the transport.
+client. Global planning and collision avoidance live in nav.py, and the robot
+behaviour nets in behaviour.py; this module runs the nets, manages the battery
+(drain while moving, recharge at charging stations), and hosts the transport.
 
 Run:
   python3 warehouse_brain.py --layout warehouse_layout.json
@@ -27,6 +27,7 @@ import os
 import time
 
 import nav
+from behaviour import robot_behaviours
 from layout import load_layout, scene_bounds
 
 DRAIN_PER_M = 0.06          # battery percent consumed per metre travelled
@@ -82,9 +83,14 @@ class WarehouseMAS:
     """Task- and battery-coordinating controller. No transport concerns.
 
     update(reported) takes the simulator's ground-truth poses and returns, per
-    robot, the next target plus status (state, HasProduct, BatteryLevel). Robots
-    ferry between pickups and drop-offs, and divert to a charging station when
-    the battery falls below the robot's low-battery threshold. When the layout
+    robot, the next target plus status (state, HasProduct, BatteryLevel). Each
+    robot follows its behaviour net (see behaviour.py). The default net ferries
+    between pickups and drop-offs, and diverts to a charging station when the
+    battery falls to the robot's low-battery threshold. The brain checks the
+    nets twice in each step: after it reads the poses and the battery, and after
+    it plans the motion, when it knows which robots arrived. Each robot fires at
+    most one transition at each check. `fired` records every fired transition.
+    At the start, each robot drives to its first pickup. When the layout
     has walkways, robots plan and avoid on the walkways only, and keep each
     walkway's direction and speed limit; a layout without walkways leaves the
     whole floor drivable. No-go areas block the floor in both cases.
@@ -114,9 +120,15 @@ class WarehouseMAS:
         self.pickups = [(p["x"], p["y"]) for p in layout["pickups"]] or [(bounds[0] + 1, bounds[1] + 1)]
         self.dropoffs = [(d["x"], d["y"]) for d in layout["dropoffs"]] or [(bounds[2] - 1, bounds[3] - 1)]
         self.chargers = [(c["x"], c["y"]) for c in layout.get("chargers", [])]
+        self.pickup_by_id = {p["id"]: (p["x"], p["y"]) for p in layout["pickups"] if "id" in p}
+        self.dropoff_by_id = {d["id"]: (d["x"], d["y"]) for d in layout["dropoffs"] if "id" in d}
+        self.charger_by_id = {c["id"]: (c["x"], c["y"]) for c in layout.get("chargers", []) if "id" in c}
         self.control_dt = control_dt
         self.lookahead = lookahead
         self.drain_per_m = drain_per_m
+        self.behaviour = robot_behaviours(layout)
+        self.steps = 0
+        self.fired = []
 
         self.state = {}
         self.batt = {}
@@ -125,7 +137,9 @@ class WarehouseMAS:
         self.crate = {}
         self.prev = {}
         for index, (robot, spec) in enumerate(zip(self.robots, layout["robots"])):
-            self.state[robot.name] = {"phase": "to_pickup", "pickup": index % len(self.pickups)}
+            self.state[robot.name] = {"phase": self.behaviour[robot.name].place_of(robot.name)["name"],
+                                      "pickup": index % len(self.pickups), "has_product": False,
+                                      "activity": "moving"}
             self.cap[robot.name] = float(spec.get("batteryLevel", DEFAULT_CAPACITY) or DEFAULT_CAPACITY)
             self.batt[robot.name] = self.cap[robot.name]
             self.low[robot.name] = float(spec.get("lowBattery", DEFAULT_LOW) or DEFAULT_LOW)
@@ -140,17 +154,58 @@ class WarehouseMAS:
     def _nearest_charger(self, robot):
         return min(self.chargers, key=lambda c: math.hypot(robot.x - c[0], robot.y - c[1]))
 
-    def _advance(self, robot):
+    def _guard(self, robot, guard):
         st = self.state[robot.name]
-        if st["phase"] == "to_charge":
-            st["phase"] = "charging"  # stay put; recharge handled in update()
-        elif st["phase"] == "to_pickup":
-            st["phase"] = "to_dropoff"
-            self.controller.set_goal(robot, self.dropoffs[st["pickup"] % len(self.dropoffs)])
-        elif st["phase"] == "to_dropoff":
-            st["phase"] = "to_pickup"
-            st["pickup"] = (st["pickup"] + 1) % len(self.pickups)
-            self.controller.set_goal(robot, self.pickups[st["pickup"]])
+        if guard == "Arrived":
+            return robot.arrived
+        if guard == "BatteryLow":
+            return self.batt[robot.name] <= self.low[robot.name]
+        if guard == "BatteryFull":
+            return self.batt[robot.name] >= self.cap[robot.name] * RESUME_FRACTION
+        if guard == "HasProduct":
+            return st["has_product"]
+        if guard == "NoProduct":
+            return not st["has_product"]
+        return True
+
+    def _go(self, robot, goal):
+        self.state[robot.name]["activity"] = "moving"
+        self.controller.set_goal(robot, goal)
+
+    def _act(self, robot, transition):
+        st = self.state[robot.name]
+        for action in transition.get("actions", []):
+            if action == "Pick":
+                st["has_product"] = True
+            elif action == "Drop":
+                st["has_product"] = False
+                st["pickup"] = (st["pickup"] + 1) % len(self.pickups)
+            elif action == "GoToPickup":
+                self._go(robot, self.pickup_by_id.get(transition.get("pickup")) or self.pickups[st["pickup"]])
+            elif action == "GoToDropoff":
+                self._go(robot, self.dropoff_by_id.get(transition.get("dropoff"))
+                         or self.dropoffs[st["pickup"] % len(self.dropoffs)])
+            elif action == "GoToCharger":
+                self._go(robot, self.charger_by_id.get(transition.get("charger")) or self._nearest_charger(robot))
+            elif action == "Charge":
+                st["activity"] = "charging"
+            elif action == "Wait":
+                st["activity"] = "waiting"
+            # GiveWay keeps the target: the avoidance in nav.py already gives way to other robots.
+
+    def _step(self, robot):
+        """Fire the first transition of the robot's place that its guard and the net allow."""
+        net = self.behaviour[robot.name]
+        for transition in net.candidates(robot.name):
+            if "GoToCharger" in transition.get("actions", []) and not self.chargers:
+                continue
+            if self._guard(robot, transition.get("guard", "")) and net.can_fire(robot.name, transition):
+                net.fire(robot.name, transition)
+                self._act(robot, transition)
+                self.state[robot.name]["phase"] = net.place_of(robot.name)["name"]
+                self.fired.append({"t": round(self.steps * self.control_dt, 6), "robot": robot.name,
+                                   "transition": transition["id"]})
+                return
 
     def update(self, reported):
         """reported: {name: (x, y, headingDeg)}. Returns {name: {target,state,has_product,battery}}."""
@@ -161,36 +216,31 @@ class WarehouseMAS:
                 moved = math.hypot(nx - self.prev[robot.name][0], ny - self.prev[robot.name][1])
                 robot.x, robot.y, robot.heading = nx, ny, nh
             self.prev[robot.name] = (robot.x, robot.y)
-            if self.state[robot.name]["phase"] != "charging":
+            if self.state[robot.name]["activity"] != "charging":
                 self.batt[robot.name] = max(0.0, self.batt[robot.name] - moved * self.drain_per_m)
 
         for robot in self.robots:
-            st = self.state[robot.name]
-            if st["phase"] == "charging":
+            if self.state[robot.name]["activity"] == "charging":
                 self.batt[robot.name] = min(self.cap[robot.name],
                                             self.batt[robot.name] + self.crate[robot.name] * self.control_dt)
-                if self.batt[robot.name] >= self.cap[robot.name] * RESUME_FRACTION:
-                    st["phase"] = "to_pickup"
-                    self.controller.set_goal(robot, self.pickups[st["pickup"]])
-            elif st["phase"] != "to_charge" and self.chargers and self.batt[robot.name] <= self.low[robot.name]:
-                st["phase"] = "to_charge"
-                self.controller.set_goal(robot, self._nearest_charger(robot))
+            self._step(robot)
 
         velocities = self.controller.plan_velocities(self.control_dt)
         result = {}
         for robot in self.robots:
             st = self.state[robot.name]
-            vx, vy = (0.0, 0.0) if st["phase"] == "charging" else velocities[robot.name]
+            vx, vy = (0.0, 0.0) if st["activity"] in ("charging", "waiting") else velocities[robot.name]
             speed = math.hypot(vx, vy)
             target = (robot.x + vx * self.lookahead, robot.y + vy * self.lookahead, speed)
             result[robot.name] = {
                 "target": target,
                 "state": st["phase"],
-                "has_product": st["phase"] == "to_dropoff",
+                "has_product": st["has_product"],
                 "battery": self.batt[robot.name],
             }
-            if robot.arrived and st["phase"] in ("to_pickup", "to_dropoff", "to_charge"):
-                self._advance(robot)
+        for robot in self.robots:
+            self._step(robot)
+        self.steps += 1
         return result
 
 

@@ -29,6 +29,7 @@ import {
   readSceneUploads,
 } from '../../../../shared/packaging/scene-assets';
 import { utf8Decode } from '../../../../shared/packaging/bytes';
+import { behaviourElements, robotBehaviours } from '../../../../shared/behaviour/behaviour-net';
 import { PlacementReadTracker } from '../../../../shared/packaging/placement-reads';
 import { elementPlacement, isPlaced, placementLookup } from '../../../../shared/placement';
 import { contentHash } from '../lifecycle/canonical';
@@ -214,6 +215,11 @@ export class CodeGenerationEngine {
           : typeof value === 'string' ? targetSummary(value) : value,
       ]));
     });
+    const classNames = Object.fromEntries(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
+    const behaviours = robotBehaviours(behaviourElements(model.elements, classNames));
+    elements.forEach(element => {
+      if (behaviours.netIdByRobot[element.id]) element.behaviourNetId = behaviours.netIdByRobot[element.id];
+    });
     const byClassId: Record<string, any[]> = {};
     const byClassName: Record<string, any[]> = {};
     const placedByClassName: Record<string, any[]> = {};
@@ -234,6 +240,7 @@ export class CodeGenerationEngine {
       elementsByClassName: byClassName,
       placedElementsByClassName: placedByClassName,
       assetManifest: plan.manifest,
+      behaviourNets: behaviours.nets,
       countByClassId,
       countByClassName,
       ...classAliases,
