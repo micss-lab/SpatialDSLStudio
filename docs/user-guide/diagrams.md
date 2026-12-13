@@ -261,9 +261,12 @@ the legacy 2D attribute panel; legacy 3D views keep their 3D-specific controls.
 
 Views use the active representation description when one is selected. Legacy views fall back to metaclass notation defined in the metamodel editor. A model element can override notation for exceptional cases, then reset back to the representation or metaclass default.
 
-Supported notation includes 2D shapes, colors, image assets, 3D model assets,
-default sizes, grounded/adjustable vertical placement, and reference edge
-styling. Persisted 3D extents are `widthMm` on X, `heightMm` on Y, and
+Supported notation includes 2D shapes, colors, image assets, node label
+formats, 3D model assets, default sizes, grounded/adjustable vertical
+placement, and reference edge styling. A node label format such as
+`[{Guard}] {Action}` shows attribute values in the label. If the 3D fallback
+shape of a class is `none`, the 3D view does not draw its elements unless they
+have a 3D model. Persisted 3D extents are `widthMm` on X, `heightMm` on Y, and
 `depthMm` on Z; the editor labels these `Length X`, `Width Y`, and `Height Z`.
 
 The palette uses the active representation description: existing elements are filtered by visible metaclasses. Authored creation tools supply the create-new-instance entries when present; otherwise those entries are filtered by creatable metaclasses.

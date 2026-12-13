@@ -159,9 +159,12 @@ Metaclass notation is still useful as fallback notation for simple metamodels an
 
 Representation descriptions can override:
 
-- metaclass 2D notation: shape, fill, stroke, size, and text settings
+- metaclass 2D notation: shape, fill, stroke, size, and text settings. The
+  label format is a template for the node label: `{name}` is the element name
+  and `{Attribute}` an attribute value, for example `{name} ({InitialTokens})`.
 - metaclass 3D fallback notation: shape, color, default size, and vertical
-  placement policy
+  placement policy. The fallback shape `none` keeps elements without a 3D
+  model out of the 3D view.
 - reference edge notation: line color, width, dash pattern, arrowhead, and labels
 
 Use metaclass notation for defaults that apply everywhere. Use representation notation when one viewpoint needs a different appearance for the same semantic concept.
@@ -240,6 +243,21 @@ Omniverse configuration binds to it (`frontend/public/models/library`), so the
 project also uploads a model for the `ChargingStation` class and one for the
 `Conveyor #2` element; both win over the library models, in the view and in the
 generated scene.
+
+The Smart Warehouse example also has a `Robot Behaviour` viewpoint:
+
+- The `State Machine` diagram draws states as rounded boxes. Each transition is
+  a bar labelled with its guard and actions, with an arrow to the next state.
+  Its view shows `Default robot cycle`.
+- The `Petri Net` diagram draws places as circles labelled with their token
+  count, transitions as bars, and arcs as arrows with their weight on a dot.
+  Its view shows `Shared charger`.
+- The `Behaviour Hierarchy` tree shows both behaviours below the warehouse
+  system.
+
+See [Robot behaviour](end-to-end-omniverse.md#robot-behaviour) for the
+classes. The behaviour classes have the 3D fallback shape `none`, so the 3D
+view does not draw them.
 
 The UML Activity example includes a `UML Activity` viewpoint with an executable `Activity Diagram` representation, containment-driven activity containers, semantic input/output pins, object flows, and an editable `Activity Node Inventory` table. Its notation draws decision and merge nodes as diamonds, fork and join nodes as thin vertical bars (a black rectangle with a 10 x 100 default size), action names inside the action, and only guard labels on flows. The bundled views are laid out left to right without edge crossings.
 

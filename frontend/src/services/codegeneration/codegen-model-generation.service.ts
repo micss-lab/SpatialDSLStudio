@@ -24,6 +24,12 @@ import {
 import { PlacementReadTracker } from './packaging/placement-reads';
 import { TemplateValue, inspectTemplate } from './template-inspection';
 
+export class TemplateGenerationError extends Error {
+  constructor(readonly templateName: string, cause: unknown) {
+    super(`Template ${templateName}: ${cause instanceof Error ? cause.message : String(cause)}`);
+  }
+}
+
 export interface CodeGenerationRun {
   files: CodeGenerationResult[];
   /** Things the user should know about the output, such as elements drawn as boxes for want of a 3D asset. */
@@ -159,7 +165,7 @@ export class CodegenModelGenerationService {
         rendered.push({ template, files });
         templateWarnings.push(...warnings);
       } catch (error) {
-        console.error(`Error generating code for template ${template.name}:`, error);
+        throw new TemplateGenerationError(template.name, error);
       }
     }
 
@@ -199,7 +205,7 @@ export class CodegenModelGenerationService {
           entries: file.entries,
         })));
       } catch (error) {
-        throw new Error(`Template ${template.name}: ${error instanceof Error ? error.message : String(error)}`);
+        throw new TemplateGenerationError(template.name, error);
       }
     }
 

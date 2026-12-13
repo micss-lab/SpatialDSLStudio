@@ -1,3 +1,4 @@
+import { reportSaveError } from '../common/error-notification.service';
 import { Metamodel } from '../../models/types';
 import { apiClient, API_ENDPOINTS } from '../core';
 
@@ -55,10 +56,10 @@ export function syncMetamodelToAPI(
           await apiClient.post<Metamodel>(API_ENDPOINTS.METAMODELS, saveData);
           syncedToDb.add(metamodel.id);
         } catch (postError) {
-          console.error('Error saving metamodel to API (POST fallback):', postError);
+          reportSaveError('the metamodel', postError);
         }
       } else {
-        console.error('Error syncing metamodel to API:', error);
+        reportSaveError('the metamodel', error);
       }
     }
   };
@@ -100,7 +101,7 @@ export function saveMetamodelToAPI(
       await apiClient.post<Metamodel>(API_ENDPOINTS.METAMODELS, saveData);
       syncedToDb.add(metamodel.id);
     } catch (err) {
-      console.error('Error saving metamodel to API:', err);
+      reportSaveError('the metamodel', err);
     }
   })().finally(() => {
     if (pendingSaves.get(metamodel.id) === savePromise) pendingSaves.delete(metamodel.id);

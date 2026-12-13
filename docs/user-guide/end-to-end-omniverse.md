@@ -82,6 +82,43 @@ use. Check both before you generate.
 See [Omniverse Code Generation](omniverse-code-generation.md#3d-assets-of-a-generator-configuration)
 for every field.
 
+### Robot behaviour
+
+The starter models what each robot does in two ways. Open the `Robot
+Behaviour` viewpoint to see them.
+
+- **State machine.** One robot is in one state at a time. `Default robot cycle`
+  is the cycle that the robot brain runs: `to_pickup`, `to_dropoff`,
+  `to_charge` and `charging`. The classes are `StateMachine`, `State` (one is
+  `Initial`) and `StateTransition` (from a `source` state to a `target` state).
+- **Petri net.** Places hold tokens, and each robot is a token. A transition
+  fires when its input places hold enough tokens. In `Shared charger`, two
+  robots share one charger: the place `Charger free` has a capacity of 1, so
+  only one robot can take the charger. The classes are `PetriNet`, `Place`
+  (`Initial`, `InitialTokens`, `Capacity`, and an optional `charger` or
+  `walkway`), `NetTransition` and `Arc` (from a place to a transition or back,
+  with a `Weight`).
+
+Each transition has a `Guard` and an `Action`:
+
+| Attribute | Values |
+| --- | --- |
+| `Guard` | Empty (always), `Arrived` (at the target), `BatteryLow` (`BatteryLevel` at or below `LowBatteryThreshold`), `BatteryFull`, `HasProduct`, `NoProduct` |
+| `Action` | A list, separated by commas, of `GoToPickup`, `GoToDropoff`, `GoToCharger`, `Pick`, `Drop`, `Charge`, `Wait`, `GiveWay` |
+
+A `GoTo` action goes to the nearest pickup, drop-off or charger. Set the
+transition's `pickup`, `dropoff` or `charger` to choose one.
+
+The behaviour with `DefaultForMobileRobots` set applies to every mobile robot.
+To give one robot a different behaviour, set its `stateMachine` or
+`petriNet`. Validation checks the structure: one initial state, a source and a
+target for each state transition, arcs that join a place and a transition,
+and only words from the table above.
+
+Behaviours have no 3D position. The 3D view and the generated files leave
+them out. The robot brain does not read them yet: it always runs the default
+cycle.
+
 ## Step 4: Generate and Download the Bundle
 
 **Why:** generation turns the model into the files Isaac Sim opens and the
@@ -305,7 +342,7 @@ spatial rules the run broke.
 | The scene has no robot or drone prim for a layout element ID | The scene and layout files differ, or the bundle lacks model element IDs | Generate the bundle again and use the scene and layout from the same ZIP. |
 | The bridge cannot connect to the brain | The brain is not running, or the addresses differ | Start the brain first and use the same `--endpoint` on both |
 | The scene is far from the camera | The warehouse is tens of metres wide | Select `/World` and frame it |
-| Fewer scene elements than model elements | Only elements with a 3D position are drawn; the controller, tasks, and products are not | Expected |
+| Fewer scene elements than model elements | Only elements with a 3D position are drawn; the controller, tasks, products, and robot behaviours are not | Expected |
 
 ## Glossary
 
@@ -326,6 +363,9 @@ spatial rules the run broke.
 | Secure Link | The Brev address that opens VS Code and the browser viewer |
 | Prim | An object in an OpenUSD scene |
 | No-go area | A marked part of the floor that robots must avoid |
+| State machine | A set of states and the transitions between them; one robot is in one state at a time |
+| Petri net | Places that hold tokens, and transitions that move tokens when they fire; it can show robots that share a charger |
+| Guard, action | The condition that allows a transition, and what the robot does when it fires |
 
 ## References
 

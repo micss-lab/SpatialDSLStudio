@@ -22,6 +22,7 @@ export interface AppearanceSettings {
   fontFamily?: string;
   fontColor?: string;
   labelPosition?: 'below' | 'inside' | 'hidden';
+  labelFormat?: string;
   lineWidth?: number;
   lineColor?: string;
   lineDash?: number[];
@@ -78,6 +79,16 @@ export const getElementDisplayName = (
 
   // Fallback to element's own name or default
   return element.style.name || 'Unnamed';
+};
+
+/** The node label: the notation's `labelFormat` filled from the linked model element, or its name. */
+export const getElementLabel = (
+  element: DiagramElement,
+  model: Model | null | undefined,
+  labelFormat: string | undefined
+): string => {
+  const linkedElement = model?.elements.find(candidate => candidate.id === element.style.linkedModelElementId);
+  return formatLabel(labelFormat, getElementDisplayName(element, model), linkedElement?.style || element.style) || '';
 };
 
 /**
@@ -305,12 +316,12 @@ export const getEdgeEndpointPair = (
 };
 
 /**
- * Edge label text. A notation `labelFormat` is a template: `{name}` is the
- * edge name and `{key}` a reference attribute such as `{guard}`. A template
- * whose placeholders all resolve to empty values yields no label. Without a
- * format, the edge name is shown.
+ * Node or edge label text. A notation `labelFormat` is a template: `{name}` is
+ * the element or edge name and `{key}` an attribute, such as an edge's
+ * `{guard}` or a node's `{InitialTokens}`. A template whose placeholders all
+ * resolve to empty values yields no label. Without a format, the name is shown.
  */
-export const formatEdgeLabel = (
+export const formatLabel = (
   labelFormat: string | undefined,
   name: string | undefined,
   attributes: Record<string, unknown> = {}

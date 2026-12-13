@@ -25,9 +25,9 @@ import ViewValidationPanel from './ViewValidationPanel';
 import { useViewValidation } from './shared/hooks/useViewValidation';
 import { useDiagramData, useElementSelection } from './shared/hooks';
 import { 
-  formatEdgeLabel,
+  formatLabel,
   getAppearanceSettings, 
-  getElementDisplayName,
+  getElementLabel,
   getAttachedNodePosition,
   getEdgeEndpointPair,
   getElementBounds,
@@ -1143,6 +1143,18 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
           />
         );
         
+      case 'rounded-rectangle':
+        return (
+          <Rect
+            width={width}
+            height={height}
+            fill={fillColor}
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+            cornerRadius={Math.min(12, width / 2, height / 2)}
+          />
+        );
+
       case 'circle':
         const radius = Math.min(width, height) / 2;
         return (
@@ -1427,7 +1439,7 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
             x={isContainer || labelPosition === 'inside' ? 0 : (width - Math.max(width, NODE_LABEL_MIN_WIDTH)) / 2}
             width={isContainer || labelPosition === 'inside' ? width : Math.max(width, NODE_LABEL_MIN_WIDTH)}
             align="center"
-            text={getElementDisplayName(element, model)}
+            text={getElementLabel(element, model, appearance.labelFormat)}
             fontSize={appearance.fontSize || 12}
             fontFamily={appearance.fontFamily || 'Arial'}
             fill={appearance.fontColor || 'black'}
@@ -1515,7 +1527,7 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
       x: (points[0].x + points[points.length - 1].x) / 2,
       y: (points[0].y + points[points.length - 1].y) / 2,
     };
-    const labelText = formatEdgeLabel(appearance.labelFormat, element.style?.name, element.referenceAttributes);
+    const labelText = formatLabel(appearance.labelFormat, element.style?.name, element.referenceAttributes);
     const labelPoint = getPolylineMidpoint(points);
     
     return (

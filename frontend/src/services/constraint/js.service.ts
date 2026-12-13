@@ -38,9 +38,7 @@ class JSService {
    * Set the model service reference for retrieving model elements
    */
   setModelService(service: IModelService): void {
-    console.log('JSService.setModelService called with service', !!service);
     this._modelService = service;
-    console.log('JSService.modelService is now set:', !!this._modelService);
   }
 
   /**

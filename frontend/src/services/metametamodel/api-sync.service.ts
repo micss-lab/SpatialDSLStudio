@@ -1,3 +1,4 @@
+import { reportSaveError } from '../common/error-notification.service';
 import { EPackage } from '../../models/types';
 import { apiClient, API_ENDPOINTS } from '../core';
 
@@ -20,7 +21,7 @@ export async function syncPackageToAPI(pkg: EPackage): Promise<void> {
       }
     }
   } catch (error) {
-    console.error('Error syncing package to API:', error);
+    reportSaveError('the package', error);
   }
 }
 

@@ -1248,5 +1248,286 @@
         ]
       }
     ]
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000103",
+    "name": "Robot Behaviour",
+    "description": "What each mobile robot does: state machines and Petri nets with their guards and actions.",
+    "metamodelId": "10000000-0000-4000-8000-000000000100",
+    "isDefault": false,
+    "representationDescriptions": [
+      {
+        "id": "40000000-0000-4000-8000-000000000211",
+        "name": "State Machine",
+        "description": "States as rounded boxes. Each transition is a bar with its guard and actions; the arrow points to the next state.",
+        "viewpointId": "40000000-0000-4000-8000-000000000103",
+        "kind": "diagram",
+        "visibleMetaClassIds": [
+          "10000000-0000-4000-8000-000000000111",
+          "10000000-0000-4000-8000-000000000112"
+        ],
+        "creatableMetaClassIds": [
+          "10000000-0000-4000-8000-000000000111",
+          "10000000-0000-4000-8000-000000000112"
+        ],
+        "concreteSyntaxByMetaClassId": {
+          "10000000-0000-4000-8000-000000000111": {
+            "two_d": {
+              "shape": "rounded-rectangle",
+              "fillColor": "#e3f2fd",
+              "strokeColor": "#1565c0",
+              "strokeWidth": 2,
+              "labelPosition": "inside",
+              "fontColor": "#0d47a1",
+              "defaultSize": {
+                "width": 130,
+                "height": 50
+              }
+            }
+          },
+          "10000000-0000-4000-8000-000000000112": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#263238",
+              "strokeColor": "#263238",
+              "strokeWidth": 1,
+              "labelPosition": "below",
+              "labelFormat": "[{Guard}] {Action}",
+              "fontSize": 11,
+              "defaultSize": {
+                "width": 10,
+                "height": 40
+              }
+            }
+          }
+        },
+        "concreteSyntaxByReferenceId": {
+          "ref-state-transition-source": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "none",
+            "labelFormat": ""
+          },
+          "ref-state-transition-target": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "filled",
+            "labelFormat": ""
+          }
+        },
+        "edgeMappings": [
+          {
+            "id": "edge-state-transition-source",
+            "referenceId": "ref-state-transition-source",
+            "referenceName": "source",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "arrowHead": "none",
+              "labelFormat": ""
+            }
+          },
+          {
+            "id": "edge-state-transition-target",
+            "referenceId": "ref-state-transition-target",
+            "referenceName": "target",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "arrowHead": "filled",
+              "labelFormat": ""
+            }
+          }
+        ],
+        "toolDefinitions": [
+          {
+            "id": "tool-behaviour-state",
+            "name": "State",
+            "type": "create-node",
+            "metaClassId": "10000000-0000-4000-8000-000000000111"
+          },
+          {
+            "id": "tool-behaviour-state-transition",
+            "name": "State Transition",
+            "type": "create-node",
+            "metaClassId": "10000000-0000-4000-8000-000000000112"
+          }
+        ],
+        "isDefault": true
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000212",
+        "name": "Petri Net",
+        "description": "Places as circles with their token count, transitions as bars, and arcs as arrows with their weight.",
+        "viewpointId": "40000000-0000-4000-8000-000000000103",
+        "kind": "diagram",
+        "visibleMetaClassIds": [
+          "10000000-0000-4000-8000-000000000114",
+          "10000000-0000-4000-8000-000000000115",
+          "10000000-0000-4000-8000-000000000116"
+        ],
+        "creatableMetaClassIds": [
+          "10000000-0000-4000-8000-000000000114",
+          "10000000-0000-4000-8000-000000000115",
+          "10000000-0000-4000-8000-000000000116"
+        ],
+        "concreteSyntaxByMetaClassId": {
+          "10000000-0000-4000-8000-000000000114": {
+            "two_d": {
+              "shape": "circle",
+              "fillColor": "#ffffff",
+              "strokeColor": "#2e7d32",
+              "strokeWidth": 2,
+              "labelPosition": "below",
+              "labelFormat": "{name} ({InitialTokens})",
+              "defaultSize": {
+                "width": 60,
+                "height": 60
+              }
+            }
+          },
+          "10000000-0000-4000-8000-000000000115": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#263238",
+              "strokeColor": "#263238",
+              "strokeWidth": 1,
+              "labelPosition": "below",
+              "labelFormat": "[{Guard}] {Action}",
+              "fontSize": 11,
+              "defaultSize": {
+                "width": 12,
+                "height": 50
+              }
+            }
+          },
+          "10000000-0000-4000-8000-000000000116": {
+            "two_d": {
+              "shape": "circle",
+              "fillColor": "#37474f",
+              "strokeColor": "#37474f",
+              "strokeWidth": 1,
+              "labelPosition": "below",
+              "labelFormat": "{Weight}",
+              "fontSize": 10,
+              "defaultSize": {
+                "width": 10,
+                "height": 10
+              }
+            }
+          }
+        },
+        "concreteSyntaxByReferenceId": {
+          "ref-arc-from-place": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "none",
+            "labelFormat": ""
+          },
+          "ref-arc-to-transition": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "filled",
+            "labelFormat": ""
+          },
+          "ref-arc-from-transition": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "none",
+            "labelFormat": ""
+          },
+          "ref-arc-to-place": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "filled",
+            "labelFormat": ""
+          }
+        },
+        "edgeMappings": [
+          {
+            "id": "edge-arc-from-place",
+            "referenceId": "ref-arc-from-place",
+            "referenceName": "fromPlace",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "arrowHead": "none",
+              "labelFormat": ""
+            }
+          },
+          {
+            "id": "edge-arc-to-transition",
+            "referenceId": "ref-arc-to-transition",
+            "referenceName": "toTransition",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "arrowHead": "filled",
+              "labelFormat": ""
+            }
+          },
+          {
+            "id": "edge-arc-from-transition",
+            "referenceId": "ref-arc-from-transition",
+            "referenceName": "fromTransition",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "arrowHead": "none",
+              "labelFormat": ""
+            }
+          },
+          {
+            "id": "edge-arc-to-place",
+            "referenceId": "ref-arc-to-place",
+            "referenceName": "toPlace",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "arrowHead": "filled",
+              "labelFormat": ""
+            }
+          }
+        ],
+        "toolDefinitions": [
+          {
+            "id": "tool-behaviour-place",
+            "name": "Place",
+            "type": "create-node",
+            "metaClassId": "10000000-0000-4000-8000-000000000114"
+          },
+          {
+            "id": "tool-behaviour-net-transition",
+            "name": "Net Transition",
+            "type": "create-node",
+            "metaClassId": "10000000-0000-4000-8000-000000000115"
+          },
+          {
+            "id": "tool-behaviour-arc",
+            "name": "Arc",
+            "type": "create-node",
+            "metaClassId": "10000000-0000-4000-8000-000000000116"
+          }
+        ]
+      },
+      {
+        "id": "40000000-0000-4000-8000-000000000213",
+        "name": "Behaviour Hierarchy",
+        "description": "Expandable tree of the state machines and Petri nets in the warehouse system.",
+        "viewpointId": "40000000-0000-4000-8000-000000000103",
+        "kind": "tree",
+        "visibleMetaClassIds": [
+          "10000000-0000-4000-8000-000000000101",
+          "10000000-0000-4000-8000-000000000110",
+          "10000000-0000-4000-8000-000000000111",
+          "10000000-0000-4000-8000-000000000112",
+          "10000000-0000-4000-8000-000000000113",
+          "10000000-0000-4000-8000-000000000114",
+          "10000000-0000-4000-8000-000000000115",
+          "10000000-0000-4000-8000-000000000116"
+        ],
+        "creatableMetaClassIds": []
+      }
+    ]
   }
 ]

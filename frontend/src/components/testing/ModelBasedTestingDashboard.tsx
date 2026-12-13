@@ -5,6 +5,7 @@ import BugReportIcon from '@mui/icons-material/BugReport';
 import DeleteIcon from '@mui/icons-material/Delete';
 
 import { useParams, useNavigate } from 'react-router-dom';
+import { showError } from '../../services/common/error-notification.service';
 import { useProject } from '../../contexts/ProjectContext';
 import { metamodelService } from '../../services/metamodel';
 import { testGenerationService, TestCase, TestGenerationOptions, testRunnerService, testCoverageService, CoverageReport } from '../../services/testing';
@@ -57,7 +58,7 @@ const ModelBasedTestingDashboard: React.FC = () => {
   const [alert, setAlert] = useState<{
     open: boolean;
     message: string;
-    severity: 'success' | 'error' | 'info' | 'warning';
+    severity: 'success' | 'info' | 'warning';
   }>({
     open: false,
     message: '',
@@ -173,12 +174,9 @@ const ModelBasedTestingDashboard: React.FC = () => {
         message: `Generated ${generatedTests.length} test cases`,
         severity: 'success'
       });
-    } catch (error: any) {
-      setAlert({
-        open: true,
-        message: `Error generating test cases: ${error.message || 'Unknown error'}`,
-        severity: 'error'
-      });
+    } catch (error) {
+      console.error('Error generating test cases:', error);
+      showError('Studio could not generate the test cases.');
     } finally {
       setIsGenerating(false);
     }
@@ -211,12 +209,9 @@ const ModelBasedTestingDashboard: React.FC = () => {
       // Update coverage report
       const report = testCoverageService.generateCoverageReportFromMetamodel(metamodel, results);
       setCoverageReport(report);
-    } catch (error: any) {
-      setAlert({
-        open: true,
-        message: `Error running tests: ${error.message || 'Unknown error'}`,
-        severity: 'error'
-      });
+    } catch (error) {
+      console.error('Error running tests:', error);
+      showError('Studio could not run the tests.');
     } finally {
       setIsRunning(false);
     }
@@ -262,12 +257,9 @@ const ModelBasedTestingDashboard: React.FC = () => {
         message: `All tests complete: ${totalPassed} passed, ${totalFailed} failed`,
         severity: totalFailed > 0 ? 'warning' : 'success'
       });
-    } catch (error: any) {
-      setAlert({
-        open: true,
-        message: `Error running tests: ${error.message || 'Unknown error'}`,
-        severity: 'error'
-      });
+    } catch (error) {
+      console.error('Error running tests:', error);
+      showError('Studio could not run the tests.');
     } finally {
       setIsRunning(false);
     }

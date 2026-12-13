@@ -255,5 +255,9 @@ class ConcreteSyntaxResolver {
   }
 }
 
+export const isDrawnIn3D = (appearance: ConcreteSyntax3D): boolean => (
+  appearance.fallbackShape !== 'none' || Boolean(appearance.modelUrl || appearance.modelSrc || appearance.modelFileId)
+);
+
 export const concreteSyntaxResolver = new ConcreteSyntaxResolver();
 export const defaultResolvedAppearance2D = DEFAULT_2D;

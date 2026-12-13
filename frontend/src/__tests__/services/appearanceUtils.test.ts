@@ -6,7 +6,7 @@ import {
   getStrokeColor,
   getStrokeWidth,
   getEdgeEndpointPair,
-  formatEdgeLabel,
+  formatLabel,
   getPolylineMidpoint,
   getShapeBoundaryPoint,
   getShapeGeometry,
@@ -354,17 +354,17 @@ describe('edge endpoint clipping', () => {
   });
 });
 
-describe('formatEdgeLabel', () => {
+describe('formatLabel', () => {
   it('shows the edge name without a label format', () => {
-    expect(formatEdgeLabel(undefined, 'flowsTo')).toBe('flowsTo');
-    expect(formatEdgeLabel(undefined, '')).toBeUndefined();
+    expect(formatLabel(undefined, 'flowsTo')).toBe('flowsTo');
+    expect(formatLabel(undefined, '')).toBeUndefined();
   });
 
   it('fills name and attribute placeholders and hides labels whose placeholders are all empty', () => {
-    expect(formatEdgeLabel('[{guard}]', 'flowsTo', { guard: 'in stock' })).toBe('[in stock]');
-    expect(formatEdgeLabel('[{guard}]', 'flowsTo', {})).toBeUndefined();
-    expect(formatEdgeLabel('{name}: {weight}', 'feeds', { weight: 3 })).toBe('feeds: 3');
-    expect(formatEdgeLabel('invokes', 'invokes')).toBe('invokes');
+    expect(formatLabel('[{guard}]', 'flowsTo', { guard: 'in stock' })).toBe('[in stock]');
+    expect(formatLabel('[{guard}]', 'flowsTo', {})).toBeUndefined();
+    expect(formatLabel('{name}: {weight}', 'feeds', { weight: 3 })).toBe('feeds: 3');
+    expect(formatLabel('invokes', 'invokes')).toBe('invokes');
   });
 });
 

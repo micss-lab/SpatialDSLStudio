@@ -5,6 +5,7 @@
 import { useState, useCallback } from 'react';
 import { SelectChangeEvent } from '@mui/material';
 import { CodeGenerationProject } from '../../../models/types';
+import { reportImportError, reportSaveError, showError } from '../../../services/common/error-notification.service';
 import { codeGenerationService } from '../../../services/codegeneration';
 import { AssetBindings, validateAssetBindings } from '../../../services/codegeneration/packaging/scene-assets';
 import { ProjectTemplate } from '../types';
@@ -79,17 +80,17 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
    */
   const handleCreateProject = useCallback((templates: ProjectTemplate[]) => {
     if (!projectName.trim()) {
-      alert('Please enter a generator configuration name');
+      showError('Enter a name for the generator configuration.');
       return;
     }
     
     if (!projectTarget) {
-      alert('Please select a target metamodel');
+      showError('Select a target metamodel.');
       return;
     }
     const { assets, error } = parseProjectAssets(projectAssets);
     if (error) {
-      alert(error);
+      showError(error);
       return;
     }
     
@@ -123,8 +124,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
       // Close dialog
       setIsProjectDialogOpen(false);
     } catch (error) {
-      console.error('Error creating project:', error);
-      alert(`Error creating project: ${error instanceof Error ? error.message : String(error)}`);
+      reportSaveError('the generator configuration', error);
     }
   }, [projectName, projectTarget, projectDescription, projectAssets]);
 
@@ -133,16 +133,16 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
    */
   const handleUpdateProject = useCallback((templates: ProjectTemplate[]) => {
     if (!selectedProjectForEditing || !projectName || !projectTarget) {
-      alert('Please provide a generator configuration name and target metamodel');
+      showError('Enter a name for the generator configuration and select a target metamodel.');
       return;
     }
     const { assets, error } = parseProjectAssets(projectAssets);
     if (error) {
-      alert(error);
+      showError(error);
       return;
     }
     
-    codeGenerationService.updateProject(
+    const updated = codeGenerationService.updateProject(
       selectedProjectForEditing.id,
       {
         name: projectName,
@@ -152,8 +152,11 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
         updatedAt: Date.now()
       }
     );
-    
-    // Update templates in the project
+    if (!updated) {
+      showError('Studio could not find the generator configuration. Open it again and retry the change.');
+      return;
+    }
+
     // First, remove all templates
     const currentProject = codeGenerationService.getProjectById(selectedProjectForEditing.id);
     if (currentProject) {
@@ -192,11 +195,19 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
       const parsedContent = JSON.parse(rawContent);
       const projectPayloads: unknown[] = Array.isArray(parsedContent)
         ? parsedContent
-        : Array.isArray(parsedContent.projects)
+        : Array.isArray(parsedContent?.projects)
           ? parsedContent.projects
           : [parsedContent];
 
-      const importedProjects = projectPayloads.map((project: unknown) => codeGenerationService.importProject(project));
+      const importedProjects: CodeGenerationProject[] = [];
+      for (const project of projectPayloads) {
+        try {
+          importedProjects.push(codeGenerationService.importProject(project));
+        } catch (error) {
+          reportImportError('the generator configuration', error, error instanceof Error ? error.message : undefined);
+          return;
+        }
+      }
 
       const allProjects = codeGenerationService.getAllProjects();
       setProjects(allProjects.filter(p => !p.isExample));
@@ -206,8 +217,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
         setSelectedProject(importedProjects[0].id);
       }
     } catch (error) {
-      console.error('Error importing generator configuration:', error);
-      alert(`Error importing generator configuration: ${error instanceof Error ? error.message : String(error)}`);
+      reportImportError('the generator configuration', error);
     }
   }, []);
 

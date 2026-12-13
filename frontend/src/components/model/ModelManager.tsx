@@ -20,7 +20,6 @@ import {
   Select,
   MenuItem,
   ListItemButton,
-  Snackbar,
   Tooltip,
   SelectChangeEvent
 } from '@mui/material';
@@ -30,6 +29,7 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 import ShareIcon from '@mui/icons-material/Share';
 import DataObjectIcon from '@mui/icons-material/DataObject';
+import { reportImportError, showError } from '../../services/common/error-notification.service';
 import { Model, Metamodel } from '../../models/types';
 import { modelService, modelXmiExportService, modelXmiImportService } from '../../services/model';
 import { metamodelService } from '../../services/metamodel';
@@ -57,7 +57,6 @@ const ModelManager: React.FC = () => {
   const [importStatus, setImportStatus] = useState('');
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<Model | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   
   // Form states
@@ -110,7 +109,7 @@ const ModelManager: React.FC = () => {
     try {
       await modelService.deleteModel(modelId);
     } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : 'Failed to delete model');
+      showError(error instanceof Error ? error.message : 'Studio could not delete the model.');
       return;
     }
 
@@ -141,7 +140,7 @@ const ModelManager: React.FC = () => {
   const handleExportModelAsXmi = (model: Model) => {
     const result = modelXmiExportService.exportModel(model);
     if (!result || !result.xml) {
-      alert('Unable to export XMI: metamodel not found or model is invalid.');
+      showError('Studio could not export the model. Check the model and its metamodel.');
       return;
     }
 
@@ -178,10 +177,10 @@ const ModelManager: React.FC = () => {
           setImportFileName(file.name.replace(/\.[^.]+$/, ''));
           setIsImportDialogOpen(true);
         } catch (error) {
-          console.error('Error reading file:', error);
-          alert('Error reading file');
+          reportImportError('the model', error);
         }
       };
+      reader.onerror = () => reportImportError('the model', reader.error);
       reader.readAsText(file);
     }
     
@@ -197,7 +196,7 @@ const ModelManager: React.FC = () => {
       if (importFileFormat === 'xmi') {
         const result = modelXmiImportService.importModel(importData, importFileName || 'Imported XMI Model');
         if (!result.model) {
-          alert(result.warnings.map(warning => warning.message).join('\n') || 'Unable to import XMI model.');
+          showError(result.warnings.map(warning => warning.message).join(' ') || 'Studio could not import the XMI model.');
           return;
         }
 
@@ -233,7 +232,8 @@ const ModelManager: React.FC = () => {
       // Check if the referenced metamodel exists
       const metamodel = metamodelService.getMetamodelById(metamodelId);
       if (!metamodel) {
-        throw new Error(`Referenced metamodel not found: ${metamodelId}`);
+        showError('Studio could not import the model. Import its metamodel first.');
+        return;
       }
       
       // Import as JSON, preserving the model ID, element IDs, references, and connections.
@@ -256,8 +256,7 @@ const ModelManager: React.FC = () => {
       setImportStatus(`Imported ${importedModel.name}.`);
       
     } catch (error) {
-      console.error('Error importing model:', error);
-      alert(`Error importing model: ${error instanceof Error ? error.message : 'Invalid format'}`);
+      reportImportError('the model', error);
     }
   };
   
@@ -543,18 +542,6 @@ const ModelManager: React.FC = () => {
       {/* Dialogs */}
       {renderCreateModelDialog()}
       {renderImportModelDialog()}
-
-      {/* Delete failure notice */}
-      <Snackbar
-        open={Boolean(deleteError)}
-        autoHideDuration={8000}
-        onClose={() => setDeleteError(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert severity="error" onClose={() => setDeleteError(null)} sx={{ width: '100%' }}>
-          {deleteError}
-        </Alert>
-      </Snackbar>
 
       {/* Share Dialog */}
       {shareTarget && (

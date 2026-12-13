@@ -37,6 +37,8 @@ import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import ViewModuleIcon from '@mui/icons-material/ViewModule';
 
+import { reportImportError, showError } from './services/common/error-notification.service';
+import { ErrorSnackbar } from './components/common/ErrorSnackbar';
 import MetamodelManager from './components/metamodel/MetamodelManager';
 import { MetamodelEvolutionPage } from './components/metamodel/MetamodelEvolutionPage';
 import { ViewpointManager } from './components/viewpoints';
@@ -190,6 +192,7 @@ const App: React.FC = () => {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      <ErrorSnackbar />
       <AuthProvider>
         <OwnerFilterProvider>
           <AuthenticatedApp />
@@ -812,7 +815,7 @@ const MetamodelsPage: React.FC = () => {
         await metamodelService.deleteMetamodel(id);
         setMetamodels(metamodels.filter(m => m.id !== id));
       } catch (error) {
-        window.alert(error instanceof Error ? error.message : 'Failed to delete metamodel');
+        showError(error instanceof Error ? error.message : 'Studio could not delete the metamodel.');
       }
     }
   };
@@ -1480,7 +1483,6 @@ const DiagramsPage: React.FC = () => {
   const [isLoadingViewpoints, setIsLoadingViewpoints] = useState(false);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
-  const [snackbarSeverity, setSnackbarSeverity] = useState<'success' | 'error'>('success');
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   // Share dialog state
@@ -1633,9 +1635,7 @@ const DiagramsPage: React.FC = () => {
       await diagramService.deleteDiagram(id);
       setDiagrams(diagrams.filter(d => d.id !== id));
     } catch (error) {
-      setSnackbarMessage(error instanceof Error ? error.message : 'Failed to delete view');
-      setSnackbarSeverity('error');
-      setSnackbarOpen(true);
+      showError(error instanceof Error ? error.message : 'Studio could not delete the view.');
     }
   };
 
@@ -1670,17 +1670,15 @@ const DiagramsPage: React.FC = () => {
         if (importedDiagram) {
           setDiagrams(diagramService.getAllDiagrams());
           setSnackbarMessage('View imported successfully');
-          setSnackbarSeverity('success');
+          setSnackbarOpen(true);
         } else {
-          setSnackbarMessage('Failed to import view. Check if the referenced model exists.');
-          setSnackbarSeverity('error');
+          showError('Studio could not import the view. Check the file and its model.');
         }
       } catch (error) {
-        setSnackbarMessage('Error importing view: Invalid file format');
-        setSnackbarSeverity('error');
+        reportImportError('the view', error);
       }
-      setSnackbarOpen(true);
     };
+    reader.onerror = () => reportImportError('the view', reader.error);
     
     reader.readAsText(file);
     
@@ -1693,9 +1691,7 @@ const DiagramsPage: React.FC = () => {
   const handleExportDiagram = (id: string, name: string) => {
     const jsonData = diagramService.exportDiagramToJSON(id);
     if (!jsonData) {
-      setSnackbarMessage('Failed to export view');
-      setSnackbarSeverity('error');
-      setSnackbarOpen(true);
+      showError('Studio could not export the view.');
       return;
     }
     
@@ -1711,7 +1707,6 @@ const DiagramsPage: React.FC = () => {
     URL.revokeObjectURL(url);
     
     setSnackbarMessage('View exported successfully');
-    setSnackbarSeverity('success');
     setSnackbarOpen(true);
   };
 
@@ -2035,7 +2030,7 @@ const DiagramsPage: React.FC = () => {
       </Dialog>
 
       <Snackbar open={snackbarOpen} autoHideDuration={6000} onClose={handleCloseSnackbar}>
-        <Alert onClose={handleCloseSnackbar} severity={snackbarSeverity} sx={{ width: '100%' }}>
+        <Alert onClose={handleCloseSnackbar} severity="success" sx={{ width: '100%' }}>
           {snackbarMessage}
         </Alert>
       </Snackbar>

@@ -30,9 +30,9 @@ interface MetaClassNotationEditorProps {
 
 const MAX_MODEL_BYTES = 10 * 1024 * 1024;
 
-const shapeOptions = ['rectangle', 'circle', 'ellipse', 'diamond', 'triangle', 'star', 'custom-image', 'custom-3d-model'];
+const shapeOptions = ['rectangle', 'rounded-rectangle', 'circle', 'ellipse', 'diamond', 'triangle', 'star', 'custom-image', 'custom-3d-model'];
 const labelPositionOptions = ['below', 'inside', 'hidden'];
-const fallbackShapeOptions = ['box', 'sphere', 'cylinder'];
+const fallbackShapeOptions = ['box', 'sphere', 'cylinder', 'none'];
 const arrowOptions = ['none', 'open', 'filled', 'diamond'];
 
 export const MetaClassNotationEditor: React.FC<MetaClassNotationEditorProps> = ({
@@ -243,6 +243,7 @@ export const MetaClassNotationEditor: React.FC<MetaClassNotationEditorProps> = (
             {labelPositionOptions.map(option => <MenuItem key={option} value={option}>{option}</MenuItem>)}
           </Select>
         </FormControl>
+        <TextField label="Label format" size="small" placeholder="{name}" value={twoD.labelFormat || ''} disabled={readOnly} onChange={(event) => updateClassNotation('two_d', 'labelFormat', event.target.value || undefined)} />
         <Stack direction="row" spacing={1}>
           <ColorSwatchField label="Fill" value={twoD.fillColor || '#4287f5'} disabled={readOnly} onChange={(value) => updateClassNotation('two_d', 'fillColor', value)} />
           <ColorSwatchField label="Stroke" value={twoD.strokeColor || '#000000'} disabled={readOnly} onChange={(value) => updateClassNotation('two_d', 'strokeColor', value)} />
