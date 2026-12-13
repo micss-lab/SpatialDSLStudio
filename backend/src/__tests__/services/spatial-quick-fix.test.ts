@@ -15,7 +15,7 @@ const element = (id: string, x: number, y: number, z = 0, rotationZ = 0): ModelE
   id, modelElementId: 'rack', style: { name: id }, references: {},
   presentation: { position3D: { x, y, z }, rotationZ, size3D: { widthMm: 600, heightMm: 600, depthMm: 200 } },
 });
-const classDef = (id: string) => ({ id, name: id, eClass: '', abstract: false, superTypes: [], attributes: [], references: [] });
+const classDef = (id: string) => ({ id, name: id, eClass: '', abstract: false, placement: '3d' as const, superTypes: [], attributes: [], references: [] });
 const metamodel: Metamodel = {
   id: 'mm', name: 'Warehouse', prefix: 'wh', uri: 'urn:wh', eClass: '', conformsTo: 'core',
   classes: [classDef('rack'), classDef('zone')], spatialRules: [rule],

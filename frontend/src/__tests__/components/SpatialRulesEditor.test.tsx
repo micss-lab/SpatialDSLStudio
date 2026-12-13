@@ -17,10 +17,10 @@ const metamodel: Metamodel = {
   prefix: 'wh',
   conformsTo: 'ecore',
   classes: [
-    { id: 'rack', name: 'StorageRack', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [] },
-    { id: 'conveyor', name: 'Conveyor', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [] },
-    { id: 'robot', name: 'MobileRobot', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [] },
-    { id: 'path', name: 'PathwayArea', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [] },
+    { id: 'rack', name: 'StorageRack', eClass: 'EClass', abstract: false, placement: '3d', superTypes: [], attributes: [], references: [] },
+    { id: 'conveyor', name: 'Conveyor', eClass: 'EClass', abstract: false, placement: '3d', superTypes: [], attributes: [], references: [] },
+    { id: 'robot', name: 'MobileRobot', eClass: 'EClass', abstract: false, placement: '3d', superTypes: [], attributes: [], references: [] },
+    { id: 'path', name: 'PathwayArea', eClass: 'EClass', abstract: false, placement: '3d', superTypes: [], attributes: [], references: [] },
   ],
   spatialRules: [{
     id: 'rule-1',
@@ -133,5 +133,23 @@ describe('SpatialRulesEditor', () => {
     rerender(<SpatialRulesEditor metamodel={metamodel} readOnly onUpdateMetamodel={jest.fn()} />);
     expect(screen.queryByRole('button', { name: 'Delete Conveyors apart' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add Rule' })).toBeDisabled();
+  });
+
+  it('offers only classes with placement 2D or 3D', () => {
+    const withUnplaced: Metamodel = {
+      ...metamodel,
+      classes: [
+        ...metamodel.classes,
+        { id: 'task', name: 'Task', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [] },
+        { id: 'mark', name: 'FloorMark', eClass: 'EClass', abstract: false, placement: '2d', superTypes: [], attributes: [], references: [] },
+      ],
+    };
+    render(<SpatialRulesEditor metamodel={withUnplaced} onUpdateMetamodel={jest.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Rule' }));
+    fireEvent.mouseDown(screen.getByLabelText('Source class'));
+    const options = within(screen.getByRole('listbox')).getAllByRole('option').map(option => option.textContent);
+    expect(options).toContain('FloorMark');
+    expect(options).not.toContain('Task');
   });
 });

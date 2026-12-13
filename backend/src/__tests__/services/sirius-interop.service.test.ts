@@ -876,10 +876,11 @@ describe('SiriusInteropService .aird export', () => {
     expect(edges[0].points).toEqual([{ x: 180, y: 140 }, { x: 480, y: 260 }]);
   });
 
-  it('carries spatial rules as an EPackage annotation in the exported Ecore', async () => {
+  it('carries spatial rules and the Placement setting as annotations in the exported Ecore', async () => {
     modelServiceMock.getById.mockResolvedValue(mockModel);
     metamodelServiceMock.getById.mockResolvedValue({
       ...mockMetamodel,
+      classes: mockMetamodel.classes.map(metaClass => (metaClass.id === 'cls-child' ? { ...metaClass, placement: '2d' } : metaClass)),
       spatialRules: [{
         id: 'rule-1', name: 'Children apart', kind: 'minClearance', sourceClassId: 'cls-child',
         targetClassId: 'cls-child', distanceMm: 500, mode: 'plan', severity: 'error',
@@ -891,6 +892,8 @@ describe('SiriusInteropService .aird export', () => {
     const ecore = await zip.file('model/minimal.ecore')!.async('text');
 
     expect(ecore).toContain('<eAnnotations source="spatialdsl/spatialRules">');
+    expect(ecore).toMatch(/name="Child"[^>]*>\s*<eAnnotations source="spatialdsl\/placement">\s*<details key="placement" value="2d"\/>/);
+    expect(ecore.match(/spatialdsl\/placement/g)).toHaveLength(1);
     expect(ecore).toContain(
       '<details key="Children apart" value="{&quot;kind&quot;:&quot;minClearance&quot;,&quot;source&quot;:&quot;Child&quot;,&quot;target&quot;:&quot;Child&quot;,&quot;distanceMm&quot;:500,&quot;mode&quot;:&quot;plan&quot;,&quot;severity&quot;:&quot;error&quot;}"/>'
     );

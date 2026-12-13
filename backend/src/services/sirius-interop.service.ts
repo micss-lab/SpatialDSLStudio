@@ -41,6 +41,7 @@ import { modelService } from './model.service';
 import { diagramService } from './diagram.service';
 import { normalizePosition3D } from '../../../shared/spatial';
 import { mapWalkwayClasses, spatialRuleClassIds } from '../../../shared/spatial-rules';
+import { isMetaClassPlacement } from '../../../shared/placement';
 
 interface XmlNode {
   name: string;
@@ -631,6 +632,11 @@ class SiriusInteropService {
         `${metaClass.abstract ? ' abstract="true"' : ''}` +
         `${superTypes ? ` eSuperTypes="${this.escapeXml(superTypes)}"` : ''}>`
       );
+      if (isMetaClassPlacement(metaClass.placement)) {
+        lines.push('    <eAnnotations source="spatialdsl/placement">');
+        lines.push(`      <details key="placement" value="${metaClass.placement}"/>`);
+        lines.push('    </eAnnotations>');
+      }
       (metaClass.constraints || [])
         .filter(constraint => constraint.type === 'ocl')
         .forEach(constraint => {

@@ -1,18 +1,20 @@
 import { Metamodel } from '../../models/types';
 import { metaMetamodelService } from '../metametamodel';
-import { validateConcreteSyntaxVerticalPlacement } from '../spatial';
+import { validateConcreteSyntaxVerticalPlacement, validateMetaClassPlacement } from '../spatial';
 
-export function validateMetamodelVerticalPlacementPolicies(
+/** Checks the placement setting and the vertical-placement policy of every class. */
+export function validateMetaClassSettings(
   metamodel: Pick<Metamodel, 'classes'>
 ): string[] {
-  return (metamodel.classes || []).flatMap((metaClass, index) => (
-    metaClass.concreteSyntax === undefined
+  return (metamodel.classes || []).flatMap((metaClass, index) => [
+    ...validateMetaClassPlacement(metaClass.placement, `classes[${index}].placement`),
+    ...(metaClass.concreteSyntax === undefined
       ? []
       : validateConcreteSyntaxVerticalPlacement(
         metaClass.concreteSyntax,
         `classes[${index}].concreteSyntax`
-      )
-  ));
+      )),
+  ]);
 }
 
 /**
@@ -23,7 +25,7 @@ export function validateMetamodelVerticalPlacementPolicies(
  */
 export function validateMetamodel(metamodel: Metamodel): { valid: boolean; issues: string[] } {
   const issues: string[] = [];
-  issues.push(...validateMetamodelVerticalPlacementPolicies(metamodel));
+  issues.push(...validateMetaClassSettings(metamodel));
   
   // Check if the conformsTo refers to a valid meta-metamodel package
   const metaPackage = metaMetamodelService.getEPackageById(metamodel.conformsTo);

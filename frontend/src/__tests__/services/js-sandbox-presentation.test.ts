@@ -9,7 +9,7 @@ const metamodel = {
   id: 'mm-1',
   name: 'WarehouseMM',
   classes: [
-    { id: 'class-rack', name: 'Rack', attributes: [], references: [], constraints: [] }
+    { id: 'class-rack', name: 'Rack', placement: '3d', attributes: [], references: [], constraints: [] }
   ],
   constraints: []
 } as unknown as Metamodel;

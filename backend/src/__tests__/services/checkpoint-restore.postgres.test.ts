@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import fs from 'fs';
+import path from 'path';
 import prisma from '../../config/database';
 import { projectCheckpointBranchService } from '../../services/lifecycle/project-checkpoint-branch.service';
 import { projectCheckpointService } from '../../services/lifecycle/project-checkpoint.service';
@@ -11,6 +13,11 @@ jest.mock('../../config/database', () => {
 });
 
 const describeWithDatabase = process.env.LIFECYCLE_TEST_DATABASE_URL ? describe : describe.skip;
+
+// Example files are read at run time: the backend image has no frontend/ folder.
+const readExample = (name: string): any => JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, '../../../../frontend/src/examples/data', name), 'utf8')
+);
 
 describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
   const owners = [randomUUID(), randomUUID()];
@@ -93,6 +100,49 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
     );
     expect((await projectCheckpointService.buildManifest(projectId)).contentHash).toBe(current.diff.fromHash);
     expect(await prisma.ePackage.findUnique({ where: { id: laterPackage.id } })).toMatchObject({ name: 'Latest work' });
+  });
+
+  it('gives the classes of a checkpoint from before the Placement setting their placement on restore and fork', async () => {
+    const declared = readExample('smart-warehouse-metamodel.json');
+    const example = readExample('smart-warehouse-model.json');
+    const projectId = await makeProject('Warehouse before placement');
+    const ePackage = await makePackage(projectId, 'Core package');
+    const metamodel = await prisma.metamodel.create({
+      data: {
+        name: declared.name, prefix: declared.prefix, uri: declared.uri, conformsToId: ePackage.id, projectId, userId: owners[0],
+        classes: declared.classes.map(({ placement, ...metaClass }: any) => metaClass),
+        spatialRules: declared.spatialRules,
+      },
+    });
+    await prisma.model.create({
+      data: {
+        name: example.name, metamodelId: metamodel.id, conformsToId: metamodel.id, projectId, userId: owners[0],
+        elements: example.elements, connections: example.connections,
+      },
+    });
+    const beforePlacement = await projectCheckpointService.create(projectId, owners[0]);
+    await prisma.metamodel.update({ where: { id: metamodel.id }, data: { name: 'Renamed later' } });
+    const expected = declared.classes.map((metaClass: any) => [metaClass.name, metaClass.placement ?? 'none']);
+    const placements = async (id: string) => ((await prisma.metamodel.findUniqueOrThrow({ where: { id } })).classes as any[])
+      .map(metaClass => [metaClass.name, metaClass.placement]);
+
+    const review = await projectCheckpointService.previewRestore(projectId, beforePlacement.id);
+    expect(review.diff.toHash).toBe(beforePlacement.contentHash);
+    const result = await projectCheckpointService.restoreWithRecovery(
+      projectId, beforePlacement.id, review.diff.toHash, review.diff.fromHash, owners[0]
+    );
+
+    expect(await placements(metamodel.id)).toEqual(expected);
+    expect(expected.filter(([, placement]: string[]) => placement === '3d')).toHaveLength(10);
+    expect((await projectCheckpointService.buildManifest(projectId)).contentHash).toBe(result.contentHash);
+    await expect(projectCheckpointService.restoreWithRecovery(
+      projectId, beforePlacement.id, beforePlacement.contentHash, result.contentHash, owners[0]
+    )).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('already matches') });
+
+    const fork = await projectCheckpointService.fork(projectId, beforePlacement.id, 'Forked warehouse', beforePlacement.contentHash, owners[0]);
+    projects.push(fork.projectId);
+    const forked = await prisma.metamodel.findFirstOrThrow({ where: { projectId: fork.projectId } });
+    expect(await placements(forked.id)).toEqual(expected);
   });
 
   it('rolls back the recovery checkpoint and local writes when an artifact ID belongs to another project', async () => {

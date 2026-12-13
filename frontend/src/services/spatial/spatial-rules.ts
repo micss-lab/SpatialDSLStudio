@@ -1,5 +1,6 @@
 import { ConcreteSyntax3D, Metamodel, Model, ModelElement, Size3D, SpatialRule, SpatialRuleKind, ValidationIssue, WalkwayReachabilityClasses } from '../../models/types';
 import { isFiniteNumber } from './spatial-presentation';
+import { elementPlacement, isPlaced, placementLookup, resolvePlacement } from './placement';
 import { GEOMETRY_EPSILON_MM, OrientedBox, PlanBounds, elementBox, isValidSize3D, planCenterDistance, planContains, planEnvelope, planGap, planOverlap, verticalContains, verticalGap, verticalOverlap, volumeCenterDistance, volumeGap } from './spatial-geometry';
 import { checkWalkwayReachability } from './walkway-reachability';
 
@@ -12,11 +13,12 @@ import { checkWalkwayReachability } from './walkway-reachability';
  *
  * S is the set of placed instances of the rule's source class (subtypes
  * included) and T the same for the target class. An element is placed when
- * it has a valid `presentation.position3D` and resolvable extents:
- * `presentation.size3D`, otherwise the metaclass default
- * `concreteSyntax.three_d.defaultSizeMm` (inherited along `superTypes` the
- * way the concrete-syntax resolver inherits notation). Unplaced elements are
- * skipped and never satisfy an "exists" clause.
+ * its class has placement 2D or 3D, and it has a valid
+ * `presentation.position3D` and resolvable extents: `presentation.size3D`,
+ * otherwise the metaclass default `concreteSyntax.three_d.defaultSizeMm`
+ * (inherited along `superTypes` the way the concrete-syntax resolver inherits
+ * notation). Unplaced elements are skipped and never satisfy an "exists"
+ * clause. The classes that a rule names must have placement 2D or 3D.
  *
  * | kind               | holds when                                                   | issues                       |
  * | ------------------ | ------------------------------------------------------------ | ---------------------------- |
@@ -31,6 +33,8 @@ import { checkWalkwayReachability } from './walkway-reachability';
  * intervals to overlap too, gaps are sqrt(planGap^2 + verticalGap^2),
  * centres sit at mid elevation, and `within` also needs the vertical
  * interval of a inside that of b. Touching does not count as overlapping.
+ * An element of a 2D class lies flat at z = 0 and has no height, so a pair
+ * with a 2D element is always compared in plan view.
  * Pair issues are reported once per unordered pair, on the source element,
  * with the target in `relatedElementIds`.
  */
@@ -82,9 +86,15 @@ export const isSubtype = (
   )));
 };
 
+const unplacedClassError = (metamodel: Pick<Metamodel, 'classes'>, field: string, classId: string): string | undefined => {
+  if (isPlaced(resolvePlacement(metamodel, classId))) return undefined;
+  const name = metamodel.classes.find(metaClass => metaClass.id === classId)?.name || classId;
+  return `${field} references metaclass ${name}, which has placement None`;
+};
+
 /**
- * Validate one spatial rule. With a metamodel, the source and target
- * classes must exist in it.
+ * Validate one spatial rule. With a metamodel, the classes it names must
+ * exist in it and have placement 2D or 3D.
  */
 export function validateSpatialRule(
   value: unknown,
@@ -106,6 +116,9 @@ export function validateSpatialRule(
       errors.push(`${path}.${field} is required`);
     } else if (metamodel && !metamodel.classes.some(metaClass => metaClass.id === classId)) {
       errors.push(`${path}.${field} references unknown metaclass ${classId}`);
+    } else if (metamodel) {
+      const unplaced = unplacedClassError(metamodel, `${path}.${field}`, classId);
+      if (unplaced) errors.push(unplaced);
     }
   });
   if (kind === 'walkwayReachability') {
@@ -121,6 +134,9 @@ export function validateSpatialRule(
       ids.forEach(id => {
         if (metamodel && !metamodel.classes.some(metaClass => metaClass.id === id)) {
           errors.push(`${field} references unknown metaclass ${id}`);
+        } else if (metamodel) {
+          const unplaced = unplacedClassError(metamodel, field, id);
+          if (unplaced) errors.push(unplaced);
         }
       });
     });
@@ -201,6 +217,8 @@ interface PlacedElement {
   element: ModelElement;
   box: OrientedBox;
   envelope: PlanBounds;
+  /** True for an element of a 2D class. */
+  flat: boolean;
 }
 
 function checkPlacedRoutes(metamodel: Metamodel, rule: SpatialRule, placed: PlacedElement[], moved?: PlacedElement) {
@@ -254,14 +272,21 @@ export function evaluateSpatialRules(metamodel: Metamodel, model: Model, movedEl
   const rules = (metamodel.spatialRules || []).filter(rule => rule && rule.enabled !== false);
   if (rules.length === 0) return [];
 
+  const placementOf = placementLookup(metamodel);
   const defaultSizes: Record<string, Size3D | undefined> = {};
   const placed: PlacedElement[] = [];
   model.elements.forEach(element => {
+    const placement = placementOf(element.modelElementId);
+    if (!isPlaced(placement)) return;
     if (!(element.modelElementId in defaultSizes)) {
-      defaultSizes[element.modelElementId] = defaultSizeForClass(metamodel, element.modelElementId);
+      const size = defaultSizeForClass(metamodel, element.modelElementId);
+      defaultSizes[element.modelElementId] = size && placement === '2d' ? { ...size, depthMm: 0 } : size;
     }
-    const box = elementBox(element, defaultSizes[element.modelElementId]);
-    if (box) placed.push({ index: placed.length, element, box, envelope: planEnvelope(box) });
+    const box = elementBox(
+      { ...element, presentation: elementPlacement(element, placement) },
+      defaultSizes[element.modelElementId]
+    );
+    if (box) placed.push({ index: placed.length, element, box, envelope: planEnvelope(box), flat: placement === '2d' });
   });
 
   const moved = movedElementId === undefined ? undefined : placed.find(item => item.element.id === movedElementId);
@@ -310,7 +335,8 @@ export function evaluateSpatialRules(metamodel: Metamodel, model: Model, movedEl
     const movedSource = moved && inSource[moved.index] ? moved : undefined;
     const movedTarget = moved && inTarget[moved.index] ? moved : undefined;
     const comparedSources = !moved || movedTarget ? sources : movedSource ? [movedSource] : [];
-    const volume = rule.mode !== 'plan';
+    const volumeRule = rule.mode !== 'plan';
+    const inVolume = (a: PlacedElement, b: PlacedElement): boolean => volumeRule && !a.flat && !b.flat;
     const distance = rule.distanceMm ?? 0;
     const targetClassName = metamodel.classes.find(metaClass => metaClass.id === rule.targetClassId)?.name
       || rule.targetClassId;
@@ -341,6 +367,7 @@ export function evaluateSpatialRules(metamodel: Metamodel, model: Model, movedEl
           if (a.index === b.index) return;
           // Each unordered pair once: skip (a, b) when it was already visited as (b, a).
           if (inSource[b.index] && inTarget[a.index] && b.index < a.index) return;
+          const volume = inVolume(a, b);
           if (rule.kind === 'noOverlap') {
             if (volume && !verticalOverlap(a.box, b.box)) return;
             if (envelopeGap(a.envelope, b.envelope) > 0 || !planOverlap(a.box, b.box)) return;
@@ -367,7 +394,7 @@ export function evaluateSpatialRules(metamodel: Metamodel, model: Model, movedEl
         let nearest = Infinity;
         for (let index = 0; index < targets.length; index += 1) {
           const b = targets[index];
-          const centreDistance = volume ? volumeCenterDistance(a.box, b.box) : planCenterDistance(a.box, b.box);
+          const centreDistance = inVolume(a, b) ? volumeCenterDistance(a.box, b.box) : planCenterDistance(a.box, b.box);
           nearest = Math.min(nearest, centreDistance);
           if (centreDistance <= distance + GEOMETRY_EPSILON_MM) return;
         }
@@ -378,7 +405,7 @@ export function evaluateSpatialRules(metamodel: Metamodel, model: Model, movedEl
       }
       if (rule.kind === 'within') {
         const inside = targets.some(b => (
-          planContains(b.box, a.box, distance) && (!volume || verticalContains(b.box, a.box))
+          planContains(b.box, a.box, distance) && (!inVolume(a, b) || verticalContains(b.box, a.box))
         ));
         if (!inside) {
           report(a, `${elementLabel(a.element)} is not inside any ${targetClassName}${distance > 0 ? ` with a ${distance} mm margin` : ''}.`);
@@ -387,7 +414,7 @@ export function evaluateSpatialRules(metamodel: Metamodel, model: Model, movedEl
       }
       const adjacent = targets.some(b => (
         b.index !== a.index
-        && (volume ? volumeGap(a.box, b.box) : planGap(a.box, b.box)) <= distance + GEOMETRY_EPSILON_MM
+        && (inVolume(a, b) ? volumeGap(a.box, b.box) : planGap(a.box, b.box)) <= distance + GEOMETRY_EPSILON_MM
       ));
       if (!adjacent) {
         report(a, `${elementLabel(a.element)} is not within ${distance} mm of any ${targetClassName}.`);

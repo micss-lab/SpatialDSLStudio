@@ -22,16 +22,17 @@ const metaClass = (id: string, superTypes: string[] = [], extra: Partial<MetaCla
 
 // equipment <- conveyor, rack; zone <- room; sensor; gateway
 const classes: MetaClass[] = [
-  metaClass('equipment', [], { abstract: true }),
+  metaClass('equipment', [], { abstract: true, placement: '3d' }),
   metaClass('conveyor', ['equipment']),
   metaClass('rack', ['equipment']),
   metaClass('zone', [], {
     abstract: true,
+    placement: '3d',
     concreteSyntax: { three_d: { defaultSizeMm: { widthMm: 4000, heightMm: 3000, depthMm: 3000 } } },
   }),
   metaClass('room', ['zone']),
-  metaClass('sensor'),
-  metaClass('gateway'),
+  metaClass('sensor', [], { placement: '3d' }),
+  metaClass('gateway', [], { placement: '3d' }),
 ];
 
 const metamodelWith = (rules: SpatialRule[]): Metamodel => ({

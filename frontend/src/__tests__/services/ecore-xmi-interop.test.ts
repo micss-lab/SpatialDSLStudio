@@ -333,6 +333,63 @@ describe('Ecore spatial rules annotation', () => {
   });
 });
 
+describe('Ecore placement annotation', () => {
+  const ecoreWith = (classifiers: string, annotations = '') => `<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0"
+  xmlns:xmi="http://www.omg.org/XMI"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore"
+  name="plant" nsURI="http://example.org/plant" nsPrefix="plant">
+${annotations}
+${classifiers}
+</ecore:EPackage>`;
+
+  it('exports the Placement setting as an EClass annotation and imports it back', () => {
+    const source = mockCreateMetamodel('Placed');
+    const drone = mockAddMetaClass(source.id, 'Drone')!;
+    const mark = mockAddMetaClass(source.id, 'FloorMark')!;
+    const task = mockAddMetaClass(source.id, 'Task')!;
+    mockUpdateMetaClass(source.id, drone.id, { placement: '3d' });
+    mockUpdateMetaClass(source.id, mark.id, { placement: '2d' });
+    mockUpdateMetaClass(source.id, task.id, { placement: 'none' });
+
+    const exported = ecoreService.metamodelToEcore(source.id)!;
+    expect(exported).toMatch(/name="FloorMark"[^>]*>\s*<eAnnotations source="spatialdsl\/placement">\s*<details key="placement" value="2d"\/>/);
+
+    const result = ecoreService.importFromEcoreWithReport(exported);
+    const imported = mockGetMetamodelById(result.metamodelId!)!;
+    expect(result.warnings).toEqual([]);
+    expect(imported.classes.map(cls => [cls.name, cls.placement])).toEqual([
+      ['Drone', '3d'], ['FloorMark', '2d'], ['Task', 'none'],
+    ]);
+  });
+
+  it('gives classes of a file from before the setting the placement that its spatial rules need', () => {
+    const result = ecoreService.importFromEcoreWithReport(ecoreWith(
+      '  <eClassifiers xsi:type="ecore:EClass" name="Rack"/>\n  <eClassifiers xsi:type="ecore:EClass" name="Order"/>',
+      `  <eAnnotations source="spatialdsl/spatialRules">
+    <details key="Apart" value="{&quot;kind&quot;:&quot;noOverlap&quot;,&quot;source&quot;:&quot;Rack&quot;,&quot;target&quot;:&quot;Rack&quot;}"/>
+  </eAnnotations>`
+    ));
+    const imported = mockGetMetamodelById(result.metamodelId!)!;
+
+    expect(result.warnings).toEqual([]);
+    expect(imported.classes.map(cls => [cls.name, cls.placement])).toEqual([['Rack', '3d'], ['Order', 'none']]);
+    expect(imported.spatialRules).toEqual([expect.objectContaining({ name: 'Apart' })]);
+  });
+
+  it('reports a placement value it does not know and infers the placement instead', () => {
+    const result = ecoreService.importFromEcoreWithReport(ecoreWith(`  <eClassifiers xsi:type="ecore:EClass" name="Rack">
+    <eAnnotations source="spatialdsl/placement">
+      <details key="placement" value="volumetric"/>
+    </eAnnotations>
+  </eClassifiers>`));
+
+    expect(result.warnings).toEqual([expect.objectContaining({ type: 'skipped-annotation' })]);
+    expect(mockGetMetamodelById(result.metamodelId!)!.classes[0].placement).toBe('none');
+  });
+});
+
 describe('Model XMI interop', () => {
   it('imports a Library XMI model and exports namespace-stable XMI', () => {
     const metamodelId = ecoreService.importFromEcore(readFixture('library.ecore'));

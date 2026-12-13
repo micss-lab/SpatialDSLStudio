@@ -12,6 +12,7 @@ const metaClass: MetaClass = {
   name: 'Conveyor',
   eClass: 'EClass',
   abstract: false,
+  placement: '3d',
   superTypes: [],
   attributes: [],
   references: [],

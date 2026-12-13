@@ -18,6 +18,7 @@ import {
 } from '../../../../shared/types';
 import { validateConcreteSyntaxVerticalPlacement } from '../../../../shared/spatial';
 import { spatialRuleClassIds, validateSpatialRules } from '../../../../shared/spatial-rules';
+import { isPlaced, resolvePlacement, validateMetaClassPlacement } from '../../../../shared/placement';
 import { contentHash, stableStringify } from './canonical';
 import { projectCheckpointService } from './project-checkpoint.service';
 import { inheritedFeatures } from '../pipeline/model-validation.engine';
@@ -274,13 +275,13 @@ class MetamodelEvolutionService {
         featureIds.add(feature.id);
         featureNames.add(feature.name);
       });
-      if (metaClass.concreteSyntax !== undefined) {
-        const errors = validateConcreteSyntaxVerticalPlacement(
-          metaClass.concreteSyntax,
-          `classes[${classIndex}].concreteSyntax`
-        );
-        if (errors.length > 0) throw new ApiError(400, errors[0]);
-      }
+      const errors = [
+        ...validateMetaClassPlacement(metaClass.placement, `classes[${classIndex}].placement`),
+        ...(metaClass.concreteSyntax === undefined
+          ? []
+          : validateConcreteSyntaxVerticalPlacement(metaClass.concreteSyntax, `classes[${classIndex}].concreteSyntax`)),
+      ];
+      if (errors.length > 0) throw new ApiError(400, errors[0]);
     });
     next.classes.forEach(metaClass => {
       (metaClass.superTypes || []).forEach(superType => {
@@ -423,7 +424,12 @@ class MetamodelEvolutionService {
     const currentClassNames = new Map(context.current.classes.map(metaClass => [metaClass.id, metaClass.name]));
     asArray<SpatialRule>(next.spatialRules).forEach(rule => {
       new Set(spatialRuleClassIds(rule)).forEach(classId => {
-        if (nextClassNames.has(classId)) return;
+        if (nextClassNames.has(classId)) {
+          if (!isPlaced(resolvePlacement(next, classId))) {
+            blockers.push(`Spatial rule ${rule.name} references class ${nextClassNames.get(classId)}, which has placement None; give the class placement 2D or 3D, or update the rule`);
+          }
+          return;
+        }
         const removedName = currentClassNames.get(classId);
         blockers.push(removedName
           ? `Spatial rule ${rule.name} references removed class ${removedName}; update or delete the rule before applying this evolution`

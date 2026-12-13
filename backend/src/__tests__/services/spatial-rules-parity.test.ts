@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import * as sharedGeometry from '../../../../shared/spatial-geometry';
+import * as sharedPlacement from '../../../../shared/placement';
 import * as sharedRules from '../../../../shared/spatial-rules';
 import { MetaClass, Metamodel, Model, ModelElement, SpatialRule, SpatialRuleKind } from '../../../../shared/types';
 
@@ -16,6 +17,9 @@ const frontendGeometry: typeof sharedGeometry = jest.requireActual(
 );
 const frontendRules: typeof sharedRules = jest.requireActual(
   path.join(repoRoot, 'frontend/src/services/spatial/spatial-rules')
+);
+const frontendPlacement: typeof sharedPlacement = jest.requireActual(
+  path.join(repoRoot, 'frontend/src/services/spatial/placement')
 );
 const readJson = (relativePath: string): unknown => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
 const smartWarehouseMetamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json');
@@ -34,14 +38,14 @@ const seededRandom = (seed: number) => {
 };
 
 const classes: MetaClass[] = [
-  { id: 'equipment', name: 'Equipment', eClass: 'EClass', abstract: true, superTypes: [], attributes: [], references: [] },
+  { id: 'equipment', name: 'Equipment', eClass: 'EClass', abstract: true, placement: '3d', superTypes: [], attributes: [], references: [] },
   { id: 'conveyor', name: 'Conveyor', eClass: 'EClass', abstract: false, superTypes: ['equipment'], attributes: [], references: [] },
   { id: 'rack', name: 'Rack', eClass: 'EClass', abstract: false, superTypes: ['equipment'], attributes: [], references: [] },
   {
-    id: 'zone', name: 'Zone', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [],
+    id: 'zone', name: 'Zone', eClass: 'EClass', abstract: false, placement: '3d', superTypes: [], attributes: [], references: [],
     concreteSyntax: { three_d: { defaultSizeMm: { widthMm: 9000, heightMm: 7000, depthMm: 3000 } } },
   },
-  { id: 'sensor', name: 'Sensor', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [] },
+  { id: 'sensor', name: 'Sensor', eClass: 'EClass', abstract: false, placement: '2d', superTypes: [], attributes: [], references: [] },
 ];
 
 const rulesFor = (kind: SpatialRuleKind, mode: 'plan' | 'volume', index: number): SpatialRule => ({
@@ -97,6 +101,7 @@ describe('spatial geometry and rules parity between shared/ and the frontend mir
     ['shared/spatial-geometry.ts', 'frontend/src/services/spatial/spatial-geometry.ts'],
     ['shared/spatial-rules.ts', 'frontend/src/services/spatial/spatial-rules.ts'],
     ['shared/walkway-reachability.ts', 'frontend/src/services/spatial/walkway-reachability.ts'],
+    ['shared/placement.ts', 'frontend/src/services/spatial/placement.ts'],
   ])('keeps %s and %s identical below the imports', (shared, frontend) => {
     const sharedBody = bodyOf(shared);
     expect(sharedBody.length).toBeGreaterThan(1000);
@@ -106,6 +111,7 @@ describe('spatial geometry and rules parity between shared/ and the frontend mir
   it('exports the same functions from both copies', () => {
     expect(Object.keys(frontendGeometry).sort()).toEqual(Object.keys(sharedGeometry).sort());
     expect(Object.keys(frontendRules).sort()).toEqual(Object.keys(sharedRules).sort());
+    expect(Object.keys(frontendPlacement).sort()).toEqual(Object.keys(sharedPlacement).sort());
   });
 
   it.each([1, 2, 3])('computes identical geometry for seeded random element pairs (seed %i)', seed => {

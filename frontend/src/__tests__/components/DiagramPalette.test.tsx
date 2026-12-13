@@ -73,6 +73,29 @@ describe('DiagramPalette without a type filter', () => {
   });
 });
 
+describe('DiagramPalette in the 3D editor', () => {
+  beforeEach(() => {
+    mockResolve.mockReturnValue({ representationDescription: undefined });
+  });
+
+  it('offers only elements and classes with placement 2D or 3D', () => {
+    const placedMetamodel = {
+      ...metamodel,
+      classes: [
+        { ...metamodel.classes[0], placement: '3d' },
+        { ...metamodel.classes[1], placement: '2d' },
+        metamodel.classes[2],
+      ],
+    };
+    renderPalette({ metamodel: placedMetamodel, placedOnly: true });
+
+    expect(screen.queryByText('Conveyor 1')).not.toBeInTheDocument();
+    expect(screen.getByText(/1 model element is not in this list because its class has placement None/)).toBeInTheDocument();
+    expect(screen.getByText('ChargingStation')).toBeInTheDocument();
+    expect(screen.queryByText('Conveyor')).not.toBeInTheDocument();
+  });
+});
+
 describe('DiagramPalette with a viewpoint type filter', () => {
   beforeEach(() => {
     mockResolve.mockReturnValue({

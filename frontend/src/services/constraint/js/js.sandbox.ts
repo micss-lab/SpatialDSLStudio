@@ -3,8 +3,10 @@ import {
   ModelElement,
   Metamodel
 } from '../../../models/types';
+import { placementLookup } from '../../spatial';
 import {
   spatialContextFields,
+  withoutPlacementFields,
   boundsOf,
   bounds3DOf,
   overlaps,
@@ -21,11 +23,15 @@ export function prepareContextForJS(
   model: Model,
   metamodel: Metamodel
 ): Record<string, any> {
+  const placementOf = placementLookup(metamodel);
+  const elementFields = (target: ModelElement): Record<string, any> => ({
+    ...withoutPlacementFields(target.style),
+    ...spatialContextFields(target, placementOf(target.modelElementId)),
+  });
   // Create a clean context
   const context: Record<string, any> = {
     self: {
-      ...element.style,
-      ...spatialContextFields(element),
+      ...elementFields(element),
       id: element.id,
       type: element.modelElementId
     },
@@ -35,8 +41,7 @@ export function prepareContextForJS(
       elements: model.elements.map(e => ({
         id: e.id,
         type: e.modelElementId,
-        ...e.style,
-        ...spatialContextFields(e)
+        ...elementFields(e)
       }))
     },
     metamodel: {
@@ -63,8 +68,7 @@ export function prepareContextForJS(
             const refElement = model.elements.find(e => e.id === refId);
             if (refElement) {
               return {
-                ...refElement.style,
-                ...spatialContextFields(refElement),
+                ...elementFields(refElement),
                 id: refElement.id,
                 type: refElement.modelElementId
               };
@@ -76,8 +80,7 @@ export function prepareContextForJS(
           const refElement = model.elements.find(e => e.id === refValue);
           if (refElement) {
             context.self[refName] = {
-              ...refElement.style,
-              ...spatialContextFields(refElement),
+              ...elementFields(refElement),
               id: refElement.id,
               type: refElement.modelElementId
             };

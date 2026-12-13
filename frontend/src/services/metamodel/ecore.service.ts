@@ -10,6 +10,7 @@ import {
 } from '../../models/types';
 import { metamodelService } from './metamodel.service';
 import { mapWalkwayClasses, spatialRuleClassIds, validateSpatialRule } from '../spatial/spatial-rules';
+import { isMetaClassPlacement, migrateMetamodelPlacement } from '../spatial/placement';
 import { v4 as uuidv4 } from 'uuid';
 
 export interface EcoreExportWarning {
@@ -39,6 +40,8 @@ const OCL_SOURCE = 'http://www.eclipse.org/emf/2002/Ecore/OCL';
 // Spatial rules travel as one EPackage annotation detail per rule, keyed by
 // rule name, whose value is a JSON object naming classes instead of IDs.
 const SPATIAL_RULES_SOURCE = 'spatialdsl/spatialRules';
+// The Placement setting travels as an EClass annotation with one detail, placement.
+const PLACEMENT_SOURCE = 'spatialdsl/placement';
 
 class EcoreService {
   metamodelToEcore(metamodelId: string): string | null {
@@ -89,6 +92,12 @@ class EcoreService {
       .join(' ');
 
     let eClassXml = `\n  <eClassifiers xsi:type="ecore:EClass" name="${this.escapeXml(metaclass.name)}"${metaclass.abstract ? ' abstract="true"' : ''}${superTypes ? ` eSuperTypes="${superTypes}"` : ''}>`;
+
+    if (isMetaClassPlacement(metaclass.placement)) {
+      eClassXml += `\n    <eAnnotations source="${PLACEMENT_SOURCE}">
+      <details key="placement" value="${metaclass.placement}"/>
+    </eAnnotations>`;
+    }
 
     for (const constraint of metaclass.constraints || []) {
       if (constraint.type === 'ocl') {
@@ -340,6 +349,10 @@ class EcoreService {
         if (constraints.length > 0) {
           metamodelService.updateMetaClass(newMetamodel.id, classId, { constraints });
         }
+        const placement = this.parsePlacement(eClass, className, warnings);
+        if (placement) {
+          metamodelService.updateMetaClass(newMetamodel.id, classId, { placement });
+        }
         this.collectSkippedAnnotations(eClass, className, warnings);
 
         Array.from(eClass.children)
@@ -420,8 +433,13 @@ class EcoreService {
 
       const spatialRules = this.parseSpatialRules(ePackage, nameToClassId, warnings);
       const importedMetamodel = metamodelService.getMetamodelById(newMetamodel.id);
-      if (spatialRules.length > 0 && importedMetamodel) {
-        metamodelService.updateMetamodel(newMetamodel.id, { ...importedMetamodel, spatialRules });
+      if (importedMetamodel) {
+        // A file from before the Placement setting has no placement annotations.
+        // Its classes get the placement that the database migration rule gives them.
+        metamodelService.updateMetamodel(newMetamodel.id, migrateMetamodelPlacement({
+          ...importedMetamodel,
+          ...(spatialRules.length > 0 && { spatialRules }),
+        }));
       }
       return { metamodelId: newMetamodel.id, warnings };
     } catch (error) {
@@ -607,9 +625,27 @@ package "${metamodel.name}" #DDDDFF {
     return element.getAttribute('xsi:type') || element.getAttributeNS('http://www.w3.org/2001/XMLSchema-instance', 'type') || '';
   }
 
+  private parsePlacement(eClass: Element, className: string, warnings: EcoreImportWarning[]): MetaClass['placement'] {
+    const value = Array.from(eClass.children)
+      .filter(child => child.localName === 'eAnnotations' && child.getAttribute('source') === PLACEMENT_SOURCE)
+      .flatMap(annotation => Array.from(annotation.children))
+      .find(child => child.localName === 'details' && child.getAttribute('key') === 'placement')
+      ?.getAttribute('value');
+    if (value === undefined || value === null) return undefined;
+    if (isMetaClassPlacement(value)) return value;
+    warnings.push({
+      type: 'skipped-annotation',
+      message: `Skipped the placement of ${className}; it must be none, 2d or 3d.`,
+      details: [value],
+    });
+    return undefined;
+  }
+
   private collectSkippedAnnotations(eClass: Element, className: string, warnings: EcoreImportWarning[]): void {
     Array.from(eClass.children)
-      .filter(child => child.localName === 'eAnnotations' && child.getAttribute('source') !== OCL_SOURCE)
+      .filter(child => child.localName === 'eAnnotations'
+        && child.getAttribute('source') !== OCL_SOURCE
+        && child.getAttribute('source') !== PLACEMENT_SOURCE)
       .forEach(annotation => {
         warnings.push({
           type: 'skipped-annotation',

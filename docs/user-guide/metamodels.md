@@ -67,6 +67,7 @@ Ecore support is intended for common single-package EMF models. SpatialDSL Studi
 - attribute defaults through `defaultValueLiteral`
 - OCL constraints stored as Ecore annotations
 - spatial rules stored as the `EPackage` annotation `spatialdsl/spatialRules` (class names resolved on import)
+- the Placement setting of each class, stored as the `EClass` annotation `spatialdsl/placement`
 
 Known lossy or unsupported areas (the full construct-by-construct table is in
 [Sirius File Compatibility](../reference/sirius-file-compatibility.md#ecore-and-xmi-constructs)):
@@ -84,6 +85,7 @@ Key class properties:
 
 - name
 - abstract flag
+- Placement: None, 2D or 3D (see [Placement](#placement))
 - supertypes (inheritance)
 
 Practical guidance:
@@ -91,6 +93,42 @@ Practical guidance:
 - keep class names unique and meaningful
 - use abstract classes for shared behavior that should not be instantiated directly
 - prefer clear inheritance over duplicated attributes
+
+## Placement
+
+The Placement setting tells if elements of a class have a place in the world.
+Set it in the **Properties** tab of the class.
+
+| Placement | Built-in fields | Where elements show |
+| --- | --- | --- |
+| None | none | 2D mode only |
+| 2D | Position X, Position Y, Rotation about Z, Length X, Width Y | 2D mode, and 3D mode as flat items at Z = 0 |
+| 3D | the 2D fields, plus Base elevation Z and Height Z | 2D mode and 3D mode |
+
+Positions, lengths and the elevation are in millimetres. The rotation is in
+degrees. Z points up.
+
+- The built-in fields are listed below the selector with the mark "built in".
+  You do not add them as attributes.
+- If a class has no setting of its own, it takes the setting of its first
+  supertype that has one. The selector shows "Inherited from a supertype".
+  If no supertype has a setting, the placement is None.
+- Spatial rules can name only classes with placement 2D or 3D. If a rule names
+  the class, the editor does not let you set None.
+- 3D notation in the **Notation** tab applies only to classes with placement 3D.
+- Code generation gives the placement fields only to elements of placed
+  classes. See [Code Generation](code-generation.md#placement-fields).
+
+Metamodels from before this setting get it once, when the server is updated.
+JSON and Ecore files from before this setting get it when you import them.
+Checkpoints from before this setting give it when you restore or fork them.
+Each class without a setting gets one by these steps:
+
+1. 3D, if an element of the class or of a subclass has a 3D position.
+2. Otherwise 3D, if a spatial rule names the class.
+3. Otherwise 3D, if no model has elements of the class or of a subclass, and
+   the class or a subclass has 3D notation.
+4. Otherwise None.
 
 ## Define attributes
 
@@ -156,6 +194,7 @@ which generation picks an asset.
 ## Inheritance behavior
 
 Inheritance can be used for both attributes and references. In model validation and editing flows, inherited members are treated as part of the effective class definition.
+A class without its own Placement setting takes the setting of its supertypes.
 
 ## Constraints: OCL and JavaScript
 

@@ -126,7 +126,7 @@ Key fields:
 - `conformsToId` (EPackage FK)
 - `userId`
 
-Metaclass JSON can include concrete syntax metadata for class-level 2D/3D notation. Reference JSON can include edge notation metadata. This is fallback notation; role-specific or representation-specific notation belongs in a Viewpoint representation description.
+Each metaclass JSON object can have `placement`: `none`, `2d` or `3d` (see [Placement](../user-guide/metamodels.md#placement)). A missing value means the class takes the setting of its supertypes, or none. Metaclass JSON can include concrete syntax metadata for class-level 2D/3D notation. Reference JSON can include edge notation metadata. This is fallback notation; role-specific or representation-specific notation belongs in a Viewpoint representation description.
 
 ### Viewpoint
 

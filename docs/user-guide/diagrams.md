@@ -201,6 +201,10 @@ Pin behavior:
 
 ### Place elements
 
+- 3D mode shows only elements of classes with placement 2D or 3D. The palette
+  also offers only these classes, and tells how many elements it leaves out.
+  Elements of a 2D class lie flat at Z = 0; they have no Base elevation Z, Snap
+  to ground or Height Z fields. See [Placement](metamodels.md#placement).
 - Drag from palette and click on grid to place.
 - A representation's 3D notation controls vertical placement. `grounded`
   elements are created at Z=0. `adjustable` elements use the configured default
@@ -306,7 +310,7 @@ Fix: reorient camera, use status overlay hints, and place again on grid.
 
 ### Palette is empty
 
-Cause: all visible model elements are already included in the current view, or the representation description hides all remaining metaclasses.
+Cause: all visible model elements are already included in the current view, or the representation description hides all remaining metaclasses. In 3D mode, the palette also hides classes with placement None.
 
 Fix: create more instances in the model editor, remove an element from the view and add it again later, or ask a DSL designer to update visible/creatable metaclasses in the representation description.
 
