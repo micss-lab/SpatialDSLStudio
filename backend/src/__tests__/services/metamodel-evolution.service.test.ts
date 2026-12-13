@@ -198,6 +198,25 @@ describe('MetamodelEvolutionService', () => {
     expect(withoutRule.blockers).toEqual([]);
   });
 
+  it('blocks a spatial rule on a class with placement None and rejects an unknown placement', async () => {
+    const rule = {
+      id: 'rule-1', name: 'Robots apart', kind: 'noOverlap' as const,
+      sourceClassId: 'robot-class', targetClassId: 'robot-class', severity: 'error' as const,
+    };
+    const withPlacement = (placement: unknown): Metamodel => ({
+      ...currentMetamodel,
+      classes: currentMetamodel.classes.map(metaClass => ({ ...metaClass, placement: placement as any })),
+      spatialRules: [rule],
+    });
+
+    expect((await metamodelEvolutionService.preview(projectId, metamodelId, withPlacement('3d'))).blockers).toEqual([]);
+    expect((await metamodelEvolutionService.preview(projectId, metamodelId, withPlacement('none'))).blockers).toContain(
+      'Spatial rule Robots apart references class Robot, which has placement None; give the class placement 2D or 3D, or update the rule'
+    );
+    await expect(metamodelEvolutionService.preview(projectId, metamodelId, withPlacement('flat')))
+      .rejects.toThrow('classes[0].placement must be none, 2d or 3d');
+  });
+
   it('blocks an evolution whose spatial rules are not valid rules', async () => {
     const report = await metamodelEvolutionService.preview(projectId, metamodelId, {
       ...currentMetamodel,

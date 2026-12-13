@@ -2,6 +2,7 @@ import { CodegenContextBuilderService } from '../../services/codegeneration/code
 import { CodegenHandlebarsService } from '../../services/codegeneration/codegen-handlebars.service';
 import { Metamodel, ModelElement } from '../../models/types';
 import Handlebars from 'handlebars';
+import { PlacementReadTracker } from '../../services/codegeneration/packaging/placement-reads';
 
 function makeElement(id: string, name: string, modelElementId = 'Conveyor'): ModelElement {
   return {
@@ -28,6 +29,7 @@ const metamodel: Metamodel = {
       name: 'Conveyor',
       eClass: 'EClass',
       abstract: false,
+      placement: '3d',
       superTypes: [],
       attributes: [],
       references: [],
@@ -106,6 +108,16 @@ describe('CodegenContextBuilderService deterministic ordering', () => {
   });
 });
 
+const placementMetamodel = {
+  id: 'placement-metamodel',
+  classes: [
+    { id: 'InspectionDrone', name: 'InspectionDrone', placement: '3d' },
+    { id: 'Conveyor', name: 'Conveyor', placement: '3d' },
+    { id: 'FloorMark', name: 'FloorMark', placement: '2d' },
+    { id: 'Task', name: 'Task', placement: 'none' },
+  ].map(cls => ({ eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [], ...cls })),
+} as unknown as Metamodel;
+
 describe('CodegenContextBuilderService elevation contract', () => {
   it.each([
     [4500, 4500],
@@ -115,7 +127,7 @@ describe('CodegenContextBuilderService elevation contract', () => {
     const element = makeElement('drone', 'Inspection Drone', 'InspectionDrone');
     element.presentation!.position3D = { x: 1200, y: 800, z };
 
-    const context = new CodegenContextBuilderService().prepareSingleElementContext(element);
+    const context = new CodegenContextBuilderService().prepareSingleElementContext(element, placementMetamodel);
     expect(context.position3D).toEqual({ x: 1200, y: 800, z });
     expect(context.Z).toBe(expected);
     expect(context.BaseElevationMm).toBe(expected);
@@ -125,7 +137,7 @@ describe('CodegenContextBuilderService elevation contract', () => {
     const element = makeElement('legacy', 'Legacy');
     element.presentation!.position3D = { x: 5, y: 6 } as any;
 
-    expect(new CodegenContextBuilderService().prepareSingleElementContext(element)).toMatchObject({
+    expect(new CodegenContextBuilderService().prepareSingleElementContext(element, placementMetamodel)).toMatchObject({
       position3D: { x: 5, y: 6, z: 0 },
       X: 5,
       Y: 6,
@@ -143,7 +155,7 @@ describe('CodegenContextBuilderService elevation contract', () => {
         name: 'Drone view',
         position3D: { x: 20, y: 30, z: 4700 },
       },
-    });
+    }, placementMetamodel);
 
     expect(context.position3D).toEqual({ x: 20, y: 30, z: 4700 });
     expect(context.Z).toBe(4700);
@@ -152,9 +164,49 @@ describe('CodegenContextBuilderService elevation contract', () => {
   it('does not invent Z for non-spatial elements', () => {
     const context = new CodegenContextBuilderService().prepareSingleElementContext({
       id: 'logical', modelElementId: 'Task', style: { name: 'Pick task' }, references: {},
-    });
+    }, placementMetamodel);
     expect(context.Z).toBeUndefined();
     expect(context.BaseElevationMm).toBeUndefined();
+  });
+});
+
+describe('CodegenContextBuilderService placement', () => {
+  const placed = (modelElementId: string): ModelElement => ({
+    ...makeElement('e', 'Element', modelElementId),
+    presentation: {
+      position2D: { x: 7, y: 8 },
+      position3D: { x: 1200, y: 800, z: 300 },
+      size3D: { widthMm: 1000, heightMm: 400, depthMm: 2000 },
+      rotationZ: 90,
+    },
+  });
+
+  it('gives a 2D class plan fields and lays it flat at Z = 0', () => {
+    expect(new CodegenContextBuilderService().prepareSingleElementContext(placed('FloorMark'), placementMetamodel)).toMatchObject({
+      X: 1200, Y: 800, Z: 0, RZ: 90, Length: 1000, Width: 400, Height: 0,
+    });
+  });
+
+  it('gives a class with placement None no placement fields, not even from its 2D layout', () => {
+    const context = new CodegenContextBuilderService().prepareSingleElementContext(placed('Task'), placementMetamodel);
+    ['X', 'Y', 'Z', 'RZ', 'Length', 'Width', 'Height', 'BaseElevationMm', 'position3D', 'size3D', 'rotationZ']
+      .forEach(field => expect(context).not.toHaveProperty(field));
+    expect(context.position2D).toEqual({ x: 7, y: 8 });
+    expect(context.name).toBe('Element');
+  });
+
+  it('records the placement fields that a template reads on an unplaced class', () => {
+    const tracker = new PlacementReadTracker();
+    const service = new CodegenContextBuilderService();
+    const [task] = service.prepareElementsContext([placed('Task')], placementMetamodel, tracker);
+    const { value, warnings } = tracker.track('Tasks', () => [
+      Handlebars.compile('{{name}}:{{X}}{{Y}}{{X}}')(task),
+      JSON.stringify({ ...task }),
+    ]);
+
+    expect(value).toEqual(['Element:', JSON.stringify(task)]);
+    expect(value[1]).not.toContain('"X"');
+    expect(warnings).toEqual(['Template Tasks reads X, Y of Task elements. Task has placement None, so these values are empty.']);
   });
 });
 

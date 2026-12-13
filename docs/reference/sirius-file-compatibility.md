@@ -104,6 +104,7 @@ silently dropped.
 | Feature flags (`transient`, `volatile`, `derived`, `changeable`, `unsettable`, `iD`, `ordered`, `unique`, `resolveProxies`) | Not supported | Not written | EMF defaults apply when the export is loaded. |
 | `EAnnotation` with source `http://www.eclipse.org/emf/2002/Ecore/OCL` on an `EClass` | Supported | Supported | Imported as OCL constraints of the class. |
 | `EAnnotation` with source `spatialdsl/spatialRules` on the `EPackage` | Supported | Supported | Spatial rules; class names are resolved on import, unresolved rules are reported. |
+| `EAnnotation` with source `spatialdsl/placement` on an `EClass` | Supported | Supported | The Placement setting (`none`, `2d` or `3d`). A file without it gets the placement from its spatial rules on import; an unknown value is reported. |
 | Other `EAnnotation` sources | Report on classes | Not written | Reported as `skipped-annotation` when attached to a class; other package-level annotations are ignored. |
 | Reference attributes (attributes on a SpatialDSL reference) | Not applicable | Report | Ecore has no slot for them; reported as `dropped-reference-attributes`. |
 | XMI `xmi:id` | Supported | Supported | Valid, unique ids are kept; invalid or duplicate ids are replaced and reported. |

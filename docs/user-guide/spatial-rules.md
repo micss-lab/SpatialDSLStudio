@@ -65,7 +65,12 @@ All rules use the Phase 10 coordinate contract: one right-handed, Z-up world fra
 Each placed element is therefore a vertical prism: its footprint is the rectangle `widthMm x heightMm`
 centred on `(x, y)` and turned by the yaw, extruded over `[z, z + depthMm]`.
 
-An element is **placed** when it has a valid `presentation.position3D` and resolvable extents. Extents
+Rules apply only to classes with placement 2D or 3D (see
+[Placement](metamodels.md#placement)). A rule that names a class with placement None is not valid, and
+elements of a subclass with placement None are skipped. A 2D element lies flat at Z = 0 and has no height.
+When a rule compares a 2D element with another element, it uses plan view, whatever the rule mode.
+
+An element is **placed** when its class is placed, it has a valid `presentation.position3D`, and it has resolvable extents. Extents
 come from `presentation.size3D`; when an element has none, the metaclass default
 `concreteSyntax.three_d.defaultSizeMm` is used, inherited along `superTypes` like other notation (the first
 ancestor with 3D notation wins). Elements that are not placed are skipped and never satisfy an "exists"
@@ -189,6 +194,7 @@ rotated footprint. The helpers read `presentation.size3D` only; they do not appl
 - Project checkpoints include them; restoring a checkpoint restores them.
 - Metamodel evolution reports a blocker when a rule still references a class that the new version removes.
   Deleting a class in the editor also deletes the rules that reference it.
+- Metamodel evolution also reports a blocker when a rule names a class whose new placement is None.
 - Ecore export writes the rules as an `EPackage` annotation with source `spatialdsl/spatialRules`: one
   detail per rule, keyed by rule name, whose value is a JSON object naming the classes. Ecore import reads
   the annotation back and resolves the class names. EMF and Sirius keep the annotation but do not evaluate

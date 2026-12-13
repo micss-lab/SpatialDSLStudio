@@ -62,6 +62,7 @@
       "name": "Room",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [],
       "attributes": [
         {
@@ -95,6 +96,7 @@
       "name": "Device",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": true,
+      "placement": "3d",
       "superTypes": [],
       "attributes": [
         {
@@ -154,6 +156,7 @@
       "name": "Hub",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [
         "c1100000-0000-4000-8000-000000000103"
       ],
@@ -189,6 +192,7 @@
       "name": "SmokeDetector",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [
         "c1100000-0000-4000-8000-000000000103"
       ],
@@ -214,6 +218,7 @@
       "name": "MotionSensor",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [
         "c1100000-0000-4000-8000-000000000103"
       ],
@@ -239,6 +244,7 @@
       "name": "Thermostat",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [
         "c1100000-0000-4000-8000-000000000103"
       ],
@@ -264,6 +270,7 @@
       "name": "Camera",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [
         "c1100000-0000-4000-8000-000000000103"
       ],
@@ -289,6 +296,7 @@
       "name": "SmartPlug",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [
         "c1100000-0000-4000-8000-000000000103"
       ],

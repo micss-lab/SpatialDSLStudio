@@ -18,7 +18,10 @@ import Node3D, { Element3D } from './Node3D';
 import { useElementSelection } from './shared/hooks';
 import { StatusOverlay3D, GridControls } from './3d/components';
 import { useProject } from '../../contexts/ProjectContext';
-import { domainToRenderPosition, normalizePosition3D, renderToDomainPosition } from '../../services/spatial';
+import { domainToRenderPosition, isPlaced, normalizePosition3D, placementLookup, renderToDomainPosition } from '../../services/spatial';
+
+// A 2D element has no height. It is drawn as a thin plate at z = 0 so that it can be seen and picked.
+const FLAT_RENDER_DEPTH_MM = 20;
 
 interface Diagram3DEditorProps {
   diagramId: string;
@@ -689,6 +692,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bringToFront, selectedElement]);
   
+  const placementOf = React.useMemo(() => placementLookup(metamodel || undefined), [metamodel]);
   const viewContext = React.useMemo(
     () => diagram ? viewpointService.resolveRepresentationDescription(diagram) : {},
     [diagram]
@@ -699,7 +703,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
     if (!diagram?.elements) return [];
     
     const sorted = [...diagram.elements]
-      .filter(element => element.type === 'node')
+      .filter(element => element.type === 'node' && isPlaced(placementOf(element.modelElementId)))
       .filter(element => isDrawnIn3D(appearanceService.get3DAppearanceSettings(
         element,
         model,
@@ -720,7 +724,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
       visible[limit - 1] = selected;
     }
     return visible;
-  }, [diagram?.elements, elementZIndexes, lowPerformanceMode, metamodel, model, selectedElement?.id, viewContext]);
+  }, [diagram?.elements, elementZIndexes, lowPerformanceMode, metamodel, model, placementOf, selectedElement?.id, viewContext]);
 
   const maxSceneElevation = React.useMemo(() => (
     Math.max(0, ...(diagram?.elements || []).map(element => {
@@ -746,8 +750,9 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
       )
       : undefined
   ), [metamodel, selectedSemanticElement, viewContext.representationDescription, viewContext.viewpoint]);
-  const verticalPlacement = selected3DAppearance?.verticalPlacement || { mode: 'grounded' as const };
-  const selectedBaseZ = selectedElement ? canonicalElementPosition3D(selectedElement).z : 0;
+  const selectedIsFlat = selectedElement ? placementOf(selectedElement.modelElementId) === '2d' : false;
+  const verticalPlacement = (!selectedIsFlat && selected3DAppearance?.verticalPlacement) || { mode: 'grounded' as const };
+  const selectedBaseZ = selectedElement && !selectedIsFlat ? canonicalElementPosition3D(selectedElement).z : 0;
   const { issues: validationIssues, validate: validateView } = useViewValidation(diagram, isDragging || isElevationDragging);
   const handleValidationIssueSelect = useCallback((issue: ValidationIssue) => {
     const currentDiagram = diagramService.getDiagramById(diagramId);
@@ -839,10 +844,12 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
               viewContext.viewpoint
             );
             resolved3D = resolvedAppearance;
-            baseZ = normalizePosition3D(modelElement.presentation?.position3D)?.z
-              ?? (resolvedAppearance.verticalPlacement.mode === 'adjustable'
-                ? resolvedAppearance.verticalPlacement.defaultBaseZMm ?? 0
-                : 0);
+            baseZ = placementOf(modelElement.modelElementId) === '2d'
+              ? 0
+              : normalizePosition3D(modelElement.presentation?.position3D)?.z
+                ?? (resolvedAppearance.verticalPlacement.mode === 'adjustable'
+                  ? resolvedAppearance.verticalPlacement.defaultBaseZMm ?? 0
+                  : 0);
             newElement = diagramService.addElement(
               diagramId,
               modelElement.id,
@@ -877,7 +884,8 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
               viewContext.viewpoint
             );
             resolved3D = resolvedAppearance;
-            baseZ = resolvedAppearance.verticalPlacement.mode === 'adjustable'
+            baseZ = placementOf(draggingPaletteItem.metaClass.id) !== '2d'
+              && resolvedAppearance.verticalPlacement.mode === 'adjustable'
               ? resolvedAppearance.verticalPlacement.defaultBaseZMm ?? 0
               : 0;
             const presentation = {
@@ -1162,6 +1170,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
       {/* Palette */}
       {model && (
         <DiagramPalette
+          placedOnly
           metamodel={metamodel}
           model={model}
           diagram={diagram}
@@ -1386,7 +1395,10 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                 if (!metaClass) return null;
                 
                 // Prioritize position3D from style, then from element property, then fall back to x,y
-                const position3D = canonicalElementPosition3D(element);
+                const flat = placementOf(element.modelElementId) === '2d';
+                const position3D = flat
+                  ? { ...canonicalElementPosition3D(element), z: 0 }
+                  : canonicalElementPosition3D(element);
                 
                 // Calculate render order based on index in the sorted array
                 // Later elements (higher in the array) should have higher render order
@@ -1400,6 +1412,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                     ref={isSelected ? selectedElementRef : undefined}
                     element={{
                       ...element as Element3D,
+                      ...(flat && { style: { ...element.style, depthMm: FLAT_RENDER_DEPTH_MM } }),
                       position3D: position3D
                     }}
                     model={model}
@@ -1569,6 +1582,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                   />
                 </Box>
 
+                {!selectedIsFlat && (<>
                 <TextField
                   label="Base elevation Z"
                   type="number"
@@ -1600,6 +1614,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                 >
                   Snap to ground
                 </Button>
+                </>)}
                 
                 <TextField
                   label="Rotation Z (degrees)"
@@ -1666,6 +1681,11 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                   }}
                 />
                 
+                {selectedIsFlat ? (
+                  <Typography variant="caption" color="textSecondary">
+                    This class has placement 2D, so its elements lie flat at Z = 0 and have no height.
+                  </Typography>
+                ) : (
                 <TextField
                   label="Height Z"
                   type="number"
@@ -1684,6 +1704,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                     endAdornment: <Typography variant="caption">mm</Typography> 
                   }}
                 />
+                )}
               </Box>
               
               <Typography variant="caption" color="textSecondary" sx={{ display: 'block' }}>

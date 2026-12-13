@@ -21,6 +21,7 @@ import {
   isTextBundleFile,
   readSceneUploads,
 } from './packaging/scene-assets';
+import { PlacementReadTracker } from './packaging/placement-reads';
 import { TemplateValue, inspectTemplate } from './template-inspection';
 
 export class TemplateGenerationError extends Error {
@@ -57,6 +58,16 @@ export class CodegenModelGenerationService {
     assets?: AssetBindings,
     sceneOptions?: PlanSceneAssetsOptions
   ): CodeGenerationResult[] {
+    return this.renderModelTemplate(modelId, templateId, assets, sceneOptions).files;
+  }
+
+  /** Renders one template, with a warning for each unplaced class whose placement fields it reads. */
+  private renderModelTemplate(
+    modelId: string,
+    templateId: string,
+    assets?: AssetBindings,
+    sceneOptions?: PlanSceneAssetsOptions
+  ): { files: CodeGenerationResult[]; warnings: string[] } {
     console.log('Generating code with template:', templateId, 'for model:', modelId);
     
     const template = codegenTemplateCrudService.getTemplateById(templateId)
@@ -80,17 +91,16 @@ export class CodegenModelGenerationService {
 
     const compiledTemplate = Handlebars.compile(template.templateContent, { noEscape: true });
     const filenameTemplate = Handlebars.compile(template.outputPattern, { noEscape: true });
-    const context = this.buildTemplateContext(model, template, assets, sceneOptions);
+    const placementReads = new PlacementReadTracker();
+    const context = this.buildTemplateContext(model, template, assets, sceneOptions, placementReads);
 
     // Generate code
     try {
-      const content = compiledTemplate(context);
-      const filename = filenameTemplate(context);
-      
-      return [{
-        filename,
-        content
-      }];
+      const { value: [content, filename], warnings } = placementReads.track(template.name, () => [
+        compiledTemplate(context),
+        filenameTemplate(context),
+      ]);
+      return { files: [{ filename, content }], warnings };
     } catch (error) {
       console.error('Error generating code:', error);
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -148,9 +158,12 @@ export class CodegenModelGenerationService {
     const sceneOptions: PlanSceneAssetsOptions = { readableUploads: new Set(uploads.keys()) };
 
     const rendered: Array<{ template: CodeGenerationTemplate; files: CodeGenerationResult[] }> = [];
+    const templateWarnings: string[] = [];
     for (const template of project.templates) {
       try {
-        rendered.push({ template, files: this.generateCodeFromModel(modelId, template.id, project.assets, sceneOptions) });
+        const { files, warnings } = this.renderModelTemplate(modelId, template.id, project.assets, sceneOptions);
+        rendered.push({ template, files });
+        templateWarnings.push(...warnings);
       } catch (error) {
         throw new TemplateGenerationError(template.name, error);
       }
@@ -202,26 +215,40 @@ export class CodegenModelGenerationService {
         ? { filename: file.path, content: utf8Decode(file.bytes) }
         : { filename: file.path, content: base64Encode(file.bytes), kind: 'packed' }));
     }
-    return { files: results, warnings: [...(plan?.warnings || []), ...bundle.warnings], assets: plan?.choices || [] };
+    return {
+      files: results,
+      warnings: [...templateWarnings, ...(plan?.warnings || []), ...bundle.warnings],
+      assets: plan?.choices || [],
+    };
   }
 
   private buildTemplateContext(
     model: Model,
     template: CodeGenerationTemplate,
     assets?: AssetBindings,
-    sceneOptions?: PlanSceneAssetsOptions
+    sceneOptions?: PlanSceneAssetsOptions,
+    placementReads?: PlacementReadTracker
   ): Record<string, any> {
     const metamodel = metamodelService.getMetamodelById(template.targetMetamodelId);
     if (!metamodel) {
       throw new Error('Metamodel not found');
     }
-    return { ...this.buildModelContext(model, metamodel, assets, sceneOptions), settings: template.settings || {} };
+    return {
+      ...this.buildModelContext(model, metamodel, assets, sceneOptions, placementReads),
+      settings: template.settings || {},
+    };
   }
 
   /**
    * Build context for model-based generation
    */
-  private buildModelContext(model: any, metamodel: any, assets?: AssetBindings, sceneOptions?: PlanSceneAssetsOptions): any {
+  private buildModelContext(
+    model: any,
+    metamodel: any,
+    assets?: AssetBindings,
+    sceneOptions?: PlanSceneAssetsOptions,
+    placementReads?: PlacementReadTracker
+  ): any {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const emptyDiagram: Diagram = {
       id: 'virtual-diagram',
@@ -234,7 +261,8 @@ export class CodegenModelGenerationService {
       model.elements,
       emptyDiagram,
       metamodel,
-      codegenContextBuilderService.planSceneAssets(model.elements, metamodel, assets, sceneOptions)
+      codegenContextBuilderService.planSceneAssets(model.elements, metamodel, assets, sceneOptions),
+      placementReads
     );
     const elementContext = {};
 
@@ -281,7 +309,7 @@ export class CodegenModelGenerationService {
         codegenContextBuilderService.sortElementsForGeneration(m.elements).forEach(elem => {
             const elemName = elem.style?.name;
             if (elemName) {
-                const elemContext = codegenContextBuilderService.prepareSingleElementContext(elem);
+                const elemContext = codegenContextBuilderService.prepareSingleElementContext(elem, metamodel, placementReads);
                 
                 modelsContext[m.name].elements.push(elemContext);
                 modelsContext[m.name][elemName] = elemContext;
@@ -293,7 +321,7 @@ export class CodegenModelGenerationService {
     return {
       ...elementContext,
       ...allElementsContext,
-      elements: codegenContextBuilderService.prepareElementsContext(model.elements),
+      elements: codegenContextBuilderService.prepareElementsContext(model.elements, metamodel, placementReads),
       currentElement: elementContext,
       metamodel: {
         id: metamodel.id,
@@ -309,7 +337,7 @@ export class CodegenModelGenerationService {
       model: {
         id: model.id,
         name: model.name,
-        elements: codegenContextBuilderService.prepareElementsContext(model.elements)
+        elements: codegenContextBuilderService.prepareElementsContext(model.elements, metamodel, placementReads)
       },
       ...metamodelsContext,
       ...modelsContext,

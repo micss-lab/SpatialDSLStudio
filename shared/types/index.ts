@@ -487,6 +487,12 @@ export interface MetamodelElement {
   eClass: string;
 }
 
+/**
+ * Whether elements of a class have a place in the world. A missing value
+ * means none; a subclass without its own value takes it from its supertypes.
+ */
+export type MetaClassPlacement = 'none' | '2d' | '3d';
+
 export interface MetaClass extends MetamodelElement {
   abstract: boolean;
   superTypes: string[];
@@ -495,6 +501,7 @@ export interface MetaClass extends MetamodelElement {
   position?: { x: number; y: number };
   constraints?: Constraint[];
   concreteSyntax?: ConcreteSyntax;
+  placement?: MetaClassPlacement;
 }
 
 export interface MetaEnumLiteral {

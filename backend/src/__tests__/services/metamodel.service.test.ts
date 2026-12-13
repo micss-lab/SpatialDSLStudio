@@ -219,7 +219,7 @@ describe('MetamodelService', () => {
         id: 'pkg-uuid-1', name: 'Ecore', nsURI: 'http://ecore', nsPrefix: 'ecore', classes: [],
         userId: 'user-uuid-1', projectId: null, createdAt: new Date(), updatedAt: new Date(),
       });
-      const classes = [{ id: 'rack', name: 'Rack', eClass: '', abstract: false, superTypes: [], attributes: [], references: [] }];
+      const classes = [{ id: 'rack', name: 'Rack', eClass: '', abstract: false, placement: '3d' as const, superTypes: [], attributes: [], references: [] }];
       const spatialRules = [{
         id: 'rule-1', name: 'Racks apart', kind: 'minClearance' as const, sourceClassId: 'rack',
         targetClassId: 'rack', distanceMm: 1500, severity: 'error' as const,
@@ -243,7 +243,7 @@ describe('MetamodelService', () => {
         id: 'pkg-uuid-1', name: 'Ecore', nsURI: 'http://ecore', nsPrefix: 'ecore', classes: [],
         userId: 'user-uuid-1', projectId: null, createdAt: new Date(), updatedAt: new Date(),
       });
-      const classes = [{ id: 'rack', name: 'Rack', eClass: '', abstract: false, superTypes: [], attributes: [], references: [] }];
+      const classes = [{ id: 'rack', name: 'Rack', eClass: '', abstract: false, placement: '3d' as const, superTypes: [], attributes: [], references: [] }];
       const base = { id: 'mm-uuid-1', name: 'TestMetamodel', uri: 'http://example.com/mm', prefix: 'tm', conformsTo: 'pkg-uuid-1', classes };
 
       await expect(metamodelService.create({
@@ -339,7 +339,7 @@ describe('MetamodelService', () => {
       sharingServiceMock.checkAccess.mockResolvedValue({ hasAccess: true, isOwner: true });
       prismaMock.metamodel.findUnique.mockResolvedValue({
         ...mockMetamodelRow,
-        classes: [{ id: 'rack', name: 'Rack', abstract: false, superTypes: [], attributes: [], references: [] }],
+        classes: [{ id: 'rack', name: 'Rack', abstract: false, placement: '3d', superTypes: [], attributes: [], references: [] }],
       } as any);
       const spatialRules = [{
         id: 'rule-1', name: 'Racks apart', kind: 'noOverlap' as const, sourceClassId: 'rack',
@@ -361,7 +361,7 @@ describe('MetamodelService', () => {
 
     it('rejects a classes-only update that would leave a stored spatial rule dangling', async () => {
       sharingServiceMock.checkAccess.mockResolvedValue({ hasAccess: true, isOwner: true });
-      const rack = { id: 'rack', name: 'Rack', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [] };
+      const rack = { id: 'rack', name: 'Rack', eClass: 'EClass', abstract: false, placement: '3d' as const, superTypes: [], attributes: [], references: [] };
       const zone = { ...rack, id: 'zone', name: 'Zone' };
       prismaMock.metamodel.findUnique.mockResolvedValue({
         ...mockMetamodelRow,
@@ -545,6 +545,37 @@ describe('MetamodelService', () => {
           'MODELER'
         )
       ).rejects.toThrow(ApiError);
+    });
+  });
+
+  describe('updateClass', () => {
+    const rack = { id: 'rack', name: 'Rack', eClass: 'EClass', abstract: false, placement: '3d', superTypes: [], attributes: [], references: [] };
+
+    beforeEach(() => {
+      sharingServiceMock.checkAccess.mockResolvedValue({ hasAccess: true, isOwner: true });
+      prismaMock.metamodel.findFirst.mockResolvedValue({
+        ...mockMetamodelRow,
+        classes: [rack],
+        spatialRules: [{ id: 'rule-1', name: 'Racks apart', kind: 'noOverlap', sourceClassId: 'rack', targetClassId: 'rack', severity: 'error' }],
+      } as any);
+    });
+
+    it('stores a valid placement', async () => {
+      prismaMock.metamodel.update.mockResolvedValue({ ...mockMetamodelRow, classes: [{ ...rack, placement: '2d' }] } as any);
+
+      await metamodelService.updateClass('mm-uuid-1', 'rack', { placement: '2d' }, 'user-uuid-1', 'DSL_DESIGNER');
+
+      expect(prismaMock.metamodel.update).toHaveBeenCalledWith(expect.objectContaining({
+        data: { classes: [{ ...rack, placement: '2d' }] },
+      }));
+    });
+
+    it('rejects an unknown placement and placement None on a class that a spatial rule names', async () => {
+      await expect(metamodelService.updateClass('mm-uuid-1', 'rack', { placement: 'flat' as any }, 'user-uuid-1', 'DSL_DESIGNER'))
+        .rejects.toThrow('class.placement must be none, 2d or 3d');
+      await expect(metamodelService.updateClass('mm-uuid-1', 'rack', { placement: 'none' }, 'user-uuid-1', 'DSL_DESIGNER'))
+        .rejects.toThrow('spatialRules[0].sourceClassId references metaclass Rack, which has placement None');
+      expect(prismaMock.metamodel.update).not.toHaveBeenCalled();
     });
   });
 

@@ -31,6 +31,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { Metamodel, SpatialRule, SpatialRuleKind, WalkwayReachabilityClasses } from '../../models/types';
 import { metamodelService } from '../../services/metamodel';
 import {
+  isPlaced,
+  placementLookup,
   SPATIAL_RULE_KINDS,
   spatialRuleRequiresDistance,
   spatialRuleUsesDistance,
@@ -153,6 +155,8 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
   onUpdateMetamodel,
 }) => {
   const rules = metamodel.spatialRules || [];
+  const placementOf = placementLookup(metamodel);
+  const placedClasses = metamodel.classes.filter(cls => isPlaced(placementOf(cls.id)));
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [draft, setDraft] = useState<RuleDraft>(emptyDraft);
@@ -243,13 +247,14 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
           size="small"
           startIcon={<AddIcon />}
           onClick={() => openDialog()}
-          disabled={readOnly || metamodel.classes.length === 0}
+          disabled={readOnly || placedClasses.length === 0}
         >
           Add Rule
         </Button>
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
         Rules over placed instances, checked with the other constraints when a model or view is validated.
+        A rule can name only classes with placement 2D or 3D.
       </Typography>
 
       {rules.length === 0 ? (
@@ -332,7 +337,7 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
               value={draft.sourceClassId}
               onChange={event => updateDraft({ sourceClassId: event.target.value })}
             >
-              {metamodel.classes.map(cls => (
+              {placedClasses.map(cls => (
                 <MenuItem key={cls.id} value={cls.id}>{cls.name}</MenuItem>
               ))}
             </Select>
@@ -346,7 +351,7 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
               value={draft.targetClassId}
               onChange={event => updateDraft({ targetClassId: event.target.value })}
             >
-              {metamodel.classes.map(cls => (
+              {placedClasses.map(cls => (
                 <MenuItem key={cls.id} value={cls.id}>{cls.name}</MenuItem>
               ))}
             </Select>
@@ -364,7 +369,7 @@ const SpatialRulesEditor: React.FC<SpatialRulesEditorProps> = ({
                   updateDraft({ walkwayClasses: { ...draft.walkwayClasses, [role]: typeof value === 'string' ? value.split(',') : value } });
                 }}
               >
-                {metamodel.classes.map(cls => (
+                {placedClasses.map(cls => (
                   <MenuItem key={cls.id} value={cls.id}>{cls.name}</MenuItem>
                 ))}
               </Select>

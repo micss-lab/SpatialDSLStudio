@@ -42,7 +42,8 @@ It uses the current model-based code generation context:
 - `WarehouseModel.WarehouseMAS`
 - `WarehouseModel["Mobile Robot Resource"]`
 - 3D placement fields: `X`, `Y`, `Z`, `BaseElevationMm`, `RZ`, `Length`,
-  `Width`, `Height`
+  `Width`, `Height`, for classes with placement 3D (see
+  [Placement fields](code-generation.md#placement-fields))
 - stable generated identifiers such as `opcNodeId`, `controlId`, `taskId`, and
   `productId`
 - `resolvedReferences.<referenceName>` target summaries (ID, name, class, and

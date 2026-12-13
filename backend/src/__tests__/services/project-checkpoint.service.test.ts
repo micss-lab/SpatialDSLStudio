@@ -159,7 +159,7 @@ describe('ProjectCheckpointService', () => {
     };
     let metamodelRow: any = {
       id: 'metamodel-1', name: 'Warehouse DSL', description: null, uri: 'urn:warehouse', prefix: 'wh',
-      eClass: null, classes: [{ id: 'rack', name: 'Rack' }], enums: [], constraints: [], spatialRules,
+      eClass: null, classes: [{ id: 'rack', name: 'Rack', placement: '3d' }], enums: [], constraints: [], spatialRules,
       conformsToId: 'package-1', userId, projectId,
     };
     prismaMock.ePackage.findMany.mockResolvedValue([packageRow] as any);

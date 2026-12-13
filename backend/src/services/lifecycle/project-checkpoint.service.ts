@@ -14,6 +14,7 @@ import {
   ProjectCheckpointRestorePreview,
   ProjectCheckpointRestoreResult,
 } from '../../../../shared/types';
+import { migrateMetamodelPlacement } from '../../../../shared/placement';
 import { artifactDependencies, DependencyTargets, missingTarget } from './artifact-dependencies';
 import { contentHash } from './canonical';
 import { ArtifactWrite, artifactsForFork } from './checkpoint-fork';
@@ -59,6 +60,39 @@ function assembleManifest(
   });
   const base = { schemaVersion: 1 as const, projectId, project, artifacts: ordered };
   return { ...base, contentHash: contentHash(base) };
+}
+
+/**
+ * A checkpoint taken before the Placement setting has metaclasses without it.
+ * They get the placement that the database migration and the imports give
+ * them, from the models and viewpoints of the same checkpoint.
+ */
+function withMetaclassPlacement(manifest: ProjectArtifactManifest): ProjectArtifactManifest {
+  const ofType = (type: ProjectArtifactType) => manifest.artifacts.filter(artifact => artifact.type === type);
+  let changed = false;
+  const artifacts = manifest.artifacts.map(artifact => {
+    if (artifact.type !== 'metamodel' || !Array.isArray(artifact.data.classes)) return artifact;
+    const migrated = migrateMetamodelPlacement(
+      { classes: artifact.data.classes, spatialRules: artifact.data.spatialRules },
+      {
+        models: ofType('model')
+          .filter(model => model.data.conformsToId === artifact.id)
+          .map(model => ({ elements: model.data.elements })),
+        viewpoints: ofType('viewpoint')
+          .filter(viewpoint => viewpoint.data.metamodelId === artifact.id)
+          .map(viewpoint => ({
+            sharedConcreteSyntaxByMetaClassId: viewpoint.data.sharedConcreteSyntax,
+            representationDescriptions: viewpoint.data.representationDescriptions,
+          })),
+      }
+    );
+    if (migrated.classes === artifact.data.classes) return artifact;
+    changed = true;
+    const { contentHash: _previous, ...input } = artifact;
+    const upgraded = { ...input, data: { ...input.data, classes: migrated.classes } };
+    return { ...upgraded, contentHash: contentHash(upgraded) };
+  });
+  return changed ? assembleManifest(manifest.projectId, manifest.project, artifacts) : manifest;
 }
 
 const checkpointFromRow = (row: any, includeManifest = false): ProjectCheckpoint => ({
@@ -486,13 +520,16 @@ class ProjectCheckpointService {
   }
 
   async previewRestore(projectId: string, checkpointId: string): Promise<ProjectCheckpointRestorePreview> {
-    const { manifest } = await this.getVerifiedCheckpoint(projectId, checkpointId);
+    const { checkpoint, manifest: stored } = await this.getVerifiedCheckpoint(projectId, checkpointId);
+    const manifest = withMetaclassPlacement(stored);
     const current = await prisma.$transaction(
       tx => this.buildManifest(projectId, tx),
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 30000 }
     );
     return {
-      diff: this.diffManifests(current, manifest),
+      // The diff shows what a restore writes. Its toHash stays the checkpoint
+      // hash, because the restore request confirms the checkpoint with it.
+      diff: { ...this.diffManifests(current, manifest), toHash: checkpoint.contentHash },
       currentProject: current.project,
       targetProject: manifest.project,
     };
@@ -508,7 +545,7 @@ class ProjectCheckpointService {
     const targetName = name.trim();
     if (!targetName) throw new ApiError(400, 'Project name is required');
     const { checkpoint, manifest } = await this.getVerifiedCheckpoint(projectId, checkpointId, confirmContentHash);
-    const artifacts = groupArtifacts(artifactsForFork(manifest.artifacts, userId));
+    const artifacts = groupArtifacts(artifactsForFork(withMetaclassPlacement(manifest).artifacts, userId));
 
     return prisma.$transaction(async tx => {
       const project = await tx.studioProject.create({
@@ -556,7 +593,9 @@ class ProjectCheckpointService {
     confirmContentHash: string,
     recovery?: { expectedCurrentHash: string; userId: string }
   ): Promise<{ manifest: ProjectArtifactManifest; recoveryCheckpoint?: ProjectCheckpoint }> {
-    const { checkpoint, manifest } = await this.getVerifiedCheckpoint(projectId, checkpointId, confirmContentHash);
+    const verified = await this.getVerifiedCheckpoint(projectId, checkpointId, confirmContentHash);
+    const { checkpoint } = verified;
+    const manifest = withMetaclassPlacement(verified.manifest);
 
     try {
       return await prisma.$transaction(async tx => {
@@ -577,7 +616,7 @@ class ProjectCheckpointService {
 
         await this.writeRestoredGraph(tx, manifest);
         const restored = await this.buildManifest(projectId, tx);
-        if (restored.contentHash !== checkpoint.contentHash) {
+        if (restored.contentHash !== manifest.contentHash) {
           throw new ApiError(409, 'The restored graph did not match the checkpoint. The restore was rolled back.');
         }
         await this.setWorkspaceCheckpoint(tx, projectId, checkpoint.id);

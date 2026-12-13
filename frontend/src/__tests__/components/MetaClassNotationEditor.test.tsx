@@ -9,7 +9,7 @@ jest.mock('../../services/metamodel', () => ({
   metamodelService: { updateMetaClass: jest.fn(), getMetamodelById: jest.fn() },
 }));
 
-const robot = { id: 'robot', name: 'MobileRobot', attributes: [], references: [], concreteSyntax: { three_d: { fallbackShape: 'box' } } } as any;
+const robot = { id: 'robot', name: 'MobileRobot', placement: '3d', attributes: [], references: [], concreteSyntax: { three_d: { fallbackShape: 'box' } } } as any;
 const metamodel = { id: 'warehouse', name: 'Warehouse', classes: [robot] } as any;
 
 const renderEditor = (selectedClass = robot) => render(
@@ -61,5 +61,33 @@ describe('MetaClassNotationEditor 3D model upload', () => {
     expect(metamodelService.updateMetaClass).toHaveBeenCalledWith('warehouse', 'robot', {
       concreteSyntax: { three_d: { modelFileId: undefined } },
     });
+  });
+});
+
+describe('MetaClassNotationEditor 3D section', () => {
+  it('shows 3D notation only for classes with placement 3D', () => {
+    const task = { id: 'task', name: 'Task', attributes: [], references: [] } as any;
+    const flat = { id: 'mark', name: 'FloorMark', placement: '2d', attributes: [], references: [] } as any;
+    const withOthers = { ...metamodel, classes: [robot, task, flat] };
+    const renderFor = (selectedClass: any) => render(
+      <MetaClassNotationEditor
+        metamodel={withOthers}
+        selectedClass={selectedClass}
+        selectedReference={null}
+        readOnly={false}
+        onUpdateMetamodel={jest.fn()}
+        onUpdateSelectedClass={jest.fn()}
+        onUpdateSelectedReference={jest.fn()}
+      />
+    );
+
+    const { unmount } = renderFor(robot);
+    expect(screen.getByText('Upload GLB')).toBeInTheDocument();
+    expect(screen.queryByTestId('three-d-notation-hidden')).not.toBeInTheDocument();
+    unmount();
+
+    renderFor(flat);
+    expect(screen.queryByText('Upload GLB')).not.toBeInTheDocument();
+    expect(screen.getByTestId('three-d-notation-hidden')).toHaveTextContent('placement 3D');
   });
 });

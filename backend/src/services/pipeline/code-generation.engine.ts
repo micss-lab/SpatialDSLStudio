@@ -3,9 +3,11 @@ import Handlebars from 'handlebars';
 import {
   CodeGenerationResult,
   CodeGenerationTemplate,
+  MetaClassPlacement,
   Metamodel,
   Model,
   ModelElement,
+  ModelElementPresentation,
 } from '../../../../shared/types';
 import { ApiError } from '../../middleware';
 import { base64Encode } from '../../../../shared/packaging/bytes';
@@ -28,6 +30,8 @@ import {
 } from '../../../../shared/packaging/scene-assets';
 import { utf8Decode } from '../../../../shared/packaging/bytes';
 import { behaviourElements, robotBehaviours } from '../../../../shared/behaviour/behaviour-net';
+import { PlacementReadTracker } from '../../../../shared/packaging/placement-reads';
+import { elementPlacement, isPlaced, placementLookup } from '../../../../shared/placement';
 import { contentHash } from '../lifecycle/canonical';
 import { modelLibraryService } from '../model-library.service';
 
@@ -57,24 +61,36 @@ const safeFilename = (value: string): string => {
   return normalized;
 };
 
-const elementContext = (element: ModelElement, className: string): Record<string, any> => {
-  const position = element.presentation?.position3D;
-  const size = element.presentation?.size3D;
-  return {
+const withoutPlacement = (presentation: ModelElementPresentation = {}): ModelElementPresentation => {
+  const layout = { ...presentation };
+  delete layout.position3D;
+  delete layout.size3D;
+  delete layout.rotationZ;
+  return layout;
+};
+
+/** Placement fields are present only for elements of classes with placement 2D or 3D. */
+const elementContext = (element: ModelElement, className: string, placement: MetaClassPlacement): Record<string, any> => {
+  const context: Record<string, any> = {
     id: element.id,
     modelElementId: element.modelElementId,
     metaClassName: className,
     name: element.name || element.style?.name || element.id,
     ...element.style,
     references: element.references || {},
-    presentation: element.presentation || {},
-    X: position?.x,
-    Y: position?.y,
-    Z: position?.z,
-    RZ: element.presentation?.rotationZ,
-    Length: size?.widthMm,
-    Width: size?.heightMm,
-    Height: size?.depthMm,
+    presentation: isPlaced(placement) ? element.presentation || {} : withoutPlacement(element.presentation),
+  };
+  if (!isPlaced(placement)) return context;
+  const { position3D, size3D, rotationZ } = elementPlacement(element, placement);
+  return {
+    ...context,
+    X: position3D?.x,
+    Y: position3D?.y,
+    Z: position3D?.z,
+    RZ: rotationZ,
+    Length: size3D?.widthMm,
+    Width: size3D?.heightMm,
+    Height: placement === '2d' ? 0 : size3D?.depthMm,
   };
 };
 
@@ -151,25 +167,37 @@ export class CodeGenerationEngine {
 
   private sceneElementInputs(model: Model, metamodel: Metamodel): SceneElementInput[] {
     const classById = new Map(metamodel.classes.map(metaClass => [metaClass.id, metaClass]));
+    const placementOf = placementLookup(metamodel);
     return model.elements.map(element => ({
       id: element.id,
       name: element.name || element.style?.name || element.id,
       className: classById.get(element.modelElementId)?.name || element.modelElementId,
-      placed: Boolean(element.presentation?.position3D),
+      placed: isPlaced(placementOf(element.modelElementId)) && Boolean(element.presentation?.position3D),
       modelFileId: elementModelFileId(element),
       classModelFileId: classModelFileId(metamodel.classes, element.modelElementId),
       attributes: element.style || {},
     }));
   }
 
-  buildContext(model: Model, metamodel: Metamodel, plan = this.planSceneAssets(model, metamodel)): Record<string, any> {
+  buildContext(
+    model: Model,
+    metamodel: Metamodel,
+    plan = this.planSceneAssets(model, metamodel),
+    placementReads?: PlacementReadTracker
+  ): Record<string, any> {
     const classById = new Map(metamodel.classes.map(metaClass => [metaClass.id, metaClass]));
+    const placementOf = placementLookup(metamodel);
+    const placedIds = new Set<string>();
     const elements = [...model.elements]
       .sort((left, right) => left.id.localeCompare(right.id))
-      .map((element): Record<string, any> => ({
-        ...elementContext(element, classById.get(element.modelElementId)?.name || element.modelElementId),
-        sceneAsset: plan.assets.get(element.id),
-      }));
+      .map((element): Record<string, any> => {
+        const className = classById.get(element.modelElementId)?.name || element.modelElementId;
+        const placement = placementOf(element.modelElementId);
+        const context = { ...elementContext(element, className, placement), sceneAsset: plan.assets.get(element.id) };
+        if (!isPlaced(placement)) placementReads?.watch(context, className);
+        else if (element.presentation?.position3D) placedIds.add(element.id);
+        return context;
+      });
     // Like the browser generator, expose reference targets by name so
     // templates do not need hard-coded element IDs.
     const contextById = new Map(elements.map(element => [element.id, element]));
@@ -198,7 +226,7 @@ export class CodeGenerationEngine {
     elements.forEach(element => {
       (byClassId[element.modelElementId] ||= []).push(element);
       (byClassName[element.metaClassName] ||= []).push(element);
-      if (element.presentation?.position3D) (placedByClassName[element.metaClassName] ||= []).push(element);
+      if (placedIds.has(element.id)) (placedByClassName[element.metaClassName] ||= []).push(element);
     });
     const countByClassId = Object.fromEntries(Object.entries(byClassId).map(([key, value]) => [key, value.length]));
     const countByClassName = Object.fromEntries(Object.entries(byClassName).map(([key, value]) => [key, value.length]));
@@ -237,7 +265,9 @@ export class CodeGenerationEngine {
     const engine = this.createHandlebars();
     const uploads = await readSceneUploads(this.sceneElementInputs(model, metamodel), options.readUploadedModel);
     const plan = this.planSceneAssets(model, metamodel, options.assets, { readableUploads: new Set(uploads.keys()) });
-    const context = this.buildContext(model, metamodel, plan);
+    const placementReads = new PlacementReadTracker();
+    const context = this.buildContext(model, metamodel, plan, placementReads);
+    const templateWarnings: string[] = [];
     const filenames = new Set<string>();
     const claim = (filename: string): string => {
       if (filenames.has(filename)) throw new ApiError(409, `Multiple templates generate ${filename}`);
@@ -249,8 +279,12 @@ export class CodeGenerationEngine {
         throw new ApiError(409, `Template ${template.name} targets a different metamodel`);
       }
       const templateContext = { ...context, settings: template.settings || {} };
-      const content = engine.compile(template.templateContent, { noEscape: true })(templateContext);
-      const filename = claim(safeFilename(engine.compile(template.outputPattern, { noEscape: true })(templateContext)));
+      const { value: [content, outputName], warnings } = placementReads.track(template.name, () => [
+        engine.compile(template.templateContent, { noEscape: true })(templateContext),
+        engine.compile(template.outputPattern, { noEscape: true })(templateContext),
+      ]);
+      templateWarnings.push(...warnings);
+      const filename = claim(safeFilename(outputName));
       return { template, filename, content };
     });
     const textFiles = Object.fromEntries(rendered.map(({ filename, content }) => [filename, content]));
@@ -303,7 +337,7 @@ export class CodeGenerationEngine {
         files.push({ filename: claim(file.path), content, ...(kind && { kind }), contentHash: contentHash({ filename: file.path, content }) });
       });
     }
-    return { files, warnings: [...plan.warnings, ...bundle.warnings], assets: plan.choices };
+    return { files, warnings: [...templateWarnings, ...plan.warnings, ...bundle.warnings], assets: plan.choices };
   }
 
   private readonly readModelLibraryFile: ReadModelLibraryFile = async relativePath => (

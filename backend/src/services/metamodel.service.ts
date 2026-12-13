@@ -15,25 +15,27 @@ import { sharingService } from './sharing.service';
 import { canPerformOperation } from '../middleware/permissions';
 import { validateConcreteSyntaxVerticalPlacement } from '../../../shared/spatial';
 import { spatialRuleClassIds, validateSpatialRules } from '../../../shared/spatial-rules';
+import { validateMetaClassPlacement } from '../../../shared/placement';
 
 // Extended metamodel type with permission info
 export interface MetamodelWithPermission extends Metamodel, ResourceWithPermission {}
 
 class MetamodelService {
-  private assertValidClassVerticalPlacement(metaClass: unknown, path: string): void {
+  private assertValidClass(metaClass: unknown, path: string): void {
     if (!metaClass || typeof metaClass !== 'object' || Array.isArray(metaClass)) return;
-    const concreteSyntax = (metaClass as Record<string, unknown>).concreteSyntax;
-    if (concreteSyntax === undefined) return;
-
-    const errors = validateConcreteSyntaxVerticalPlacement(concreteSyntax, `${path}.concreteSyntax`);
+    const { concreteSyntax, placement } = metaClass as Record<string, unknown>;
+    const errors = [
+      ...validateMetaClassPlacement(placement, `${path}.placement`),
+      ...(concreteSyntax === undefined
+        ? []
+        : validateConcreteSyntaxVerticalPlacement(concreteSyntax, `${path}.concreteSyntax`)),
+    ];
     if (errors.length > 0) throw new ApiError(400, errors[0]);
   }
 
-  private assertValidClassesVerticalPlacement(classes: unknown, path = 'classes'): void {
+  private assertValidClasses(classes: unknown, path = 'classes'): void {
     if (!Array.isArray(classes)) return;
-    classes.forEach((metaClass, index) => (
-      this.assertValidClassVerticalPlacement(metaClass, `${path}[${index}]`)
-    ));
+    classes.forEach((metaClass, index) => this.assertValidClass(metaClass, `${path}[${index}]`));
   }
 
   /** Spatial rules must be well formed and reference classes of the same metamodel. */
@@ -162,7 +164,7 @@ class MetamodelService {
       throw new ApiError(400, 'Referenced meta-metamodel (conformsTo) not found');
     }
 
-    this.assertValidClassesVerticalPlacement(data.classes || []);
+    this.assertValidClasses(data.classes || []);
     if (data.spatialRules !== undefined) {
       this.assertValidSpatialRules(data.spatialRules, data.classes || []);
     }
@@ -211,7 +213,7 @@ class MetamodelService {
     }
 
     if (data.classes !== undefined) {
-      this.assertValidClassesVerticalPlacement(data.classes);
+      this.assertValidClasses(data.classes);
     }
     if (data.spatialRules !== undefined || data.classes !== undefined) {
       // Check the rules that will be stored against the classes that will be stored, so a
@@ -318,7 +320,7 @@ class MetamodelService {
       throw new ApiError(400, 'Class with this ID already exists');
     }
 
-    this.assertValidClassVerticalPlacement(metaClass, 'class');
+    this.assertValidClass(metaClass, 'class');
 
     classes.push(metaClass);
 
@@ -364,8 +366,11 @@ class MetamodelService {
     }
 
     const updatedClass = { ...classes[classIndex], ...updates };
-    this.assertValidClassVerticalPlacement(updatedClass, 'class');
+    this.assertValidClass(updatedClass, 'class');
     classes[classIndex] = updatedClass;
+    if ('placement' in updates || 'superTypes' in updates) {
+      this.assertValidSpatialRules(metamodel.spatialRules ?? [], classes);
+    }
 
     const updated = await prisma.metamodel.update({
       where: { id: metamodelId },

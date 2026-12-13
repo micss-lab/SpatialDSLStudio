@@ -133,6 +133,12 @@ export interface SpatialRule {
   enabled?: boolean;
 }
 
+/**
+ * Whether elements of a class have a place in the world. A missing value
+ * means none; a subclass without its own value takes it from its supertypes.
+ */
+export type MetaClassPlacement = 'none' | '2d' | '3d';
+
 export interface MetaClass extends MetamodelElement {
   abstract: boolean;
   superTypes: string[]; // IDs of parent metaclasses
@@ -141,6 +147,7 @@ export interface MetaClass extends MetamodelElement {
   position?: { x: number, y: number }; // For visual editor positioning
   constraints?: Constraint[]; // Both OCL and JavaScript constraints for this metaclass
   concreteSyntax?: ConcreteSyntax;
+  placement?: MetaClassPlacement;
 }
 
 export interface MetaEnumLiteral {

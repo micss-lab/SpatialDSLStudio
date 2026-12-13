@@ -25,6 +25,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ConstraintTypeSelector from '../../ConstraintTypeSelector';
 import MetaClassNotationEditor from '../../MetaClassNotationEditor';
+import MetaClassPlacementEditor from '../../MetaClassPlacementEditor';
 import SpatialRulesEditor from '../../SpatialRulesEditor';
 import { metamodelService } from '../../../../services/metamodel';
 import { MetaClass, Metamodel } from '../../../../models/types';
@@ -216,6 +217,20 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
               }
               label="Abstract Class"
               sx={{ mb: 1 }}
+            />
+
+            <MetaClassPlacementEditor
+              metamodel={metamodel}
+              metaClass={selectedClass}
+              readOnly={readOnly}
+              onChange={(placement) => {
+                if (!metamodelService.updateMetaClass(metamodel.id, selectedClass.id, { placement })) return;
+                const updatedMetamodel = metamodelService.getMetamodelById(metamodel.id);
+                if (!updatedMetamodel) return;
+                onUpdateMetamodel(updatedMetamodel);
+                const updatedClass = updatedMetamodel.classes.find((c: MetaClass) => c.id === selectedClass.id);
+                if (updatedClass) onUpdateSelectedClass(updatedClass);
+              }}
             />
             
             <Divider sx={{ my: 1 }} />
