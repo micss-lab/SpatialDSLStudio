@@ -185,6 +185,7 @@
       "name": "MobileRobot",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [],
       "attributes": [
         {
@@ -358,6 +359,7 @@
       "name": "Conveyor",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [
         "10000000-0000-4000-8000-00000000010d"
       ],
@@ -400,6 +402,7 @@
       "name": "OutputLocation",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [],
       "attributes": [
         {
@@ -432,6 +435,7 @@
       "name": "ChargingStation",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [
         "10000000-0000-4000-8000-00000000010d"
       ],
@@ -466,6 +470,7 @@
       "name": "PathwayArea",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [],
       "attributes": [
         {
@@ -719,6 +724,7 @@
       "name": "StorageRack",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [
         "10000000-0000-4000-8000-00000000010d"
       ],
@@ -766,6 +772,7 @@
       "name": "Dock",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [
         "10000000-0000-4000-8000-00000000010d"
       ],
@@ -804,6 +811,7 @@
       "name": "InspectionDrone",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [],
       "attributes": [
         {
@@ -894,6 +902,7 @@
       "name": "FixedEquipment",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": true,
+      "placement": "3d",
       "superTypes": [],
       "attributes": [],
       "references": [],
@@ -907,6 +916,7 @@
       "name": "NoGoArea",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "3d",
       "superTypes": [],
       "attributes": [
         {

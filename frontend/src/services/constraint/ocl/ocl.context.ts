@@ -3,8 +3,10 @@ import {
   ModelElement,
   Metamodel
 } from '../../../models/types';
+import { resolvePlacement } from '../../spatial';
 import {
   spatialContextFields,
+  withoutPlacementFields,
   boundsOf,
   bounds3DOf,
   overlaps,
@@ -32,9 +34,8 @@ export function prepareContextForOCL(
   // Placement data from element.presentation is canonical and takes precedence
   // over any unmigrated legacy spatial keys in style.
   const context: any = {
-    ...element.style,
-    ...element.presentation,
-    ...spatialContextFields(element),
+    ...withoutPlacementFields({ ...element.style, ...element.presentation }),
+    ...spatialContextFields(element, resolvePlacement(metamodel, element.modelElementId)),
     id: element.id,
     _type: metaClass.name, // Used by the typeDeterminer function
     spatial: {

@@ -15,7 +15,7 @@ import {
 import { MetaClass, MetaReference, Metamodel } from '../../models/types';
 import { fileStorageService } from '../../services/core';
 import { metamodelService } from '../../services/metamodel';
-import { validateConcreteSyntaxVerticalPlacement } from '../../services/spatial';
+import { resolvePlacement, validateConcreteSyntaxVerticalPlacement } from '../../services/spatial';
 import ColorSwatchField from '../common/ColorSwatchField';
 
 interface MetaClassNotationEditorProps {
@@ -255,6 +255,11 @@ export const MetaClassNotationEditor: React.FC<MetaClassNotationEditorProps> = (
         </Stack>
         <Divider />
         <Typography variant="subtitle2">3D</Typography>
+        {selectedClass && resolvePlacement(metamodel, selectedClass.id) !== '3d' ? (
+          <Typography variant="caption" color="text.secondary" data-testid="three-d-notation-hidden">
+            3D notation is for classes with placement 3D. Set the placement in the Properties tab.
+          </Typography>
+        ) : (<>
         <TextField label="Model URL" size="small" value={threeD.modelUrl || ''} disabled={readOnly} onChange={(event) => updateClassNotation('three_d', 'modelUrl', event.target.value || undefined)} />
         <Typography variant="caption" color="text.secondary">
           A .glb uploaded for the class draws it in 3D views and in generated scenes, before the generator configuration&apos;s 3D assets.
@@ -324,6 +329,7 @@ export const MetaClassNotationEditor: React.FC<MetaClassNotationEditorProps> = (
             <TextField label="Step" type="number" size="small" value={threeD.verticalPlacement.stepMm ?? 100} disabled={readOnly} error={verticalPlacementError.includes('stepMm')} inputProps={{ min: Number.MIN_VALUE }} onChange={(event) => updateClassNestedNotation('three_d', 'verticalPlacement', { stepMm: Number(event.target.value) })} />
           </Stack>
         )}
+        </>)}
       </Stack>
     </Box>
   );

@@ -12,6 +12,7 @@ import { CodeGenerationProject, Metamodel, Model } from '../shared/types';
 import type { GeneratedFile } from '../backend/src/services/pipeline/code-generation.engine';
 import { codeGenerationEngine } from '../backend/src/services/pipeline/code-generation.engine';
 import { contentHash } from '../backend/src/services/lifecycle/canonical';
+import { migrateMetamodelPlacement } from '../shared/placement';
 import {
   GeneratedFileTrace, ObservationLog, TwinReport, analyzeRun, readObservationLog, renderReport, shortHash,
 } from './lib/twin';
@@ -204,9 +205,11 @@ async function readBundleInputs(args: {
   bundle: string; model: string; metamodel: string; configuration?: string; scene?: string; layout?: string;
 }, observations: ObservationLog): Promise<AnalysisInputs> {
   const model = readJson<Model>(args.model);
-  const metamodel = readJson<Metamodel>(args.metamodel);
+  const exported = readJson<Metamodel>(args.metamodel);
   if (!model?.id || !Array.isArray(model.elements)) throw new Error('Choose a model JSON export from Studio for --model.');
-  if (!metamodel?.id || !Array.isArray(metamodel.classes)) throw new Error('Choose a metamodel JSON export from Studio for --metamodel.');
+  if (!exported?.id || !Array.isArray(exported.classes)) throw new Error('Choose a metamodel JSON export from Studio for --metamodel.');
+  // An export from before the Placement setting gets it as an import in Studio would.
+  const metamodel = migrateMetamodelPlacement(exported, { models: [model] });
   if ((model.conformsTo || model.metamodelId) !== metamodel.id) {
     throw new Error(`Model "${model.name}" does not conform to metamodel "${metamodel.name}".`);
   }

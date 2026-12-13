@@ -1,7 +1,7 @@
-import { ModelElement } from '../../models/types';
+import { MetaClassPlacement, ModelElement } from '../../models/types';
 import {
   elementBox,
-  normalizePosition3D,
+  elementPlacement,
   planEnvelope,
   planGap,
   planOverlap,
@@ -9,27 +9,33 @@ import {
   volumeOverlap,
 } from '../spatial';
 
+const PLACEMENT_FIELD_NAMES = ['position3D', 'size3D', 'rotationZ'];
+
 /**
  * Spatial presentation fields exposed to constraint evaluation contexts.
  *
  * Placement is persisted on element.presentation, not element.style
  * (diagram.service strips spatial keys from style updates), so without
  * this, JS/OCL constraints could never read position, size, or rotation.
- * Constraint contexts spread these fields after semantic style data so the
- * canonical presentation record remains authoritative over any unmigrated
- * legacy `style.position3D` value.
+ * The layout fields (position2D, size2D) are there for every element. The
+ * placement fields (position3D, size3D, rotationZ) are there only when the
+ * element's class has placement 2D or 3D. Constraint contexts spread these
+ * fields after `withoutPlacementFields` of the semantic style data, so an
+ * unmigrated legacy `style.position3D` value never shows.
  */
-export function spatialContextFields(element: ModelElement): Record<string, any> {
+export function spatialContextFields(element: ModelElement, placement: MetaClassPlacement): Record<string, any> {
   const presentation = element.presentation;
-  if (!presentation) return {};
-
   const fields: Record<string, any> = {};
-  if (presentation.position2D) fields.position2D = presentation.position2D;
-  if (presentation.position3D) fields.position3D = normalizePosition3D(presentation.position3D);
-  if (presentation.size2D) fields.size2D = presentation.size2D;
-  if (presentation.size3D) fields.size3D = presentation.size3D;
-  if (typeof presentation.rotationZ === 'number') fields.rotationZ = presentation.rotationZ;
-  return fields;
+  if (presentation?.position2D) fields.position2D = presentation.position2D;
+  if (presentation?.size2D) fields.size2D = presentation.size2D;
+  return { ...fields, ...elementPlacement(element, placement) };
+}
+
+/** A copy of `values` without the placement fields. */
+export function withoutPlacementFields(values: Record<string, any> = {}): Record<string, any> {
+  const copy = { ...values };
+  PLACEMENT_FIELD_NAMES.forEach(name => delete copy[name]);
+  return copy;
 }
 
 /**

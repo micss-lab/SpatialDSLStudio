@@ -7,9 +7,15 @@ import { migrateMetamodels } from './metamodel-migration.service';
 import { syncMetamodelToAPI, saveMetamodelToAPI, deleteMetamodelFromAPI } from './metamodel-api-sync.service';
 import {
   validateMetamodel,
-  validateMetamodelVerticalPlacementPolicies,
+  validateMetaClassSettings,
 } from './metamodel-validation.service';
-import { validateConcreteSyntaxVerticalPlacement, validateSpatialRules } from '../spatial';
+import {
+  PlacementEvidence,
+  migrateMetamodelPlacement,
+  validateConcreteSyntaxVerticalPlacement,
+  validateMetaClassPlacement,
+  validateSpatialRules,
+} from '../spatial';
 import { addMetaClass, updateMetaClass, deleteMetaClass } from './metaclass-crud.service';
 import { addMetaAttribute, updateMetaAttribute, deleteMetaAttribute } from './metaattribute-crud.service';
 import { 
@@ -163,11 +169,17 @@ class MetamodelService {
     return newMetamodel;
   }
 
-  importMetamodel(metamodelData: Metamodel): Metamodel {
-    if (!metamodelData.id || !metamodelData.name || !Array.isArray(metamodelData.classes)) {
+  /**
+   * Imports a metamodel JSON export. A file from before the Placement setting
+   * gets placement values from `evidence`, the local models and viewpoints of
+   * the metamodel, by the same rule as the database migration.
+   */
+  importMetamodel(importedData: Metamodel, evidence: PlacementEvidence = {}): Metamodel {
+    if (!importedData.id || !importedData.name || !Array.isArray(importedData.classes)) {
       throw new Error('Invalid metamodel format');
     }
-    const policyErrors = validateMetamodelVerticalPlacementPolicies(metamodelData);
+    const metamodelData = migrateMetamodelPlacement(importedData, evidence);
+    const policyErrors = validateMetaClassSettings(metamodelData);
     if (policyErrors.length > 0) throw new Error(policyErrors[0]);
     if (metamodelData.spatialRules !== undefined) {
       const ruleErrors = validateSpatialRules(metamodelData.spatialRules, metamodelData);
@@ -386,13 +398,13 @@ class MetamodelService {
     const currentClass = metamodel.classes.find(metaClass => metaClass.id === classId);
     if (!currentClass) return false;
     const nextClass = { ...currentClass, ...updates };
-    if (nextClass.concreteSyntax !== undefined) {
-      const policyErrors = validateConcreteSyntaxVerticalPlacement(
-        nextClass.concreteSyntax,
-        'class.concreteSyntax'
-      );
-      if (policyErrors.length > 0) throw new Error(policyErrors[0]);
-    }
+    const policyErrors = [
+      ...validateMetaClassPlacement(nextClass.placement, 'class.placement'),
+      ...(nextClass.concreteSyntax === undefined
+        ? []
+        : validateConcreteSyntaxVerticalPlacement(nextClass.concreteSyntax, 'class.concreteSyntax')),
+    ];
+    if (policyErrors.length > 0) throw new Error(policyErrors[0]);
 
     const result = updateMetaClass(metamodel, classId, updates);
 
@@ -491,7 +503,7 @@ class MetamodelService {
   updateMetamodel(id: string, updatedMetamodel: Metamodel): Metamodel | undefined {
     const index = this.metamodels.findIndex(m => m.id === id);
     if (index === -1) return undefined;
-    const policyErrors = validateMetamodelVerticalPlacementPolicies(updatedMetamodel);
+    const policyErrors = validateMetaClassSettings(updatedMetamodel);
     if (policyErrors.length > 0) throw new Error(policyErrors[0]);
     
     this.metamodels[index] = updatedMetamodel;

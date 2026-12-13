@@ -27,6 +27,7 @@ import {
 } from '../../models/types';
 import { viewpointService } from '../../services/viewpoint.service';
 import { getExecutableToolType } from '../../services/diagram/tool-definition.utils';
+import { isPlaced, placementLookup } from '../../services/spatial';
 
 export type DiagramPaletteDragItem =
   | { kind: 'existing-model-element'; modelElement: ModelElement }
@@ -40,6 +41,8 @@ interface DiagramPaletteProps {
   onAddAll: () => void;
   onToolActivate?: (tool: ToolDefinition) => void;
   activeToolId?: string;
+  /** Offers only elements and classes with placement 2D or 3D, as the 3D editor needs. */
+  placedOnly?: boolean;
 }
 
 const DiagramPalette: React.FC<DiagramPaletteProps> = ({
@@ -50,6 +53,7 @@ const DiagramPalette: React.FC<DiagramPaletteProps> = ({
   onAddAll,
   onToolActivate,
   activeToolId,
+  placedOnly = false,
 }) => {
   const navigate = useNavigate();
   const { project } = useProject();
@@ -95,9 +99,18 @@ const DiagramPalette: React.FC<DiagramPaletteProps> = ({
       isMetaClassCompatible(metaClassId, mapping.pinMetaClassIds)
     ));
   };
-  const remainingModelElements = model.elements.filter(element => !includedElementIds.has(element.id) && isVisible(element.modelElementId));
+  const placementOf = placementLookup(metamodel);
+  const hasPlacement = (metaClassId: string | undefined) => (
+    !placedOnly || (metaClassId !== undefined && isPlaced(placementOf(metaClassId)))
+  );
+  const unplacedElementCount = model.elements.filter(
+    element => !includedElementIds.has(element.id) && isVisible(element.modelElementId) && !hasPlacement(element.modelElementId)
+  ).length;
+  const remainingModelElements = model.elements.filter(element => (
+    !includedElementIds.has(element.id) && isVisible(element.modelElementId) && hasPlacement(element.modelElementId)
+  ));
   const creatableMetaClasses = metamodel.classes.filter(metaClass => (
-    isCreatable(metaClass) && !isMappedPinMetaClass(metaClass.id, representationDescription)
+    isCreatable(metaClass) && !isMappedPinMetaClass(metaClass.id, representationDescription) && hasPlacement(metaClass.id)
   ));
   const hiddenElementCount = model.elements.filter(
     element => !includedElementIds.has(element.id) && !isVisible(element.modelElementId)
@@ -107,7 +120,7 @@ const DiagramPalette: React.FC<DiagramPaletteProps> = ({
   const toolDefinitions = representationDescription?.toolDefinitions || [];
   const creationTools = toolDefinitions.filter(tool => {
     const type = getExecutableToolType(tool);
-    return type === 'create-node' || type === 'create-edge';
+    return type === 'create-edge' || (type === 'create-node' && hasPlacement(tool.metaClassId));
   });
   const interactionTools = toolDefinitions.filter(tool => {
     const type = getExecutableToolType(tool);
@@ -249,6 +262,11 @@ const DiagramPalette: React.FC<DiagramPaletteProps> = ({
             {hiddenElementCount > 0
               ? `All elements this view can show are already included. ${hiddenElementCount} other model element${hiddenElementCount === 1 ? ' is' : 's are'} hidden because ${descriptionName ? `the "${descriptionName}" view description` : "this view's description"} does not list ${hiddenElementCount === 1 ? 'its type' : 'their types'} as visible.`
               : 'All model elements are already included in this view.'}
+          </Typography>
+        )}
+        {unplacedElementCount > 0 && (
+          <Typography variant="caption" color="textSecondary" display="block" sx={{ pb: 1 }}>
+            {`${unplacedElementCount} model element${unplacedElementCount === 1 ? ' is' : 's are'} not in this list because ${unplacedElementCount === 1 ? 'its class has' : 'their classes have'} placement None. They show only in 2D mode.`}
           </Typography>
         )}
 

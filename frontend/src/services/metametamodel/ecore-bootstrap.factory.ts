@@ -114,6 +114,15 @@ export function buildEcorePackage(): EPackage {
     many: false
   });
 
+  eClass.attributes.push({
+    id: uuidv4(),
+    name: 'placement',
+    type: 'string',
+    defaultValue: 'none',
+    required: false,
+    many: false
+  });
+
   // Add references to EClass (for superTypes and attributes)
   eClass.references.push({
     id: uuidv4(),

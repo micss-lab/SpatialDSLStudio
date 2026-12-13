@@ -30,6 +30,7 @@ const metamodel: Metamodel = {
       name: 'Robot',
       eClass: '',
       abstract: false,
+      placement: '3d',
       superTypes: [],
       attributes: [
         { id: 'name-attribute', name: 'name', eClass: '', type: 'string', required: true, many: false },
@@ -49,6 +50,7 @@ const metamodel: Metamodel = {
       name: 'Station',
       eClass: '',
       abstract: false,
+      placement: '3d',
       superTypes: [],
       attributes: [],
       references: [],
@@ -183,6 +185,36 @@ describe('headless pipeline engines', () => {
       content: 'count=1;z=3',
     }));
     expect(first[0].contentHash).toMatch(/^sha256:/);
+  });
+
+  it('gives placement fields only to placed classes and warns when a template reads them on another class', async () => {
+    const mixed: Metamodel = {
+      ...metamodel,
+      classes: metamodel.classes.map(cls => (cls.id === 'station-class'
+        ? { ...cls, placement: 'none' as const }
+        : { ...cls, placement: '2d' as const })),
+    };
+    const fleet = model();
+    fleet.elements[1].presentation = { position3D: { x: 5, y: 6, z: 7 } };
+    const template = (templateContent: string) => [{
+      id: 'template-1',
+      name: 'Places',
+      language: 'json' as const,
+      targetMetamodelId: metamodel.id,
+      outputPattern: 'places.txt',
+      templateContent,
+    }];
+
+    const flat = await codeGenerationEngine.generateRun(fleet, mixed, template('{{#each Robot}}{{X}},{{Y}},{{Z}},{{Height}}{{/each}}'));
+    expect(flat.files[0].content).toBe('1000,2000,0,0');
+    expect(flat.warnings).toEqual([]);
+
+    const unplaced = await codeGenerationEngine.generateRun(fleet, mixed, template('{{#each Station}}[{{X}}|{{json this}}]{{/each}}'));
+    expect(unplaced.files[0].content).not.toMatch(/position3D|"X"/);
+    expect(unplaced.files[0].content.startsWith('[|')).toBe(true);
+    expect(unplaced.warnings).toEqual([
+      'Template Places reads X of Station elements. Station has placement None, so these values are empty.',
+    ]);
   });
 
   it('validates and generates the Smart Home example with room names and elevations', async () => {

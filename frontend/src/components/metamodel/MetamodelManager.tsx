@@ -12,6 +12,8 @@ import { Metamodel } from '../../models/types';
 import { metamodelService } from '../../services/metamodel';
 import VisualMetamodelEditor from './VisualMetamodelEditor';
 import { exportService, ecoreService } from '../../services/metamodel';
+import { modelService } from '../../services/model';
+import { viewpointService } from '../../services/viewpoint.service';
 import { ShareDialog, resolveOwnerEmail } from '../common';
 import { useAuth } from '../../contexts/AuthContext';
 import { useProject } from '../../contexts/ProjectContext';
@@ -163,7 +165,10 @@ const MetamodelManager: React.FC = () => {
       } else {
         // Import as JSON, preserving the metamodel ID and nested class/reference IDs.
         const metamodelData = JSON.parse(importData);
-        const importedMetamodel = metamodelService.importMetamodel(metamodelData);
+        const importedMetamodel = metamodelService.importMetamodel(metamodelData, {
+          models: modelService.getModelsByMetamodelId(metamodelData.id),
+          viewpoints: viewpointService.getCachedViewpoints(metamodelData.id),
+        });
         navigate(`/projects/${project.id}/metamodels/${importedMetamodel.id}`);
       }
       

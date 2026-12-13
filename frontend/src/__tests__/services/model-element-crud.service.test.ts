@@ -1,4 +1,4 @@
-import { Model } from '../../models/types';
+import { Metamodel, Model } from '../../models/types';
 import { ModelElementCrudService } from '../../services/model/model-element-crud.service';
 import { CodegenContextBuilderService } from '../../services/codegeneration/codegen-context-builder.service';
 
@@ -73,7 +73,11 @@ describe('ModelElementCrudService spatial presentation updates', () => {
       jest.fn()
     );
 
-    const context = contextBuilder.prepareSingleElementContext(model.elements[0]);
+    const metamodel = {
+      id: 'metamodel-1',
+      classes: [{ id: 'Conveyor', name: 'Conveyor', placement: '3d', superTypes: [], attributes: [], references: [] }],
+    } as unknown as Metamodel;
+    const context = contextBuilder.prepareSingleElementContext(model.elements[0], metamodel);
 
     expect(context.X).toBe(975);
     expect(context.Y).toBe(-440);
