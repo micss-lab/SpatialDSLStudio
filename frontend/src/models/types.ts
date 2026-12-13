@@ -195,7 +195,7 @@ export interface Metamodel extends MetamodelElement {
 }
 
 export interface ConcreteSyntax2D {
-  shape?: 'default' | 'square' | 'rectangle' | 'circle' | 'ellipse' | 'diamond' | 'triangle' | 'star' | 'cylinder' | 'sphere' | 'cone' | 'custom-image' | 'custom-3d-model';
+  shape?: 'default' | 'square' | 'rectangle' | 'rounded-rectangle' | 'circle' | 'ellipse' | 'diamond' | 'triangle' | 'star' | 'cylinder' | 'sphere' | 'cone' | 'custom-image' | 'custom-3d-model';
   fillColor?: string;
   strokeColor?: string;
   strokeWidth?: number;
@@ -207,6 +207,8 @@ export interface ConcreteSyntax2D {
   fontColor?: string;
   /** Where the node name is drawn; default 'below'. */
   labelPosition?: 'below' | 'inside' | 'hidden';
+  /** Node label template: `{name}` is the element name and `{Attribute}` an attribute value. Default `{name}`. */
+  labelFormat?: string;
   defaultSize?: { width: number; height: number };
 }
 
@@ -222,7 +224,8 @@ export interface ConcreteSyntax3D {
   modelFileId?: string;
   modelUrl?: string;
   modelSrc?: string;
-  fallbackShape?: 'box' | 'sphere' | 'cylinder';
+  /** 'none': the element is not drawn in 3D unless it has a 3D model. */
+  fallbackShape?: 'box' | 'sphere' | 'cylinder' | 'none';
   fallbackColor?: string;
   defaultSizeMm?: { widthMm: number; heightMm: number; depthMm: number };
   verticalPlacement?: VerticalPlacement3D;

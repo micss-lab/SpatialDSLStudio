@@ -76,6 +76,7 @@ const shapeOptions = [
   'default',
   'square',
   'rectangle',
+  'rounded-rectangle',
   'circle',
   'ellipse',
   'diamond',
@@ -88,7 +89,7 @@ const shapeOptions = [
   'custom-3d-model',
 ];
 const labelPositionOptions = ['below', 'inside', 'hidden'];
-const fallbackShapeOptions = ['box', 'sphere', 'cylinder'];
+const fallbackShapeOptions = ['box', 'sphere', 'cylinder', 'none'];
 const arrowOptions = ['none', 'open', 'filled', 'diamond'];
 const toolTypeOptions: Array<{ value: string; label: string; target: 'node' | 'edge' | 'none' }> = [
   { value: 'create-node', label: 'Create node', target: 'node' },
@@ -1755,6 +1756,7 @@ const RepresentationEditor: React.FC<RepresentationEditorProps> = ({
                     {labelPositionOptions.map(option => <MenuItem key={option} value={option}>{option}</MenuItem>)}
                   </Select>
                 </FormControl>
+                <TextField label="Label format" size="small" placeholder="{name}" value={classSyntax.two_d?.labelFormat || ''} disabled={readOnly} onChange={event => updateClass2D('labelFormat', event.target.value || undefined)} />
                 <Stack direction="row" spacing={1}>
                   <ColorSwatchField label="Fill" value={classSyntax.two_d?.fillColor || '#4287f5'} disabled={readOnly} onChange={value => updateClass2D('fillColor', value)} />
                   <ColorSwatchField label="Stroke" value={classSyntax.two_d?.strokeColor || '#000000'} disabled={readOnly} onChange={value => updateClass2D('strokeColor', value)} />

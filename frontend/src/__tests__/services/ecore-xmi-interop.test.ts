@@ -507,3 +507,56 @@ describe('Model XMI interop', () => {
       .toBe('sub-class');
   });
 });
+
+describe('Smart Warehouse behaviour classes', () => {
+  const BEHAVIOUR_CLASSES = ['StateMachine', 'State', 'StateTransition', 'PetriNet', 'Place', 'NetTransition', 'Arc'];
+  const warehouse = () => JSON.parse(readFixture('smart-warehouse-metamodel.json')) as Metamodel;
+  const features = (metamodel: Metamodel, className: string) => {
+    const metaClass = metamodel.classes.find(cls => cls.name === className)!;
+    const classNameOf = (id: string) => metamodel.classes.find(cls => cls.id === id)?.name;
+    return {
+      attributes: metaClass.attributes.map(attribute => [attribute.name, attribute.type]),
+      references: metaClass.references.map(reference => [
+        reference.name,
+        classNameOf(reference.target),
+        reference.containment,
+        reference.cardinality.lowerBound,
+        reference.cardinality.upperBound,
+      ]),
+    };
+  };
+
+  it('keeps the behaviour classes and the references to them through Ecore export and import', () => {
+    const source = warehouse();
+    mockMetamodelStore.set(source.id, source);
+
+    const result = ecoreService.importFromEcoreWithReport(ecoreService.metamodelToEcore(source.id)!);
+    const imported = mockGetMetamodelById(result.metamodelId!)!;
+
+    [...BEHAVIOUR_CLASSES, 'MobileRobot', 'WarehouseSystem'].forEach(className => {
+      expect([className, features(imported, className)]).toEqual([className, features(source, className)]);
+    });
+  });
+
+  it('keeps the starter behaviour elements through model XMI export and import', () => {
+    const metamodel = warehouse();
+    mockMetamodelStore.set(metamodel.id, metamodel);
+    const model = JSON.parse(readFixture('smart-warehouse-model.json')) as Model;
+    const counts = (elements: Model['elements']) => BEHAVIOUR_CLASSES.map(className => {
+      const classId = metamodel.classes.find(cls => cls.name === className)!.id;
+      return [className, elements.filter(element => element.modelElementId === classId).length];
+    });
+
+    const imported = modelXmiImportService.importModel(modelXmiExportService.exportModel(model)!.xml, 'Imported');
+    const importedCharger = imported.model!.elements.find(element => element.style.name === 'Charger free')!;
+
+    expect(counts(imported.model!.elements)).toEqual(counts(model.elements));
+    expect(counts(model.elements)).toEqual([
+      ['StateMachine', 1], ['State', 4], ['StateTransition', 6],
+      ['PetriNet', 1], ['Place', 5], ['NetTransition', 6], ['Arc', 15],
+    ]);
+    expect(importedCharger.style).toEqual(expect.objectContaining({ InitialTokens: 1, Capacity: 1 }));
+    expect(imported.model!.elements.find(element => element.id === importedCharger.references.charger)?.style.name)
+      .toBe('Idle Location');
+  });
+});

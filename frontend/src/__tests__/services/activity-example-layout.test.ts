@@ -6,7 +6,7 @@ import viewpointService from '../../services/viewpoint.service';
 import { concreteSyntaxResolver } from '../../services/diagram/concrete-syntax.resolver';
 import {
   Point2D,
-  formatEdgeLabel,
+  formatLabel,
   getEdgeEndpointPair,
   getPolylineMidpoint,
   getShapeGeometry,
@@ -118,7 +118,7 @@ const materialize = (view: Diagram) => {
     const points = [endpoints.source, ...bends, endpoints.target];
     const segments = points.slice(1).map((point, index) => [points[index], point] as Segment);
     const syntax = concreteSyntaxResolver.resolveEdge(edge, activityMetamodel, representation);
-    const label = formatEdgeLabel(syntax.labelFormat, edge.style?.name, edge.referenceAttributes);
+    const label = formatLabel(syntax.labelFormat, edge.style?.name, edge.referenceAttributes);
     return { edge, source, target, points, segments, label };
   });
   return { nodes, edges };

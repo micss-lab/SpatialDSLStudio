@@ -19,7 +19,6 @@ export function validateJSSyntax(expression: string): JSValidationResult {
     issues: []
   };
   
-  console.log('Validating JS syntax:', JSON.stringify(expression));
   
   try {
     // First try to parse the expression as a complex function body
@@ -37,7 +36,6 @@ export function validateJSSyntax(expression: string): JSValidationResult {
       // eslint-disable-next-line no-new-func
       new Function(functionBody);
     } catch (complexError) {
-      console.log('Complex validation failed, trying simple expression');
       // If that fails, try to parse it as a simple expression
       try {
         // eslint-disable-next-line no-new-func
@@ -63,8 +61,6 @@ export function validateJSSyntax(expression: string): JSValidationResult {
     });
   }
   
-  console.log('JS syntax validation result:', result.valid ? 'Valid' : 'Invalid', 
-              result.issues.length ? result.issues[0].message : '');
   return result;
 }
 
@@ -96,7 +92,6 @@ export function evaluateJSConstraint(
   }
   
   try {
-    console.log(`Evaluating constraint "${constraint.name}" on element ${element.id} (${element.modelElementId})`);
     
     // Prepare the element for JavaScript evaluation
     const context = prepareContextForJS(element, model, metamodel);
@@ -167,12 +162,6 @@ export function validateJSConstraints(
   metamodel: Metamodel, 
   issues: ValidationIssue[]
 ): void {
-  console.log('JSService.validateJSConstraints called', { 
-    modelServiceSet: !!context.modelService,
-    modelId: model?.id,
-    metamodelId: metamodel?.id,
-    currentIssuesCount: issues?.length
-  });
   
   if (!context.modelService) {
     console.error('Model service not set');

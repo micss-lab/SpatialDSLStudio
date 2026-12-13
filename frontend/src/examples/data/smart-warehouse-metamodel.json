@@ -172,6 +172,32 @@
           },
           "allowSelfReference": false,
           "attributes": []
+        },
+        {
+          "id": "ref-state-machines",
+          "name": "stateMachines",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000110",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-petri-nets",
+          "name": "petriNets",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000113",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
         }
       ],
       "constraints": [],
@@ -333,6 +359,32 @@
           },
           "allowSelfReference": true,
           "attributes": []
+        },
+        {
+          "id": "ref-mobile-robot-state-machine",
+          "name": "stateMachine",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000110",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-mobile-robot-petri-net",
+          "name": "petriNet",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000113",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
         }
       ],
       "constraints": [
@@ -345,6 +397,17 @@
           "description": "Mobile robots must retain at least 20 percent battery reserve.",
           "isValid": true,
           "severity": "warning",
+          "type": "javascript"
+        },
+        {
+          "id": "constraint-mobile-robot-one-behaviour",
+          "name": "One behaviour",
+          "contextClassName": "MobileRobot",
+          "contextClassId": "10000000-0000-4000-8000-000000000102",
+          "expression": "!(self.stateMachine && self.petriNet)",
+          "description": "A mobile robot follows a state machine or a Petri net, not both. A robot without one follows the default behaviour.",
+          "isValid": true,
+          "severity": "error",
           "type": "javascript"
         }
       ],
@@ -923,6 +986,687 @@
       "position": {
         "x": -90,
         "y": 630
+      }
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000110",
+      "name": "StateMachine",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "attr-state-machine-name",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "attr-state-machine-default",
+          "name": "DefaultForMobileRobots",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [
+        {
+          "id": "ref-state-machine-states",
+          "name": "states",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000111",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-state-machine-transitions",
+          "name": "transitions",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000112",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        }
+      ],
+      "constraints": [
+        {
+          "id": "constraint-state-machine-initial",
+          "name": "One initial state",
+          "contextClassName": "StateMachine",
+          "contextClassId": "10000000-0000-4000-8000-000000000110",
+          "expression": "(self.states || []).filter(state => (state.Initial === true || state.Initial === 'true')).length === 1",
+          "description": "A state machine has exactly one initial state. Each robot starts in it.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        },
+        {
+          "id": "constraint-state-machine-default",
+          "name": "One default behaviour",
+          "contextClassName": "StateMachine",
+          "contextClassId": "10000000-0000-4000-8000-000000000110",
+          "expression": "!(self.DefaultForMobileRobots === true || self.DefaultForMobileRobots === 'true') || model.elements.filter(element => (element.DefaultForMobileRobots === true || element.DefaultForMobileRobots === 'true')).length === 1",
+          "description": "Only one state machine or Petri net is the default behaviour. A mobile robot without its own behaviour follows the default behaviour.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        }
+      ],
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      },
+      "position": {
+        "x": 1300,
+        "y": 60
+      }
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000111",
+      "name": "State",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "attr-state-name",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "attr-state-initial",
+          "name": "Initial",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [],
+      "constraints": [],
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      },
+      "position": {
+        "x": 1620,
+        "y": -20
+      }
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000112",
+      "name": "StateTransition",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "attr-state-transition-name",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "attr-state-transition-guard",
+          "name": "Guard",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "many": false
+        },
+        {
+          "id": "attr-state-transition-action",
+          "name": "Action",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [
+        {
+          "id": "ref-state-transition-source",
+          "name": "source",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000111",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 1,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-state-transition-target",
+          "name": "target",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000111",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 1,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-state-transition-pickup",
+          "name": "pickup",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000103",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-state-transition-dropoff",
+          "name": "dropoff",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000104",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-state-transition-charger",
+          "name": "charger",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000105",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        }
+      ],
+      "constraints": [
+        {
+          "id": "constraint-state-transition-words",
+          "name": "Guard and action words",
+          "contextClassName": "StateTransition",
+          "contextClassId": "10000000-0000-4000-8000-000000000112",
+          "expression": "(!self.Guard || ['Arrived', 'BatteryLow', 'BatteryFull', 'HasProduct', 'NoProduct'].includes(self.Guard)) && (!self.Action || String(self.Action).split(',').every(action => ['GoToPickup', 'GoToDropoff', 'GoToCharger', 'Pick', 'Drop', 'Charge', 'Wait', 'GiveWay'].includes(action.trim())))",
+          "description": "Guard is empty (always true), Arrived (at the target), BatteryLow (BatteryLevel at or below LowBatteryThreshold), BatteryFull, HasProduct or NoProduct. Action is a list, separated by commas, of GoToPickup, GoToDropoff, GoToCharger, Pick, Drop, Charge, Wait and GiveWay. The robot does the actions in that order when the transition fires.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        },
+        {
+          "id": "constraint-state-transition-destination",
+          "name": "Destination fits the action",
+          "contextClassName": "StateTransition",
+          "contextClassId": "10000000-0000-4000-8000-000000000112",
+          "expression": "(!self.pickup || String(self.Action || '').includes('GoToPickup')) && (!self.dropoff || String(self.Action || '').includes('GoToDropoff')) && (!self.charger || String(self.Action || '').includes('GoToCharger'))",
+          "description": "A pickup, drop-off or charger is set only with the GoToPickup, GoToDropoff or GoToCharger action. Without one, the robot goes to the nearest pickup, drop-off or charger.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        }
+      ],
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      },
+      "position": {
+        "x": 1620,
+        "y": 180
+      }
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000113",
+      "name": "PetriNet",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "attr-petri-net-name",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "attr-petri-net-default",
+          "name": "DefaultForMobileRobots",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [
+        {
+          "id": "ref-petri-net-places",
+          "name": "places",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000114",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-petri-net-transitions",
+          "name": "transitions",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000115",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-petri-net-arcs",
+          "name": "arcs",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000116",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        }
+      ],
+      "constraints": [
+        {
+          "id": "constraint-petri-net-initial",
+          "name": "One start place",
+          "contextClassName": "PetriNet",
+          "contextClassId": "10000000-0000-4000-8000-000000000113",
+          "expression": "(self.places || []).filter(place => (place.Initial === true || place.Initial === 'true')).length === 1",
+          "description": "A Petri net has exactly one initial place. Each robot that follows the net is a token that starts in it.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        },
+        {
+          "id": "constraint-petri-net-default",
+          "name": "One default behaviour",
+          "contextClassName": "PetriNet",
+          "contextClassId": "10000000-0000-4000-8000-000000000113",
+          "expression": "!(self.DefaultForMobileRobots === true || self.DefaultForMobileRobots === 'true') || model.elements.filter(element => (element.DefaultForMobileRobots === true || element.DefaultForMobileRobots === 'true')).length === 1",
+          "description": "Only one state machine or Petri net is the default behaviour. A mobile robot without its own behaviour follows the default behaviour.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        }
+      ],
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      },
+      "position": {
+        "x": 1300,
+        "y": 460
+      }
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000114",
+      "name": "Place",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "attr-place-name",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "attr-place-initial",
+          "name": "Initial",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "many": false
+        },
+        {
+          "id": "attr-place-initial-tokens",
+          "name": "InitialTokens",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "number",
+          "defaultValue": 0,
+          "required": false,
+          "many": false
+        },
+        {
+          "id": "attr-place-capacity",
+          "name": "Capacity",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "number",
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [
+        {
+          "id": "ref-place-charger",
+          "name": "charger",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000105",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-place-walkway",
+          "name": "walkway",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000106",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        }
+      ],
+      "constraints": [
+        {
+          "id": "constraint-place-tokens",
+          "name": "Tokens and capacity",
+          "contextClassName": "Place",
+          "contextClassId": "10000000-0000-4000-8000-000000000114",
+          "expression": "Number.isInteger(Number(self.InitialTokens || 0)) && Number(self.InitialTokens || 0) >= 0 && (self.Capacity === undefined || self.Capacity === null || self.Capacity === '' || (Number.isInteger(Number(self.Capacity)) && Number(self.Capacity) >= 1 && Number(self.InitialTokens || 0) <= Number(self.Capacity))) && !(self.charger && self.walkway)",
+          "description": "InitialTokens is a whole number of 0 or more. These tokens are not robots, for example a free charger. Capacity is empty (no limit) or a whole number of 1 or more, and is not less than InitialTokens. A place stands for one charger or one walkway at most.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        }
+      ],
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      },
+      "position": {
+        "x": 1620,
+        "y": 380
+      }
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000115",
+      "name": "NetTransition",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "attr-net-transition-name",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "attr-net-transition-guard",
+          "name": "Guard",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "many": false
+        },
+        {
+          "id": "attr-net-transition-action",
+          "name": "Action",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [
+        {
+          "id": "ref-net-transition-pickup",
+          "name": "pickup",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000103",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-net-transition-dropoff",
+          "name": "dropoff",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000104",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-net-transition-charger",
+          "name": "charger",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000105",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        }
+      ],
+      "constraints": [
+        {
+          "id": "constraint-net-transition-words",
+          "name": "Guard and action words",
+          "contextClassName": "NetTransition",
+          "contextClassId": "10000000-0000-4000-8000-000000000115",
+          "expression": "(!self.Guard || ['Arrived', 'BatteryLow', 'BatteryFull', 'HasProduct', 'NoProduct'].includes(self.Guard)) && (!self.Action || String(self.Action).split(',').every(action => ['GoToPickup', 'GoToDropoff', 'GoToCharger', 'Pick', 'Drop', 'Charge', 'Wait', 'GiveWay'].includes(action.trim())))",
+          "description": "Guard is empty (always true), Arrived (at the target), BatteryLow (BatteryLevel at or below LowBatteryThreshold), BatteryFull, HasProduct or NoProduct. Action is a list, separated by commas, of GoToPickup, GoToDropoff, GoToCharger, Pick, Drop, Charge, Wait and GiveWay. The robot does the actions in that order when the transition fires.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        },
+        {
+          "id": "constraint-net-transition-destination",
+          "name": "Destination fits the action",
+          "contextClassName": "NetTransition",
+          "contextClassId": "10000000-0000-4000-8000-000000000115",
+          "expression": "(!self.pickup || String(self.Action || '').includes('GoToPickup')) && (!self.dropoff || String(self.Action || '').includes('GoToDropoff')) && (!self.charger || String(self.Action || '').includes('GoToCharger'))",
+          "description": "A pickup, drop-off or charger is set only with the GoToPickup, GoToDropoff or GoToCharger action. Without one, the robot goes to the nearest pickup, drop-off or charger.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        },
+        {
+          "id": "constraint-net-transition-arcs",
+          "name": "Input and output arcs",
+          "contextClassName": "NetTransition",
+          "contextClassId": "10000000-0000-4000-8000-000000000115",
+          "expression": "model.elements.some(element => (findElementById(element.id).references || {}).toTransition === self.id) && model.elements.some(element => (findElementById(element.id).references || {}).fromTransition === self.id)",
+          "description": "A net transition has at least one arc from a place and at least one arc to a place.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        }
+      ],
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      },
+      "position": {
+        "x": 1620,
+        "y": 560
+      }
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000116",
+      "name": "Arc",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "attr-arc-name",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "attr-arc-weight",
+          "name": "Weight",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "number",
+          "defaultValue": 1,
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [
+        {
+          "id": "ref-arc-from-place",
+          "name": "fromPlace",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000114",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-arc-to-transition",
+          "name": "toTransition",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000115",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-arc-from-transition",
+          "name": "fromTransition",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000115",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "ref-arc-to-place",
+          "name": "toPlace",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "10000000-0000-4000-8000-000000000114",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        }
+      ],
+      "constraints": [
+        {
+          "id": "constraint-arc-ends",
+          "name": "Place and transition",
+          "contextClassName": "Arc",
+          "contextClassId": "10000000-0000-4000-8000-000000000116",
+          "expression": "((Boolean(self.fromPlace) && Boolean(self.toTransition) && !self.fromTransition && !self.toPlace) || (Boolean(self.fromTransition) && Boolean(self.toPlace) && !self.fromPlace && !self.toTransition)) && Number.isInteger(Number(self.Weight)) && Number(self.Weight) >= 1",
+          "description": "An arc goes from a place to a transition (fromPlace and toTransition), or from a transition to a place (fromTransition and toPlace). It never joins two places or two transitions. Weight is the number of tokens it moves, a whole number of 1 or more.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        }
+      ],
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      },
+      "position": {
+        "x": 1940,
+        "y": 470
       }
     }
   ],
