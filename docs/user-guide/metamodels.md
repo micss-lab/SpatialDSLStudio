@@ -121,6 +121,7 @@ degrees. Z points up.
 
 Metamodels from before this setting get it once, when the server is updated.
 JSON and Ecore files from before this setting get it when you import them.
+Checkpoints from before this setting give it when you restore or fork them.
 Each class without a setting gets one by these steps:
 
 1. 3D, if an element of the class or of a subclass has a 3D position.
