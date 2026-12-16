@@ -213,13 +213,24 @@ describe('Smart Warehouse code generation project fixtures', () => {
       expect.objectContaining({ name: 'Inspection Drone Beta', z: 0, kinematic: true }),
     ]);
     Object.entries(generatedLayout)
-      .filter(([group, records]) => group !== 'behaviours' && Array.isArray(records))
+      .filter(([group, records]) => !['behaviours', 'controllers', 'tasks'].includes(group) && Array.isArray(records))
       .flatMap(([, records]) => records as any[])
       .forEach((record: any) => expect(Number.isFinite(record.z)).toBe(true));
     const defaultCycle = (smartWarehouseModel as unknown as Model).elements.find(element => element.style.name === 'Default robot cycle')!;
     expect(generatedLayout.robots.map((robot: any) => robot.behaviour)).toEqual([defaultCycle.id, defaultCycle.id]);
     expect(generatedLayout.behaviours.map((net: any) => [net.id, net.source, net.places.length, net.transitions.length, net.arcs.length]))
       .toEqual([[defaultCycle.id, 'StateMachine', 4, 6, 12]]);
+    const idOf = (name: string) => (smartWarehouseModel as unknown as Model).elements.find(element => element.style.name === name)!.id;
+    expect(generatedLayout.robots.map((robot: any) => [robot.priority, robot.collisionThresholdM, robot.avoidanceOffsetM]))
+      .toEqual([[1, 2.8, 1.5], [2, 2.8, 1.5]]);
+    expect(generatedLayout.controllers).toEqual([{
+      id: idOf('Main Controller'), name: 'Main Controller', dispatchPolicy: 'nearest-first',
+      robots: [idOf('Mobile Robot Resource'), idOf('Mobile Robot Resource #2')],
+    }]);
+    expect(generatedLayout.tasks.map((task: any) => [task.name, task.priority, task.robot, task.pickup, task.dropoff])).toEqual([
+      ['Task 1', 1, idOf('Mobile Robot Resource'), idOf('Conveyor'), idOf('Output Location')],
+      ['Task 2', 2, idOf('Mobile Robot Resource #2'), idOf('Conveyor #2'), idOf('Output Location')],
+    ]);
     expect(outputs['generate_warehouse_usd.py']).toContain('Usd.Stage.CreateNew');
     expect(outputs['generate_warehouse_usd.py']).not.toContain('ASSET_MAP');
     const embeddedManifest = outputs['generate_warehouse_usd.py'].match(/EMBEDDED_ASSET_MANIFEST = json\.loads\(r'''(.*)'''\)/)!;
