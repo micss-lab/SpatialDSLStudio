@@ -235,6 +235,52 @@ describe('ViewpointService', () => {
       )).rejects.toMatchObject({ statusCode: 400 });
     });
 
+    it('keeps the floor plan Positions setting of a visual view', async () => {
+      sharingServiceMock.checkAccess.mockResolvedValue({ hasAccess: true, isOwner: true });
+      prismaMock.metamodel.findFirst.mockResolvedValue(mockMetamodelRow as any);
+      prismaMock.viewpoint.findMany.mockResolvedValue([]);
+      (prismaMock.viewpoint.create as any).mockImplementation(async ({ data }: any) => ({ ...mockViewpointRow, ...data }));
+
+      await viewpointService.create(
+        {
+          name: 'Plan',
+          metamodelId: 'metamodel-uuid-1',
+          representationDescriptions: [{
+            id: 'rep-plan', name: 'Plan', viewpointId: 'viewpoint-plan', kind: 'diagram',
+            visibleMetaClassIds: ['cls-1'], creatableMetaClassIds: [], positions: 'floorPlan',
+          }],
+        },
+        'metamodel-owner-1',
+        'DSL_DESIGNER'
+      );
+
+      expect((prismaMock.viewpoint.create as any).mock.calls[0][0].data.representationDescriptions).toEqual([
+        expect.objectContaining({ id: 'rep-plan', positions: 'floorPlan' }),
+      ]);
+    });
+
+    it.each([
+      ['an unknown value', 'diagram', 'map', 'Representation description positions must be layout or floorPlan'],
+      ['a table', 'table', 'floorPlan', 'positions are only supported on diagram representations'],
+    ])('rejects the Positions setting with %s', async (_case, kind, positions, message) => {
+      sharingServiceMock.checkAccess.mockResolvedValue({ hasAccess: true, isOwner: true });
+      prismaMock.metamodel.findFirst.mockResolvedValue(mockMetamodelRow as any);
+      prismaMock.viewpoint.findMany.mockResolvedValue([]);
+
+      await expect(viewpointService.create(
+        {
+          name: 'Invalid positions',
+          metamodelId: 'metamodel-uuid-1',
+          representationDescriptions: [{
+            id: 'rep-plan', name: 'Plan', viewpointId: 'viewpoint-plan', kind,
+            visibleMetaClassIds: ['cls-1'], creatableMetaClassIds: [], positions,
+          } as any],
+        },
+        'metamodel-owner-1',
+        'DSL_DESIGNER'
+      )).rejects.toMatchObject({ statusCode: 400, message });
+    });
+
     it('rejects executable tool payloads with non-scalar operation values', async () => {
       sharingServiceMock.checkAccess.mockResolvedValue({ hasAccess: true, isOwner: true });
       prismaMock.metamodel.findFirst.mockResolvedValue(mockMetamodelRow as any);

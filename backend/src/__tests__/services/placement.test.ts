@@ -4,12 +4,17 @@ import {
   PLACEMENT_FIELDS,
   elementPlacement,
   inferPlacement,
+  isLegacyView,
+  legacyElementPlacement,
+  migrateElementPlacement,
+  migrateLegacyViews,
   migrateMetamodelPlacement,
+  migrateModelPlacement,
   resolvePlacement,
   validateMetaClassPlacement,
 } from '../../../../shared/placement';
 import { evaluateSpatialRules, validateSpatialRule } from '../../../../shared/spatial-rules';
-import { MetaClass, Metamodel, Model, ModelElement, SpatialRule, Viewpoint } from '../../../../shared/types';
+import { Diagram, MetaClass, Metamodel, Model, ModelElement, SpatialRule, Viewpoint } from '../../../../shared/types';
 
 // Example files are read at run time: the backend image has no frontend/ folder.
 const repoRoot = path.resolve(__dirname, '../../../..');
@@ -25,10 +30,27 @@ const metamodelOf = (classes: MetaClass[], spatialRules: SpatialRule[] = []): Me
   id: 'mm', name: 'Test', eClass: 'EPackage', uri: 'urn:test', prefix: 't', conformsTo: 'ecore', classes, spatialRules,
 });
 
-const element = (id: string, classId: string, x: number, y: number, z = 0, size = { widthMm: 1000, heightMm: 1000, depthMm: 1000 }): ModelElement => ({
+const element = (id: string, classId: string, x: number, y: number, z = 0, size = { extentXMm: 1000, extentYMm: 1000, extentZMm: 1000 }): ModelElement => ({
   id, modelElementId: classId, style: { name: id }, references: {},
-  presentation: { position3D: { x, y, z }, size3D: size },
+  placement: { position: { x, y, z }, size },
 });
+
+/** The example element as it was stored before placement had its own field. */
+const legacyElement = (element: ModelElement): Record<string, unknown> => {
+  const { placement, ...rest } = element;
+  if (!placement) return rest;
+  return {
+    ...rest,
+    presentation: {
+      ...element.presentation,
+      ...(placement.position && { position3D: placement.position }),
+      ...(placement.size && {
+        size3D: { widthMm: placement.size.extentXMm, heightMm: placement.size.extentYMm, depthMm: placement.size.extentZMm },
+      }),
+      ...(placement.rotationZ !== undefined && { rotationZ: placement.rotationZ }),
+    },
+  };
+};
 
 const modelOf = (elements: ModelElement[]): Model => ({ id: 'model', name: 'Model', metamodelId: 'mm', conformsTo: 'mm', elements });
 
@@ -73,12 +95,114 @@ describe('Placement setting', () => {
   });
 
   it('gives an element only the placement fields of its class', () => {
-    const placed = { presentation: { position3D: { x: 1, y: 2, z: 300 }, size3D: { widthMm: 10, heightMm: 20, depthMm: 30 }, rotationZ: 45 } };
+    const placed = { placement: { position: { x: 1, y: 2, z: 300 }, size: { extentXMm: 10, extentYMm: 20, extentZMm: 30 }, rotationZ: 45 } };
     expect(elementPlacement(placed, 'none')).toEqual({});
     expect(elementPlacement(placed, '2d')).toEqual({
-      position3D: { x: 1, y: 2, z: 0 }, size3D: { widthMm: 10, heightMm: 20, depthMm: 0 }, rotationZ: 45,
+      position: { x: 1, y: 2, z: 0 }, size: { extentXMm: 10, extentYMm: 20, extentZMm: 0 }, rotationZ: 45,
     });
-    expect(elementPlacement(placed, '3d')).toEqual(placed.presentation);
+    expect(elementPlacement(placed, '3d')).toEqual(placed.placement);
+  });
+
+  describe('migration of element placement', () => {
+    it('moves the old presentation fields of a placed element into its placement', () => {
+      const old = {
+        id: 'rack', modelElementId: 'Rack', style: { name: 'Rack', position3D: { x: 9, y: 9 } }, references: {},
+        presentation: {
+          position2D: { x: 5, y: 6 },
+          position3D: { x: 1, y: 2 },
+          size3D: { widthMm: 10, heightMm: 20, depthMm: 30 },
+          rotationZ: 45,
+        },
+      } as unknown as ModelElement;
+      expect(migrateElementPlacement(old, '3d')).toEqual({
+        id: 'rack', modelElementId: 'Rack', style: { name: 'Rack' }, references: {},
+        presentation: { position2D: { x: 5, y: 6 } },
+        placement: { position: { x: 1, y: 2, z: 0 }, size: { extentXMm: 10, extentYMm: 20, extentZMm: 30 }, rotationZ: 45 },
+      });
+    });
+
+    it('drops the old fields of an element whose class has placement None', () => {
+      const old = { id: 't', modelElementId: 'Task', style: {}, references: {}, presentation: { position3D: { x: 1, y: 2, z: 3 } } } as unknown as ModelElement;
+      expect(migrateElementPlacement(old, 'none')).toEqual({ id: 't', modelElementId: 'Task', style: {}, references: {}, presentation: {} });
+    });
+
+    it('reads a style position when the presentation has none', () => {
+      expect(legacyElementPlacement({ style: { position3D: { x: 3, y: 4, z: 5 } } })).toEqual({ position: { x: 3, y: 4, z: 5 } });
+    });
+
+    it('changes nothing in a model that has no old fields', () => {
+      const metamodel = metamodelOf([metaClass('Rack', { placement: '3d' })]);
+      const model = modelOf([element('rack', 'Rack', 1, 2)]);
+      expect(migrateModelPlacement(model, metamodel)).toBe(model);
+    });
+
+    it.each(['smart-warehouse', 'smart-home', 'activity-diagram', 'warehouse'])(
+      'turns the %s example, stored the old way, back into the example',
+      prefix => {
+        const metamodel = readExample<Metamodel>(`${prefix}-metamodel.json`);
+        const model = readExample<Model>(`${prefix}-model.json`);
+        const old = { ...model, elements: model.elements.map(legacyElement) } as unknown as Model;
+        expect(migrateModelPlacement(old, metamodel)).toEqual(model);
+      }
+    );
+  });
+
+  describe('migration of version 1 views', () => {
+    const metamodel = metamodelOf([metaClass('Rack', { placement: '3d' }), metaClass('Task')]);
+    const node = (id: string, linked: string, x: number, style: Record<string, unknown> = {}) => ({
+      id, type: 'node', modelElementId: 'Rack', x, y: 10, width: 50, height: 40, style: { linkedModelElementId: linked, ...style },
+    });
+    const view = (id: string, elements: unknown[]): Diagram => ({ id, name: id, modelId: 'model', elements } as unknown as Diagram);
+
+    it('lists the shown elements, fills missing layout and placement, and counts what it leaves out', () => {
+      const model = modelOf([
+        { id: 'rack', modelElementId: 'Rack', style: {}, references: {} },
+        { id: 'task', modelElementId: 'Task', style: {}, references: {}, presentation: { position2D: { x: 1, y: 1 } } },
+      ]);
+      const first = view('a', [
+        node('n1', 'rack', 100, { position3D: { x: 7000, y: 8000 }, widthMm: 500, heightMm: 600, depthMm: 700, rotationZ: 90 }),
+        node('n2', 'task', 200, { position3D: { x: 1, y: 2 } }),
+        node('n3', 'missing', 300),
+        { id: 'e1', type: 'edge', sourceId: 'n1', targetId: 'n2' },
+      ]);
+      const second = view('b', [node('m1', 'rack', 900, { position3D: { x: 1, y: 1 } })]);
+
+      const migrated = migrateLegacyViews(model, metamodel, [second, first]);
+
+      expect(migrated.model.elements).toEqual([
+        {
+          id: 'rack', modelElementId: 'Rack', style: {}, references: {},
+          presentation: { position2D: { x: 100, y: 10 }, size2D: { width: 50, height: 40 } },
+          placement: { position: { x: 7000, y: 8000, z: 0 }, size: { extentXMm: 500, extentYMm: 600, extentZMm: 700 }, rotationZ: 90 },
+        },
+        {
+          id: 'task', modelElementId: 'Task', style: {}, references: {},
+          presentation: { position2D: { x: 1, y: 1 }, size2D: { width: 50, height: 40 } },
+        },
+      ]);
+      expect(migrated.views).toEqual([
+        { ...second, elements: [], includedElementIds: ['rack'], schemaVersion: 2, migrationWarnings: [] },
+        {
+          ...first,
+          elements: [],
+          includedElementIds: ['rack', 'task'],
+          schemaVersion: 2,
+          migrationWarnings: [
+            'Nodes left out: 1. They showed no element of the model.',
+            'Edges left out: 1. The view now shows the links of the model.',
+          ],
+        },
+      ]);
+      expect(migrated.views.some(isLegacyView)).toBe(false);
+    });
+
+    it('changes nothing when there are no version 1 views', () => {
+      const model = modelOf([element('rack', 'Rack', 0, 0)]);
+      const views = [{ ...view('a', []), includedElementIds: ['rack'], schemaVersion: 2 }];
+      const migrated = migrateLegacyViews(model, metamodel, views);
+      expect(migrated.model).toBe(model);
+      expect(migrated.views).toBe(views);
+    });
   });
 
   describe('migration of data from before the setting', () => {

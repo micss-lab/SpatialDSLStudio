@@ -652,37 +652,20 @@ describe('DiagramService', () => {
       prismaMock.model.update.mockResolvedValue(mockModelRow as any);
     };
 
-    it('preserves non-zero elevation when aligned X/Y is edited through a view', async () => {
-      arrangeSpatialUpdate({
-        position2D: { x: 100, y: 200 },
-        position3D: { x: 100, y: 200, z: 4500 },
-      });
-
-      await diagramService.updateModelPresentation(
-        'diag-uuid-1',
-        'robot-1',
-        { position2D: { x: 130, y: 175 } },
-        'user-uuid-1',
-        'DSL_DESIGNER'
-      );
-
-      expect(prismaMock.model.update).toHaveBeenCalledWith(expect.objectContaining({
-        data: {
-          elements: [expect.objectContaining({
-            presentation: expect.objectContaining({
-              position2D: { x: 130, y: 175 },
-              position3D: { x: 130, y: 175, z: 4500 },
-            }),
-          })],
-        },
-      }));
-    });
-
-    it('preserves deliberately distinct physical X/Y during a schematic 2D edit', async () => {
-      arrangeSpatialUpdate({
-        position2D: { x: 354, y: 104.5 },
-        position3D: { x: -22140, y: -9669, z: 4500 },
-      });
+    it('changes only the layout and keeps the placement of the element', async () => {
+      const placement = { position: { x: -22140, y: -9669, z: 4500 }, rotationZ: 15 };
+      arrangeSpatialUpdate({ position2D: { x: 354, y: 104.5 } });
+      prismaMock.model.findFirst.mockResolvedValue({
+        ...mockModelRow,
+        elements: [{
+          id: 'robot-1',
+          modelElementId: 'cls-1',
+          style: { name: 'Robot' },
+          references: {},
+          presentation: { position2D: { x: 354, y: 104.5 } },
+          placement,
+        }],
+      } as any);
 
       await diagramService.updateModelPresentation(
         'diag-uuid-1',
@@ -693,27 +676,8 @@ describe('DiagramService', () => {
       );
 
       const savedElements = (prismaMock.model.update.mock.calls[0][0].data as any).elements;
-      expect(savedElements[0].presentation.position2D).toEqual({ x: 489, y: 106.5 });
-      expect(savedElements[0].presentation.position3D).toEqual({ x: -22140, y: -9669, z: 4500 });
-    });
-
-    it('changes Z without moving 2D X/Y', async () => {
-      arrangeSpatialUpdate({
-        position2D: { x: 100, y: 200 },
-        position3D: { x: 100, y: 200, z: 0 },
-      });
-
-      await diagramService.updateModelPresentation(
-        'diag-uuid-1',
-        'robot-1',
-        { position3D: { x: 100, y: 200, z: 4500 } },
-        'user-uuid-1',
-        'DSL_DESIGNER'
-      );
-
-      const savedElements = (prismaMock.model.update.mock.calls[0][0].data as any).elements;
-      expect(savedElements[0].presentation.position2D).toEqual({ x: 100, y: 200 });
-      expect(savedElements[0].presentation.position3D).toEqual({ x: 100, y: 200, z: 4500 });
+      expect(savedElements[0].presentation).toEqual({ position2D: { x: 489, y: 106.5 } });
+      expect(savedElements[0].placement).toEqual(placement);
     });
 
     it('rejects pin updates when the owner metaclass is not allowed by the representation', async () => {

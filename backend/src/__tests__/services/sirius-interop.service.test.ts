@@ -792,9 +792,9 @@ describe('SiriusInteropService .aird export', () => {
       ...mockModel,
       elements: [{
         ...mockModel.elements[0],
-        presentation: {
-          position3D: { x: 12000, y: 6000, z: 4500 },
-          size3D: { widthMm: 1200, heightMm: 1200, depthMm: 400 },
+        placement: {
+          position: { x: 12000, y: 6000, z: 4500 },
+          size: { extentXMm: 1200, extentYMm: 1200, extentZMm: 400 },
         },
       }, mockModel.elements[1]],
     });
@@ -908,10 +908,10 @@ describe('SiriusInteropService .aird export', () => {
       ...mockModel,
       elements: [{
         ...mockModel.elements[0],
-        presentation: {
-          position2D: { x: 100, y: 50 },
-          position3D: { x: 12000, y: 6000, z: 4500 },
-          size3D: { widthMm: 1200, heightMm: 1200, depthMm: 400 },
+        presentation: { position2D: { x: 100, y: 50 } },
+        placement: {
+          position: { x: 12000, y: 6000, z: 4500 },
+          size: { extentXMm: 1200, extentYMm: 1200, extentZMm: 400 },
           rotationZ: 15,
         },
       }, mockModel.elements[1]],

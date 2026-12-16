@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import prisma from '../../config/database';
 import { PlacementEvidence, migrateMetamodelPlacement } from '../../../../shared/placement';
-import { MetaClass, Metamodel, Model, Viewpoint } from '../../../../shared/types';
+import { MetaClass, Metamodel, Model, ModelElement, Viewpoint } from '../../../../shared/types';
 
 // The regular Jest configuration maps database imports to a mock. This suite
 // uses the migrated PostgreSQL test database explicitly supplied by CI.
@@ -37,14 +37,22 @@ const withoutPlacement = (metamodel: Metamodel): Metamodel => ({
   classes: metamodel.classes.map(({ placement, ...metaClass }) => metaClass),
 });
 
+/** The element as it was stored before this migration, which runs before placement had its own field. */
+const legacyElement = (element: ModelElement): ModelElement => {
+  const { placement, ...rest } = element;
+  if (!placement?.position) return element;
+  return { ...rest, presentation: { ...element.presentation, position3D: placement.position } } as unknown as ModelElement;
+};
+
 // The examples declare their placement. Without it, the migration must give it back.
 const exampleFixture = (prefix: string, hasViewpoints = true): Fixture => {
   const declared = readJson<Metamodel>(example(`${prefix}-metamodel.json`));
+  const model = readJson<Model>(example(`${prefix}-model.json`));
   return {
     name: prefix,
     metamodel: withoutPlacement(declared),
     expected: Object.fromEntries(declared.classes.map(cls => [cls.name, cls.placement ?? 'none'])),
-    models: [readJson<Model>(example(`${prefix}-model.json`))],
+    models: [{ ...model, elements: model.elements.map(legacyElement) }],
     viewpoints: hasViewpoints ? readJson<Viewpoint[]>(example(`${prefix}-viewpoints.json`)) : [],
   };
 };
@@ -81,7 +89,7 @@ const syntheticFixture: Fixture = {
     elements: [
       { id: 'l1', modelElementId: 'Lidar', style: { position3D: { x: 1, y: 2 } }, references: {} },
       { id: 'n1', modelElementId: 'Note', style: {}, references: {}, presentation: { position2D: { x: 3, y: 4 } } },
-      { id: 'f1', modelElementId: 'FloorMark', style: {}, references: {}, presentation: { position3D: { x: 0, y: 0, z: 0 } } },
+      { id: 'f1', modelElementId: 'FloorMark', style: {}, references: {}, presentation: { position3D: { x: 0, y: 0, z: 0 } } } as unknown as ModelElement,
     ],
   }],
   viewpoints: [{
