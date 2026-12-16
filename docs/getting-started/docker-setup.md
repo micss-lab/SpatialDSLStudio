@@ -81,6 +81,8 @@ docker compose -f docker-compose.prod.yml up --build
 
 Production does not run the seed script by default. To intentionally run it, set `SEED_DATABASE=true` in the production environment together with `ADMIN_EMAIL`/`ADMIN_PASSWORD` (and optionally `DEMO_EMAIL`/`DEMO_PASSWORD`), start the backend once, then set `SEED_DATABASE=false` again for normal restarts.
 
+The backend applies database migrations each time it starts. The deploy workflow (`.github/workflows/deploy.yml`) therefore writes a database backup before it starts the new containers. The backup is a `pg_dump` file in the custom format, in `/opt/spatialdsl-backups/` on the server, and the 10 newest are kept. To go back, stop the backend and run `pg_restore --clean` with the file in the database container.
+
 ## 5) Verify stack health
 
 - Open app: `http://localhost:3000`

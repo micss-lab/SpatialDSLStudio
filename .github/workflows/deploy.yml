@@ -29,6 +29,14 @@ jobs:
             git fetch origin main
             git clean -fd
             git reset --hard origin/main
+            # The backend applies database migrations when it starts, so take the backup first.
+            BACKUP_DIR=/opt/spatialdsl-backups
+            mkdir -p "$BACKUP_DIR"
+            if docker compose -f docker-compose.prod.yml ps --status running --services | grep -qx db; then
+              docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' \
+                > "$BACKUP_DIR/before-$(git rev-parse --short HEAD)-$(date -u +%Y%m%dT%H%M%SZ).dump"
+              ls -1t "$BACKUP_DIR"/*.dump | tail -n +11 | xargs -r rm --
+            fi
             docker compose -f docker-compose.prod.yml up -d --build
             docker compose -f docker-compose.prod.yml exec -T -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" backend npx prisma migrate deploy
             docker compose -f docker-compose.prod.yml exec -T -e ADMIN_EMAIL="$ADMIN_EMAIL" -e ADMIN_PASSWORD="$ADMIN_PASSWORD" backend npx prisma db seed
