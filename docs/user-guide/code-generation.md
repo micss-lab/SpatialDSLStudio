@@ -212,8 +212,12 @@ Elements of classes with placement 2D or 3D get these template fields:
 | `RZ` | rotation about Z, degrees | yes | yes |
 | `Length`, `Width` | extents along the local X and Y axes, mm | yes | yes |
 | `Height` | vertical extent, mm | always 0 | yes |
+| `placement` | the stored placement: `position`, `size` (`extentXMm`, `extentYMm`, `extentZMm`) and `rotationZ` | yes | yes |
 
-The values come only from the 3D position, not from the 2D layout of a view.
+`Length`, `Width` and `Height` are `extentXMm`, `extentYMm` and `extentZMm` of
+the placement size. The values come only from the placement of the model
+element, not from the 2D layout. A 2D move in a layout view therefore does not
+change the generated files.
 Elements of classes with placement None get none of these fields. If a template
 reads one of them on such an element, the value is empty, and Generated Files
 shows a warning that names the template, the fields and the class. See

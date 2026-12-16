@@ -158,15 +158,17 @@ Key fields:
 - `conformsToId` (Metamodel FK)
 - `userId`
 
-Model elements own canonical presentation metadata:
+Model elements own their presentation (the layout) and their placement:
 
-- 2D and 3D position
-- 2D and 3D size
-- rotation
+- `presentation.position2D` and `presentation.size2D`: the 2D layout, shared by all views
 - optional instance-level appearance override
 - optional attachment metadata for pin-like nodes (`attachedToElementId`, side, offset ratio)
+- `placement`, only for elements of classes with placement 2D or 3D: `position` (`x`, `y`, `z`),
+  `size` (`extentXMm`, `extentYMm`, `extentZMm`) and `rotationZ`
 
-Views project this data rather than duplicating it.
+Views project this data rather than duplicating it. The migration
+`move_element_placement` moved `presentation.position3D`, `presentation.size3D` and
+`presentation.rotationZ` of older data into `placement`.
 
 ### Diagram / View
 
@@ -180,9 +182,9 @@ Key fields:
 - optional `representationDescriptionId`
 - `includedElementIds` (JSON)
 - `gridSettings` (JSON)
-- `schemaVersion`
+- `schemaVersion` (2; views of version 1 kept their own nodes and were migrated by `move_element_placement`)
 - `migrationWarnings`
-- `elements` (legacy JSON kept for compatibility)
+- `elements` (legacy JSON kept for compatibility; empty in version 2)
 - `userId`
 
 Notation resolution order is instance override, representation description, viewpoint shared defaults, metaclass fallback, then built-in fallback.

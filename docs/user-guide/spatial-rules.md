@@ -56,34 +56,36 @@ again to see the current proposal.
 
 All rules use the Phase 10 coordinate contract: one right-handed, Z-up world frame in millimetres.
 
-- `presentation.position3D.x/y` is the element's plan-view centre and `position3D.z` its base elevation.
-- `size3D.widthMm` runs along the element's local X axis, `heightMm` along its local Y axis, and
-  `depthMm` is the vertical extent.
-- `presentation.rotationZ` is the yaw in degrees about +Z. Positive values turn the element
+- `placement.position.x/y` is the element's plan-view centre and `placement.position.z` its base
+  elevation.
+- `placement.size.extentXMm` runs along the element's local X axis, `extentYMm` along its local Y axis,
+  and `extentZMm` is the vertical extent.
+- `placement.rotationZ` is the yaw in degrees about +Z. Positive values turn the element
   counter-clockwise seen from above, the same sign the 3D editor and OpenUSD `xformOp:rotateZ` use.
 
-Each placed element is therefore a vertical prism: its footprint is the rectangle `widthMm x heightMm`
-centred on `(x, y)` and turned by the yaw, extruded over `[z, z + depthMm]`.
+Each placed element is therefore a vertical prism: its footprint is the rectangle `extentXMm x extentYMm`
+centred on `(x, y)` and turned by the yaw, extruded over `[z, z + extentZMm]`.
 
 Rules apply only to classes with placement 2D or 3D (see
 [Placement](metamodels.md#placement)). A rule that names a class with placement None is not valid, and
 elements of a subclass with placement None are skipped. A 2D element lies flat at Z = 0 and has no height.
 When a rule compares a 2D element with another element, it uses plan view, whatever the rule mode.
 
-An element is **placed** when its class is placed, it has a valid `presentation.position3D`, and it has resolvable extents. Extents
-come from `presentation.size3D`; when an element has none, the metaclass default
-`concreteSyntax.three_d.defaultSizeMm` is used, inherited along `superTypes` like other notation (the first
+An element is **placed** when its class is placed, it has a valid `placement.position`, and it has resolvable extents. Extents
+come from `placement.size`; when an element has none, the metaclass default
+`concreteSyntax.three_d.defaultSizeMm` (`widthMm` for X, `heightMm` for Y, `depthMm` for Z) is used, inherited along `superTypes` like other notation (the first
 ancestor with 3D notation wins). Elements that are not placed are skipped and never satisfy an "exists"
 clause.
 
-Rules read the 3D pose, not the 2D diagram position. Moving or rotating an element in the 3D view, by
-dragging it or with the **Position & Rotation** fields of the properties panel, changes the pose. A 2D
-move changes it only for elements whose 2D position equals their 3D plan position; the bundled examples
-draw schematic 2D layouts, so their 2D moves do not.
+Rules read the placement, not the 2D layout. Moving or rotating an element in the 3D view, by
+dragging it or with the **Position & Rotation** fields of the properties panel, changes the placement.
+Moving it on a floor plan (see [Views](diagrams.md#floor-plans)) changes the placement too. A 2D move in
+a layout view changes only the layout, so rules do not see it.
 
 Validation does not depend on which view is open. Representation-level and viewpoint-level
 `defaultSizeMm` overrides, and the renderer's built-in 500 x 800 x 200 mm placeholder, are therefore not
-used for rules. Give elements an explicit `size3D`, or set a metaclass default, when a rule should see them.
+used for rules. Give elements an explicit `placement.size`, or set a metaclass default, when a rule should see
+them.
 
 ## Semantics
 
@@ -186,7 +188,8 @@ JavaScript and OCL constraints can call the same geometry through a `spatial` na
 - `spatial.boundsOf(e)` and `spatial.bounds3DOf(e)`
 
 These helpers honour `rotationZ`. `boundsOf` and `bounds3DOf` return the axis-aligned envelope of the
-rotated footprint. The helpers read `presentation.size3D` only; they do not apply metaclass defaults.
+rotated footprint. The helpers read `placement.size` only; they do not apply metaclass defaults. A
+constraint reads the placement itself as `self.placement` on elements of placed classes.
 
 ## Persistence and interoperability
 
