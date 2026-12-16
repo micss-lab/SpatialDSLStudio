@@ -11,6 +11,7 @@
       "name": "WarehouseSystem",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [],
       "attributes": [
         {
@@ -125,6 +126,7 @@
       "name": "MobileRobot",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [],
       "attributes": [
         {
@@ -259,6 +261,7 @@
       "name": "Conveyor",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [],
       "attributes": [
         {
@@ -299,6 +302,7 @@
       "name": "OutputLocation",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [],
       "attributes": [
         {
@@ -331,6 +335,7 @@
       "name": "ChargingStation",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [],
       "attributes": [
         {
@@ -363,6 +368,7 @@
       "name": "PathwayArea",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [],
       "attributes": [
         {

@@ -13,6 +13,7 @@
         "description": "Plan view of the rooms, the devices, and their links to the hub.",
         "viewpointId": "c4400000-0000-4000-8000-000000000001",
         "kind": "diagram",
+        "positions": "floorPlan",
         "visibleMetaClassIds": [
           "c1100000-0000-4000-8000-000000000102",
           "c1100000-0000-4000-8000-000000000104",

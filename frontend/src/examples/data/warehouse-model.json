@@ -31,7 +31,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645004775_2c7i2r9p3\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 209,
+          "y": 239.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "dbf262af-1a98-441f-81f3-1d03340bc5b9",
@@ -45,7 +55,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645228674_wh03hojov\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 359,
+          "y": 237.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "4792c434-7eba-4d66-99c1-bc7a4775d026",
@@ -59,7 +79,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645238929_1zddy86vx\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 506,
+          "y": 240.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "1322d339-1c02-464c-ae75-a89824383e55",
@@ -73,7 +103,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645037406_qzjtp881g\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 653,
+          "y": 244.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "0825d356-31db-4a09-8db9-dad3aa105867",
@@ -87,7 +127,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645206134_n2w4vbvld\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 60,
+          "y": 241.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "4a94f008-c53c-42a3-abff-db37a759b099",
@@ -101,7 +151,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764644852003_r2krw7xes\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 61,
+          "y": 109.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "56ff59f4-1e20-4add-b76a-9bbe009a7336",
@@ -116,7 +176,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764644882576_bmcz1n952\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 354,
+          "y": 104.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "c0ae3bac-ece3-4e22-8988-8c736ee5ccc9",
@@ -143,6 +213,16 @@
       },
       "references": {
         "assignedStation": "4a94f008-c53c-42a3-abff-db37a759b099"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 626,
+          "y": 109.29999923706055
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
       }
     },
     {
@@ -158,7 +238,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645178849_gs01gcbvs\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 488,
+          "y": 106.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "1797a7b3-9568-4ee8-82d6-6762efd2afed",
@@ -185,6 +275,16 @@
       },
       "references": {
         "assignedStation": "74e73062-973e-4ba2-99fa-a66043994ecf"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 763,
+          "y": 112.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
       }
     },
     {
@@ -199,7 +299,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764644862698_tv6grx99b\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 207,
+          "y": 107.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "fa2040ab-69e6-4e6e-8efc-1f90e7654ab1",
@@ -213,7 +323,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645251653_ykm47oc75\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 793,
+          "y": 243.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "c07bc39a-2895-47ab-b59e-c8a10bd27332",
@@ -227,7 +347,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645259250_mfpfe1e6a\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 62,
+          "y": 376.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "c943bd7a-f70d-433e-a95c-dac166082feb",
@@ -241,7 +371,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645271194_f68dv0akf\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 208,
+          "y": 372.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "1586abe8-f690-4bda-a564-87499e9d592c",
@@ -255,7 +395,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645280137_0lxjzcinb\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 358,
+          "y": 376.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "513da73b-513e-4cec-a348-1be85defc565",
@@ -269,7 +419,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645291054_o7s0th2m7\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 506,
+          "y": 375.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "09b618ac-5f44-4cfc-b966-a4a424702f77",
@@ -283,7 +443,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645303849_srlnfgguq\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 650,
+          "y": 374.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "235d4a1a-5bbd-4d12-8294-99d61b14c9f7",
@@ -297,7 +467,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645316584_zqvf92r3c\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 791,
+          "y": 375.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "6fdef121-2a4a-4255-a086-b145a4d57239",
@@ -311,7 +491,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645325223_j081pw5c5\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 68,
+          "y": 496.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "0bba63a4-eced-47bf-acc2-3aabfb715ddc",
@@ -325,7 +515,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645335754_tid7e37bk\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 212,
+          "y": 492.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "e8aae66f-9298-4784-abe1-9f64c6dbc3a9",
@@ -339,7 +539,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645344887_lqjrvw0zj\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 361,
+          "y": 492.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "37c393f9-2f6c-45a8-9e49-7d29cd4beac5",
@@ -353,7 +563,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645353656_q3nfimue5\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 503,
+          "y": 494.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "c266562b-3371-4d6e-bbbc-13e0a92fb427",
@@ -367,7 +587,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645362585_h9ehrdhyk\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 648,
+          "y": 497.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "be5704bb-e4c3-4fec-9dba-eaf357231e13",
@@ -381,7 +611,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645375025_7p16onsp9\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 777,
+          "y": 492.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     },
     {
       "id": "73cb9bce-b75f-43d9-ac83-8bc3b5ee7cbf",
@@ -395,7 +635,17 @@
         },
         "appearance": "{\"type\":\"custom-3d-model\",\"shape\":\"custom-3d-model\",\"color\":\"#ffffff\",\"fillColor\":\"#ffffff\",\"strokeColor\":\"black\",\"strokeWidth\":1,\"modelFileId\":\"model_1764645384071_lqrcu9nnd\"}"
       },
-      "references": {}
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 63,
+          "y": 609.5
+        },
+        "size2D": {
+          "width": 120,
+          "height": 80
+        }
+      }
     }
   ],
   "conformsTo": "225d08e9-881b-46d3-9dfc-293c0c7800df"

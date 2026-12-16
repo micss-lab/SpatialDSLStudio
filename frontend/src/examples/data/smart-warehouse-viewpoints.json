@@ -12,6 +12,7 @@
         "description": "Full operational diagram showing all warehouse resources and layout areas in one view.",
         "viewpointId": "40000000-0000-4000-8000-000000000101",
         "kind": "diagram",
+        "positions": "floorPlan",
         "visibleMetaClassIds": [
           "10000000-0000-4000-8000-000000000101",
           "10000000-0000-4000-8000-000000000102",

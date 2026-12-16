@@ -94,18 +94,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 4142.011,
           "y": -11901.853,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 8000,
-          "heightMm": 5003.28764721,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 8000,
+          "extentYMm": 5003.28764721,
+          "extentZMm": 200
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -124,18 +126,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": -3575.119,
           "y": -11821.99,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 7817.82207736,
-          "heightMm": 5022.88767315,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 7817.82207736,
+          "extentYMm": 5022.88767315,
+          "extentZMm": 200
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -154,18 +158,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": -9359.314,
           "y": -6882.734,
           "z": 0
         },
-        "rotationZ": 90,
-        "size3D": {
-          "widthMm": 15317.1712797,
-          "heightMm": 4895.59627925,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 15317.1712797,
+          "extentYMm": 4895.59627925,
+          "extentZMm": 200
+        },
+        "rotationZ": 90
       }
     },
     {
@@ -184,18 +190,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 4140.941,
           "y": -16221.492,
           "z": 0
         },
-        "rotationZ": 90,
-        "size3D": {
-          "widthMm": 4007.50971724,
-          "heightMm": 4298.32332311,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 4007.50971724,
+          "extentYMm": 4298.32332311,
+          "extentZMm": 200
+        },
+        "rotationZ": 90
       }
     },
     {
@@ -214,18 +222,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 32090.567,
           "y": 577,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 6000,
-          "heightMm": 3000,
-          "depthMm": 3000
-        }
+        "size": {
+          "extentXMm": 6000,
+          "extentYMm": 3000,
+          "extentZMm": 3000
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -244,18 +254,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 3897.20166951,
           "y": 18420.7445771,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 2000,
-          "heightMm": 2000,
-          "depthMm": 6000
-        }
+        "size": {
+          "extentXMm": 2000,
+          "extentYMm": 2000,
+          "extentZMm": 6000
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -275,18 +287,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": -22140.676,
           "y": -9669.243,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 6000,
-          "heightMm": 2000,
-          "depthMm": 3000
-        }
+        "size": {
+          "extentXMm": 6000,
+          "extentYMm": 2000,
+          "extentZMm": 3000
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -321,18 +335,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 4527.32751114,
           "y": 16706.0891961,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 3000,
-          "heightMm": 3000,
-          "depthMm": 4000
-        }
+        "size": {
+          "extentXMm": 3000,
+          "extentYMm": 3000,
+          "extentZMm": 4000
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -352,18 +368,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": -21906.9869673,
           "y": 10129.7838605,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 6000,
-          "heightMm": 2000,
-          "depthMm": 3000
-        }
+        "size": {
+          "extentXMm": 6000,
+          "extentYMm": 2000,
+          "extentZMm": 3000
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -398,18 +416,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 3804.86905984,
           "y": -15858.3726788,
           "z": 0
         },
-        "rotationZ": 180,
-        "size3D": {
-          "widthMm": 3000,
-          "heightMm": 3000,
-          "depthMm": 4000
-        }
+        "size": {
+          "extentXMm": 3000,
+          "extentYMm": 3000,
+          "extentZMm": 4000
+        },
+        "rotationZ": 180
       }
     },
     {
@@ -428,18 +448,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 3673.28218994,
           "y": -18004.326837,
           "z": 0
         },
-        "rotationZ": 180,
-        "size3D": {
-          "widthMm": 2000,
-          "heightMm": 2000,
-          "depthMm": 6000
-        }
+        "size": {
+          "extentXMm": 2000,
+          "extentYMm": 2000,
+          "extentZMm": 6000
+        },
+        "rotationZ": 180
       }
     },
     {
@@ -458,18 +480,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": -2288.116,
           "y": 935.992,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 10373.8809737,
-          "heightMm": 5474.01050959,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 10373.8809737,
+          "extentYMm": 5474.01050959,
+          "extentZMm": 200
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -488,18 +512,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 12026.251,
           "y": -11843.178,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 8351.18363324,
-          "heightMm": 5197.11837046,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 8351.18363324,
+          "extentYMm": 5197.11837046,
+          "extentZMm": 200
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -518,18 +544,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": -3638.816,
           "y": 13340.438,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 8000,
-          "heightMm": 4298.32332311,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 8000,
+          "extentYMm": 4298.32332311,
+          "extentZMm": 200
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -548,18 +576,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 9159.431,
           "y": 1303.905,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 13199.2476892,
-          "heightMm": 5474.01050959,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 13199.2476892,
+          "extentYMm": 5474.01050959,
+          "extentZMm": 200
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -578,18 +608,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": -16903.329,
           "y": -9517.167,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 11452.3087336,
-          "heightMm": 4298.32332311,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 11452.3087336,
+          "extentYMm": 4298.32332311,
+          "extentZMm": 200
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -608,18 +640,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": -9628.315,
           "y": 8067.253,
           "z": 0
         },
-        "rotationZ": 90,
-        "size3D": {
-          "widthMm": 15307.055632,
-          "heightMm": 5082.55617776,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 15307.055632,
+          "extentYMm": 5082.55617776,
+          "extentZMm": 200
+        },
+        "rotationZ": 90
       }
     },
     {
@@ -638,18 +672,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": -17472.264,
           "y": 10847.35,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 11753.8667325,
-          "heightMm": 5255.62654295,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 11753.8667325,
+          "extentYMm": 5255.62654295,
+          "extentZMm": 200
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -668,18 +704,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 18105.147,
           "y": 10840.556,
           "z": 0
         },
-        "rotationZ": 90,
-        "size3D": {
-          "widthMm": 9627.03108478,
-          "heightMm": 4989.85391508,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 9627.03108478,
+          "extentYMm": 4989.85391508,
+          "extentZMm": 200
+        },
+        "rotationZ": 90
       }
     },
     {
@@ -699,18 +737,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 28357.021,
           "y": 392.098,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 16132.8686258,
-          "heightMm": 5626.47427146,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 16132.8686258,
+          "extentYMm": 5626.47427146,
+          "extentZMm": 200
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -729,18 +769,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 12069.708,
           "y": 13326.669,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 8000,
-          "heightMm": 4543.99435415,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 8000,
+          "extentYMm": 4543.99435415,
+          "extentZMm": 200
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -759,18 +801,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 18213.197,
           "y": 1254.04,
           "z": 0
         },
-        "rotationZ": 90,
-        "size3D": {
-          "widthMm": 10373.8809737,
-          "heightMm": 5474.01050959,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 10373.8809737,
+          "extentYMm": 5474.01050959,
+          "extentZMm": 200
+        },
+        "rotationZ": 90
       }
     },
     {
@@ -789,18 +833,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 18157.116,
           "y": -9138.552,
           "z": 0
         },
-        "rotationZ": 90,
-        "size3D": {
-          "widthMm": 10880.8218604,
-          "heightMm": 5216.51825945,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 10880.8218604,
+          "extentYMm": 5216.51825945,
+          "extentZMm": 200
+        },
+        "rotationZ": 90
       }
     },
     {
@@ -819,18 +865,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 4222.269,
           "y": 13445.531,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 8000,
-          "heightMm": 4298.32332311,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 8000,
+          "extentYMm": 4298.32332311,
+          "extentZMm": 200
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -849,18 +897,20 @@
         "size2D": {
           "width": 120,
           "height": 80
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 4194.029,
           "y": 17401.215,
           "z": 0
         },
-        "rotationZ": 90,
-        "size3D": {
-          "widthMm": 4007.50971724,
-          "heightMm": 4298.32332311,
-          "depthMm": 200
-        }
+        "size": {
+          "extentXMm": 4007.50971724,
+          "extentYMm": 4298.32332311,
+          "extentZMm": 200
+        },
+        "rotationZ": 90
       }
     },
     {
@@ -982,18 +1032,20 @@
         "size2D": {
           "width": 80,
           "height": 120
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 10000,
           "y": 12000,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 2000,
-          "heightMm": 1000,
-          "depthMm": 2500
-        }
+        "size": {
+          "extentXMm": 2000,
+          "extentYMm": 1000,
+          "extentZMm": 2500
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -1014,18 +1066,20 @@
         "size2D": {
           "width": 80,
           "height": 120
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 14000,
           "y": 12000,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 2000,
-          "heightMm": 1000,
-          "depthMm": 2500
-        }
+        "size": {
+          "extentXMm": 2000,
+          "extentYMm": 1000,
+          "extentZMm": 2500
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -1045,18 +1099,20 @@
         "size2D": {
           "width": 160,
           "height": 100
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": -18000,
           "y": 15000,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 5000,
-          "heightMm": 3000,
-          "depthMm": 500
-        }
+        "size": {
+          "extentXMm": 5000,
+          "extentYMm": 3000,
+          "extentZMm": 500
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -1078,18 +1134,20 @@
         "size2D": {
           "width": 70,
           "height": 70
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 12000,
           "y": 6000,
           "z": 4500
         },
-        "rotationZ": 15,
-        "size3D": {
-          "widthMm": 1200,
-          "heightMm": 1200,
-          "depthMm": 400
-        }
+        "size": {
+          "extentXMm": 1200,
+          "extentYMm": 1200,
+          "extentZMm": 400
+        },
+        "rotationZ": 15
       }
     },
     {
@@ -1111,18 +1169,20 @@
         "size2D": {
           "width": 70,
           "height": 70
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 18000,
           "y": 6000,
           "z": 0
         },
-        "rotationZ": 0,
-        "size3D": {
-          "widthMm": 1200,
-          "heightMm": 1200,
-          "depthMm": 400
-        }
+        "size": {
+          "extentXMm": 1200,
+          "extentYMm": 1200,
+          "extentZMm": 400
+        },
+        "rotationZ": 0
       }
     },
     {
@@ -1136,18 +1196,20 @@
         "position2D": {
           "x": 9900,
           "y": 3700
-        },
-        "position3D": {
+        }
+      },
+      "placement": {
+        "position": {
           "x": 9900,
           "y": 3700,
           "z": 25
         },
-        "rotationZ": 30,
-        "size3D": {
-          "widthMm": 1100,
-          "heightMm": 700,
-          "depthMm": 30
-        }
+        "size": {
+          "extentXMm": 1100,
+          "extentYMm": 700,
+          "extentZMm": 30
+        },
+        "rotationZ": 30
       }
     },
     {
