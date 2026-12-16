@@ -261,6 +261,24 @@ def _simplify(grid, pts):
     return out
 
 
+def side_step(grid, robot, other, offset):
+    """The point `offset` metres beside the robot, square to the line towards `other`.
+
+    Of the two sides, it takes the one against the other robot's heading, as the
+    Visual Components robot script does, and moves the point to the nearest
+    cell a robot centre may use. None if the two robots are at the same point.
+    """
+    dx, dy = other.x - robot.x, other.y - robot.y
+    length = math.hypot(dx, dy)
+    if length < 1e-3:
+        return None
+    side_x, side_y = -dy / length, dx / length
+    heading = math.radians(other.heading)
+    if side_x * math.cos(heading) + side_y * math.sin(heading) >= 0:
+        side_x, side_y = -side_x, -side_y
+    return grid.nearest_free_point((robot.x + side_x * offset, robot.y + side_y * offset))
+
+
 class Robot:
     """safe_distance: the least distance kept between this robot's centre and another's."""
 
@@ -291,13 +309,19 @@ class NavController:
         self.brake_time = brake_time
 
     def set_goal(self, robot, goal_xy):
+        """Plan a path to goal_xy. A goal of None stops the robot until it gets a new goal."""
+        robot.arrived = False
+        if goal_xy is None:
+            robot.goal, robot.path, robot.wp = None, [], 0
+            return
         goal_xy = self.grid.nearest_free_point(goal_xy)
         robot.goal = goal_xy
         robot.path = astar(self.grid, (robot.x, robot.y), goal_xy) or [goal_xy]
         robot.wp = 0
-        robot.arrived = False
 
     def _preferred(self, r):
+        if not r.path:
+            return (0.0, 0.0)
         while r.wp < len(r.path) - 1 and _dist(r.x, r.y, *r.path[r.wp]) < max(r.radius, self.grid.cell):
             r.wp += 1
         tx, ty = r.path[min(r.wp, len(r.path) - 1)]
@@ -382,7 +406,10 @@ class NavController:
         prefs = {r.name: self._preferred(r) for r in self.robots}
         result = {}
         for r in self.robots:
-            if r.goal is not None and _dist(r.x, r.y, *r.goal) < self.goal_tol:
+            if r.goal is None:
+                r.arrived = False
+                result[r.name] = (0.0, 0.0)
+            elif _dist(r.x, r.y, *r.goal) < self.goal_tol:
                 r.arrived = True
                 result[r.name] = (0.0, 0.0)
             else:
