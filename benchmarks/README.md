@@ -96,7 +96,11 @@ The report lists, per run:
   which they differ;
 - a **reconciliation proposal**: the model changes that accepting the observed
   state would make (`reconciled-model.json`, importable as a model), and the
-  rule issues that model would gain or lose.
+  rule issues that model would gain or lose;
+- the **behaviour steps** of each robot: each transition of the robot's
+  behaviour that the robot brain fired, with its time and the states (or
+  places) the robot left and entered. A log without transition records gives
+  no behaviour steps, and the rest of the report does not change.
 
 Each finding names the model element. The report shows its prim, generated file
 and template when that information is available.
@@ -106,7 +110,9 @@ Without arguments the script runs four scenarios on the simulator stand-in
 physics engine): an undisturbed run, a storage rack pushed into the aisle at
 t = 20 s, the same rack pushed back at t = 40 s, and a dock resting 150 mm
 above its authored pose. It exits non-zero if the findings differ from what was
-injected. The stand-in checks the loop,
+injected. The undisturbed run must also give behaviour steps for each robot,
+each one a transition of the model that starts in the state where the step
+before it ended. The stand-in checks the loop,
 not the physics: deviations exist only where a scenario injects them.
 
 To analyse a run recorded in Isaac Sim, run the bundle from
@@ -172,7 +178,9 @@ Warehouse starter. In **Simulation Results**, import and save
 `results/twin-loop/runtime-drift/report.json`. Open **Storage rack aisle width**
 to review the violation at 20 seconds and compare designed and observed poses.
 Click **Locate in 3D** on **Storage Rack #2** to select and center the rack in a
-view of the project model.
+view of the project model. Under **Behaviour steps**, each robot has a timeline
+of the transitions it fired. Click **Open transition** to select the transition
+in a 2D view of the robot's behaviour.
 
 ## AR package
 

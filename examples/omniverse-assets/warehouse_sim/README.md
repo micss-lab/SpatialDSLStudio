@@ -117,8 +117,11 @@ The brain runs the nets as follows:
   the poses and the battery, and after it plans the motion, when it knows which
   robots arrived. At each check, a robot fires at most one transition, the
   first one in model order that can fire.
-- The brain records each fired transition (time, robot and transition ID) in
-  `WarehouseMAS.fired`.
+- The brain records each fired transition in `WarehouseMAS.fired`: the time,
+  and the model element IDs of the robot, the behaviour, the transition, and
+  the places (or states) the robot leaves and enters. The stand-in writes each
+  of them to its observation log as a transition record (see
+  [Recording a run](#recording-a-run)).
 
 | Guard | True when |
 | --- | --- |
@@ -228,6 +231,14 @@ sublayers), and the elements the simulator drives, then one record per element
 per sample (`t`, `elementId`, `prim`, `x`, `y`, `z` in metres, `yaw` in
 degrees). `observe.py` documents the format.
 
+A record with a `kind` is not a pose, and readers skip each kind they do not
+use. The stand-in writes a record of kind `transition` for each behaviour step
+that the brain fires: `t`, `robotId`, `behaviourId`, `transitionId`, and the
+places `from` and `to`, all model element IDs. Logs without these records load
+as before. The Isaac Sim bridge and the Unity sample do not write transition
+records: the brain runs in its own process, and its OPC UA nodes do not carry
+the fired transitions.
+
 `run_standin_sim.py` writes the same log without Isaac Sim, a GPU, or OPC UA:
 the brain drives the robots kinematically, everything else stays at its
 authored pose, and `--disturb "NAME:DX,DY[,DZ[,DYAW]]@T"` displaces an element
@@ -260,7 +271,8 @@ python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_obse
 - `test_layout.py`: millimetre-to-metre XYZ scaling, exact 4.5 m/0 m drone base
   elevations, and separation from the ground obstacle set.
 - `test_observe.py`: the observation log format, the stand-in (only robots
-  move; a disturbance displaces its element from its time on), and reading the
+  move; a disturbance displaces its element from its time on; each behaviour
+  step becomes a transition record that pose readers skip), and reading the
   stamp, pose, and authoring layer from a USD stage (skipped without pxr).
 
 ## Other simulators
