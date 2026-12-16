@@ -141,7 +141,7 @@ describe('Smart Warehouse behaviour models', () => {
 
   it('accepts only the dispatch policies that the robot brain accepts', () => {
     const dispatch = fs.readFileSync(path.resolve(process.cwd(), '../examples/omniverse-assets/warehouse_sim/dispatch.py'), 'utf8');
-    const policies = [...dispatch.match(/^POLICIES = \((.*)\)$/m)![1].matchAll(/"([^"]+)"/g)].map(([, policy]) => policy);
+    const policies = Array.from(dispatch.match(/^POLICIES = \((.*)\)$/m)![1].matchAll(/"([^"]+)"/g), ([, policy]) => policy);
     expect(policies).toEqual(['nearest-first', 'priority-first', 'fifo']);
 
     const copy = JSON.parse(JSON.stringify(model)) as Model;
