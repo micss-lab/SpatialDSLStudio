@@ -652,6 +652,19 @@
           "allowSelfReference": false,
           "attributes": []
         }
+      ],
+      "constraints": [
+        {
+          "id": "constraint-warehouse-controller-dispatch-policy",
+          "name": "Dispatch policy",
+          "contextClassName": "WarehouseController",
+          "contextClassId": "10000000-0000-4000-8000-000000000107",
+          "expression": "!self.DispatchPolicy || ['nearest-first', 'priority-first', 'fifo'].includes(String(self.DispatchPolicy).trim().toLowerCase())",
+          "description": "DispatchPolicy is empty or nearest-first (the waiting task with the nearest pickup), priority-first (the waiting task with the lowest Priority number) or fifo (the task that has waited longest). The robot brain does not start with a different value.",
+          "isValid": true,
+          "severity": "error",
+          "type": "javascript"
+        }
       ]
     },
     {

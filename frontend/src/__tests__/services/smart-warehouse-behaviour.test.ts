@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { Diagram, DiagramElement, Metamodel, Model, ModelElement, Viewpoint } from '../../models/types';
 import metamodelData from '../../examples/data/smart-warehouse-metamodel.json';
 import modelData from '../../examples/data/smart-warehouse-model.json';
@@ -135,6 +137,21 @@ describe('Smart Warehouse behaviour models', () => {
     const copy = JSON.parse(JSON.stringify(model)) as Model;
     change(named(elementName, copy));
     expect(failedChecks(copy, metamodel, named(reportedOn, copy))).toEqual([constraintName]);
+  });
+
+  it('accepts only the dispatch policies that the robot brain accepts', () => {
+    const dispatch = fs.readFileSync(path.resolve(process.cwd(), '../examples/omniverse-assets/warehouse_sim/dispatch.py'), 'utf8');
+    const policies = [...dispatch.match(/^POLICIES = \((.*)\)$/m)![1].matchAll(/"([^"]+)"/g)].map(([, policy]) => policy);
+    expect(policies).toEqual(['nearest-first', 'priority-first', 'fifo']);
+
+    const copy = JSON.parse(JSON.stringify(model)) as Model;
+    const controller = named('Main Controller', copy);
+    const checksFor = (policy: string) => {
+      controller.style.DispatchPolicy = policy;
+      return failedChecks(copy, metamodel, controller);
+    };
+    [...policies, ' FIFO ', ''].forEach(policy => expect(checksFor(policy)).toEqual([]));
+    ['round-robin', 'nearest first', ' '].forEach(policy => expect(checksFor(policy)).toEqual(['Dispatch policy']));
   });
 
   it('reports the deadlock and the transitions that never fire on the behaviour elements', () => {

@@ -135,6 +135,9 @@ that needs one:
 | `priority-first` | the waiting task with the lowest `Priority` number |
 | `fifo` | the task that has waited longest |
 
+Validation in Studio reports an error for any other `DispatchPolicy` value,
+because the brain does not start with it.
+
 A task with `assignedTo` goes only to that robot. A task without it goes to a
 robot that the controller `controls`. A robot keeps its task until it drops
 the product. Then the task waits for a robot again, because the conveyors keep
