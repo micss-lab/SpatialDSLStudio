@@ -14,11 +14,9 @@ const makeElement = (shape: string): DiagramElement => ({
   y: 0,
   width: 120,
   height: 80,
+  placement: { size: { extentXMm: 600, extentYMm: 900, extentZMm: 300 } },
   style: {
     name: shape,
-    widthMm: 600,
-    heightMm: 900,
-    depthMm: 300,
     appearance: JSON.stringify({
       type: shape,
       shape,

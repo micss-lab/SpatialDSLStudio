@@ -10,9 +10,9 @@ function makeElement(id: string, name: string, modelElementId = 'Conveyor'): Mod
     modelElementId,
     style: { name },
     references: {},
-    presentation: {
-      position3D: { x: 0, y: 0, z: 0 },
-      size3D: { widthMm: 100, heightMm: 200, depthMm: 50 },
+    placement: {
+      position: { x: 0, y: 0, z: 0 },
+      size: { extentXMm: 100, extentYMm: 200, extentZMm: 50 },
     },
   };
 }
@@ -125,20 +125,20 @@ describe('CodegenContextBuilderService elevation contract', () => {
     [-750, -750],
   ])('exposes z=%s as Z and BaseElevationMm', (z, expected) => {
     const element = makeElement('drone', 'Inspection Drone', 'InspectionDrone');
-    element.presentation!.position3D = { x: 1200, y: 800, z };
+    element.placement!.position = { x: 1200, y: 800, z };
 
     const context = new CodegenContextBuilderService().prepareSingleElementContext(element, placementMetamodel);
-    expect(context.position3D).toEqual({ x: 1200, y: 800, z });
+    expect(context.placement.position).toEqual({ x: 1200, y: 800, z });
     expect(context.Z).toBe(expected);
     expect(context.BaseElevationMm).toBe(expected);
   });
 
-  it('normalizes a legacy two-coordinate position to z = 0', () => {
+  it('normalizes a two-coordinate position to z = 0', () => {
     const element = makeElement('legacy', 'Legacy');
-    element.presentation!.position3D = { x: 5, y: 6 } as any;
+    element.placement!.position = { x: 5, y: 6 } as any;
 
     expect(new CodegenContextBuilderService().prepareSingleElementContext(element, placementMetamodel)).toMatchObject({
-      position3D: { x: 5, y: 6, z: 0 },
+      placement: { position: { x: 5, y: 6, z: 0 } },
       X: 5,
       Y: 6,
       Z: 0,
@@ -146,18 +146,16 @@ describe('CodegenContextBuilderService elevation contract', () => {
     });
   });
 
-  it('uses a diagram-local position override, including elevation', () => {
+  it('reads the placement of a view node, including elevation', () => {
     const context = new CodegenContextBuilderService().prepareSingleElementContext({
       id: 'diagram-drone',
       type: 'node',
       modelElementId: 'InspectionDrone',
-      style: {
-        name: 'Drone view',
-        position3D: { x: 20, y: 30, z: 4700 },
-      },
+      style: { name: 'Drone view' },
+      placement: { position: { x: 20, y: 30, z: 4700 } },
     }, placementMetamodel);
 
-    expect(context.position3D).toEqual({ x: 20, y: 30, z: 4700 });
+    expect(context.placement.position).toEqual({ x: 20, y: 30, z: 4700 });
     expect(context.Z).toBe(4700);
   });
 
@@ -175,8 +173,10 @@ describe('CodegenContextBuilderService placement', () => {
     ...makeElement('e', 'Element', modelElementId),
     presentation: {
       position2D: { x: 7, y: 8 },
-      position3D: { x: 1200, y: 800, z: 300 },
-      size3D: { widthMm: 1000, heightMm: 400, depthMm: 2000 },
+    },
+    placement: {
+      position: { x: 1200, y: 800, z: 300 },
+      size: { extentXMm: 1000, extentYMm: 400, extentZMm: 2000 },
       rotationZ: 90,
     },
   });
@@ -189,7 +189,7 @@ describe('CodegenContextBuilderService placement', () => {
 
   it('gives a class with placement None no placement fields, not even from its 2D layout', () => {
     const context = new CodegenContextBuilderService().prepareSingleElementContext(placed('Task'), placementMetamodel);
-    ['X', 'Y', 'Z', 'RZ', 'Length', 'Width', 'Height', 'BaseElevationMm', 'position3D', 'size3D', 'rotationZ']
+    ['X', 'Y', 'Z', 'RZ', 'Length', 'Width', 'Height', 'BaseElevationMm', 'placement']
       .forEach(field => expect(context).not.toHaveProperty(field));
     expect(context.position2D).toEqual({ x: 7, y: 8 });
     expect(context.name).toBe('Element');

@@ -70,7 +70,7 @@ describe('Coordinate Conversion', () => {
     });
 
     it('maps persisted X/Y/Z extents onto Three.js X/Y/Z dimensions', () => {
-      expect(domainExtentsToThree({ widthMm: 1200, heightMm: 800, depthMm: 400 }))
+      expect(domainExtentsToThree({ extentXMm: 1200, extentYMm: 800, extentZMm: 400 }))
         .toEqual([1200, 400, 800]);
     });
   });

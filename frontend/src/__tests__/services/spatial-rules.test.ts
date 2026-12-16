@@ -50,16 +50,16 @@ const element = (
   id: string,
   classId: string,
   pose?: { x: number; y: number; z?: number; rotationZ?: number },
-  size?: { widthMm: number; heightMm: number; depthMm: number }
+  size?: { extentXMm: number; extentYMm: number; extentZMm: number }
 ): ModelElement => ({
   id,
   modelElementId: classId,
   style: { name: id },
   references: {},
   ...(pose ? {
-    presentation: {
-      position3D: { x: pose.x, y: pose.y, z: pose.z ?? 0 },
-      ...(size ? { size3D: size } : {}),
+    placement: {
+      position: { x: pose.x, y: pose.y, z: pose.z ?? 0 },
+      ...(size ? { size } : {}),
       ...(pose.rotationZ !== undefined ? { rotationZ: pose.rotationZ } : {}),
     },
   } : {}),
@@ -73,7 +73,7 @@ const modelOf = (elements: ModelElement[]): Model => ({
   elements,
 });
 
-const conveyorSize = { widthMm: 2000, heightMm: 500, depthMm: 1000 };
+const conveyorSize = { extentXMm: 2000, extentYMm: 500, extentZMm: 1000 };
 
 const rule = (overrides: Partial<SpatialRule>): SpatialRule => ({
   id: 'rule-1',
@@ -119,7 +119,7 @@ describe('evaluateSpatialRules: noOverlap', () => {
       element('c2', 'conveyor', { x: 1400, y: 0, rotationZ: 90 }, conveyorSize),
     ];
     expect(evaluateSpatialRules(metamodelWith([rule({})]), modelOf(elements))).toHaveLength(0);
-    elements[1].presentation!.rotationZ = 0;
+    elements[1].placement!.rotationZ = 0;
     expect(evaluateSpatialRules(metamodelWith([rule({})]), modelOf(elements))).toHaveLength(1);
   });
 
@@ -192,7 +192,7 @@ describe('evaluateSpatialRules: maxDistance', () => {
   const rangeRule = rule({
     kind: 'maxDistance', sourceClassId: 'sensor', targetClassId: 'gateway', distanceMm: 10000, name: 'Range',
   });
-  const small = { widthMm: 100, heightMm: 100, depthMm: 100 };
+  const small = { extentXMm: 100, extentYMm: 100, extentZMm: 100 };
 
   it('reports each source with no target centre within the distance', () => {
     const issues = evaluateSpatialRules(metamodelWith([rangeRule]), modelOf([
@@ -229,10 +229,10 @@ describe('evaluateSpatialRules: maxDistance', () => {
 
 describe('evaluateSpatialRules: within', () => {
   const withinRule = rule({ kind: 'within', sourceClassId: 'sensor', targetClassId: 'zone', name: 'In a room' });
-  const detector = { widthMm: 200, heightMm: 200, depthMm: 100 };
+  const detector = { extentXMm: 200, extentYMm: 200, extentZMm: 100 };
 
-  it('uses the metaclass default extents for zones without size3D', () => {
-    expect(defaultSizeForClass(metamodelWith([]), 'room')).toEqual({ widthMm: 4000, heightMm: 3000, depthMm: 3000 });
+  it('uses the metaclass default extents for zones without a size', () => {
+    expect(defaultSizeForClass(metamodelWith([]), 'room')).toEqual({ extentXMm: 4000, extentYMm: 3000, extentZMm: 3000 });
     const issues = evaluateSpatialRules(metamodelWith([withinRule]), modelOf([
       element('room', 'room', { x: 0, y: 0 }),
       element('inside', 'sensor', { x: 1800, y: 0, z: 2700 }, detector),
@@ -258,7 +258,7 @@ describe('evaluateSpatialRules: within', () => {
     ];
     // Turned 90 degrees, the 4000 mm side runs along Y.
     expect(evaluateSpatialRules(metamodelWith([withinRule]), modelOf(elements))).toHaveLength(0);
-    elements[0].presentation!.rotationZ = 0;
+    elements[0].placement!.rotationZ = 0;
     expect(evaluateSpatialRules(metamodelWith([withinRule]), modelOf(elements))).toHaveLength(1);
   });
 
@@ -348,12 +348,12 @@ describe('Smart Warehouse example rules', () => {
     const moved: Model = JSON.parse(JSON.stringify(model));
     const conveyors = moved.elements.filter(candidate => candidate.style.name?.startsWith('Conveyor'));
     const [first, second] = conveyors;
-    second.presentation!.position3D = {
-      x: first.presentation!.position3D!.x + 3500,
-      y: first.presentation!.position3D!.y,
+    second.placement!.position = {
+      x: first.placement!.position!.x + 3500,
+      y: first.placement!.position!.y,
       z: 0,
     };
-    second.presentation!.rotationZ = 90;
+    second.placement!.rotationZ = 90;
 
     const issues = evaluateSpatialRules(metamodel, moved);
     expect(issues).toHaveLength(1);

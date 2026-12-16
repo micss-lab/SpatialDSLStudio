@@ -149,7 +149,7 @@ describe('example bundle id remapping', () => {
 
     expect(aerialView.modelId).toBe(warehouseModel.id);
     expect(drones).toHaveLength(2);
-    expect(drones.map(drone => drone.presentation?.position3D?.z).sort((a, b) => (a || 0) - (b || 0)))
+    expect(drones.map(drone => drone.placement?.position?.z).sort((a, b) => (a || 0) - (b || 0)))
       .toEqual([0, 4500]);
     drones.forEach(drone => expect(aerialView.includedElementIds).toContain(drone.id));
   });

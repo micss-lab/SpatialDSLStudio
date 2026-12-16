@@ -72,6 +72,7 @@ jest.mock('../../contexts/ProjectContext', () => ({
 }));
 
 jest.mock('../../services/diagram', () => ({
+  ...jest.requireActual('../../services/diagram/floor-plan'),
   concreteSyntaxResolver: {
     resolve2D: jest.fn(() => ({ defaultSize: { width: 120, height: 80 } })),
     resolveEdge: jest.fn(() => ({})),
@@ -209,7 +210,9 @@ describe('DiagramEditor authored tool interactions', () => {
       expect(mockedToolService.executeCreateNodeTool).toHaveBeenCalledWith(
         diagram.id,
         expect.objectContaining({ id: 'tool-floor-mobile-robot' }),
-        expect.objectContaining({ position2D: { x: 240, y: 180 } })
+        expect.objectContaining({ position2D: { x: 240, y: 180 } }),
+        // The floor plan places the new robot where it was dropped: the box centre (300, 220) at 20 mm per pixel.
+        expect.objectContaining({ position: { x: 6000, y: -4400, z: 0 } })
       );
     });
   });
