@@ -112,6 +112,21 @@ class ObservationTests(unittest.TestCase):
         self.assertNotEqual((first["robot-a"]["x"], first["robot-a"]["y"]),
                             (last["robot-a"]["x"], last["robot-a"]["y"]))
 
+    def test_standin_writes_each_behaviour_step_that_pose_readers_skip(self):
+        header, samples = self.run_standin()
+        steps = observe.read_transitions(self.path("observations.jsonl"))
+        self.assertEqual(len(samples), 21)
+        self.assertTrue(steps)
+        self.assertEqual({step["robotId"] for step in steps}, {"robot-a", "robot-b"})
+        first = steps[0]
+        self.assertEqual(sorted(first), ["behaviourId", "from", "kind", "robotId", "t", "to", "transitionId"])
+        self.assertEqual((first["behaviourId"], first["transitionId"]), ("default", "default/picked-up"))
+        self.assertEqual((first["from"], first["to"]), ("default/to_pickup", "default/to_dropoff"))
+        for robot in ("robot-a", "robot-b"):
+            own = [step for step in steps if step["robotId"] == robot]
+            self.assertEqual([step["from"] for step in own[1:]], [step["to"] for step in own[:-1]])
+        self.assertEqual([step["t"] for step in steps], sorted(step["t"] for step in steps))
+
     def test_disturbance_displaces_the_element_from_its_time_on(self):
         disturbance = run_standin_sim.parse_disturbance("Rack:-1.2,0.5,0,15@4")
         _, samples = self.run_standin(disturbances=[disturbance])

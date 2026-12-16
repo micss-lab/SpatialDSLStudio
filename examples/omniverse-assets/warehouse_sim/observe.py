@@ -14,6 +14,14 @@ write the same records.
             "controlledElementIds": [...]}
   line 2+  {"t": seconds, "elementId": ..., "prim": ..., "layer": ...,
             "x": m, "y": m, "z": m, "yaw": deg}
+           {"kind": "transition", "t": seconds, "robotId": ..., "behaviourId": ...,
+            "transitionId": ..., "from": place ID, "to": place ID}
+
+A record with a `kind` is not a pose. Readers skip each kind they do not use,
+so a log with transition records still loads in a reader that knows only poses.
+A transition record names the model elements of a behaviour step that the robot
+brain fired: the robot, its behaviour, the transition, and the places (or
+states) the robot leaves and enters.
 
 `bundleFiles` maps each generated file the run used (the layout JSON, the root
 scene layer, and its sublayers) to its SHA-256; `bundleFingerprint` hashes that
@@ -33,6 +41,7 @@ import math
 import os
 
 SCHEMA = "spatialdsl.observations/1"
+TRANSITION = "transition"
 ELEMENT_ID_ATTRIBUTE = "spatialDsl:elementId"
 
 
@@ -99,6 +108,11 @@ class ObservationRecorder:
             self._write({"t": round(float(t), 6), **pose})
         self.samples += 1
 
+    def transition(self, t, *, robot_id, behaviour_id, transition_id, source, target):
+        """One behaviour step: the robot's token moves from the place `source` to `target`."""
+        self._write({"kind": TRANSITION, "t": round(float(t), 6), "robotId": robot_id, "behaviourId": behaviour_id,
+                     "transitionId": transition_id, "from": source, "to": target})
+
     def close(self):
         self._handle.close()
 
@@ -146,16 +160,28 @@ def sample_stage(traced):
 
 def read_log(path):
     """Return (header, samples); samples is a list of (t, {elementId: record}) in time order."""
-    with open(path, "r", encoding="utf-8") as handle:
-        lines = [json.loads(line) for line in handle if line.strip()]
-    if not lines or lines[0].get("schema") != SCHEMA:
-        raise ValueError("%s is not a %s log" % (path, SCHEMA))
+    lines = _read_records(path)
     samples = []
     for record in lines[1:]:
+        if "kind" in record:
+            continue
         if not samples or samples[-1][0] != record["t"]:
             samples.append((record["t"], {}))
         samples[-1][1][record["elementId"]] = record
     return lines[0], samples
+
+
+def read_transitions(path):
+    """The transition records of a log, in the order the run wrote them."""
+    return [record for record in _read_records(path)[1:] if record.get("kind") == TRANSITION]
+
+
+def _read_records(path):
+    with open(path, "r", encoding="utf-8") as handle:
+        lines = [json.loads(line) for line in handle if line.strip()]
+    if not lines or lines[0].get("schema") != SCHEMA:
+        raise ValueError("%s is not a %s log" % (path, SCHEMA))
+    return lines
 
 
 def snapshot(scene_path, out_path, layout_path=None):

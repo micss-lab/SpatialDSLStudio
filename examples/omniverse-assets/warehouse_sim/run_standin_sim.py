@@ -2,7 +2,8 @@
 
 The MAS brain drives the robots kinematically, exactly as the Isaac Sim bridge
 does in its default control mode, and the run is recorded in the same
-observation log (see observe.py). Everything the brain does not drive stays at
+observation log (see observe.py), with a transition record for each behaviour
+step the brain fires. Everything the brain does not drive stays at
 its authored pose unless a disturbance moves it, which is what a physics engine
 does when something pushes an object or an asset does not rest where it was
 placed.
@@ -94,6 +95,7 @@ def run(layout_path, authored_path, out_path, *, seconds=60.0, observe_hz=2.0, d
         scene=os.path.basename(authored_path), controlled=robot_ids.values(),
     )
     pending = sorted(disturbances, key=lambda item: item["t"])
+    written = 0
     steps = int(round(seconds / CONTROL_DT))
     sample_every = max(1, int(round(1.0 / (observe_hz * CONTROL_DT))))
     for step in range(steps + 1):
@@ -114,6 +116,11 @@ def run(layout_path, authored_path, out_path, *, seconds=60.0, observe_hz=2.0, d
         if step % sample_every == 0:
             recorder.sample(t, [poses[element_id] for element_id in sorted(poses)])
         outputs = mas.update(reported)
+        for step_record in mas.fired[written:]:
+            recorder.transition(step_record["t"], robot_id=step_record["robotId"],
+                                behaviour_id=step_record["behaviour"], transition_id=step_record["transition"],
+                                source=step_record["from"], target=step_record["to"])
+        written = len(mas.fired)
         for robot in mas.robots:
             tx, ty, speed = outputs[robot.name]["target"]
             x, y, heading = reported[robot.name]
