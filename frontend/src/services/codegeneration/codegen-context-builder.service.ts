@@ -9,6 +9,7 @@ import { metamodelService } from '../metamodel';
 import { modelService } from '../model';
 import { codegenInheritanceUtilsService } from './codegen-inheritance-utils.service';
 import { elementPlacement, isPlaced, placementLookup, resolvePlacement } from '../spatial';
+import { behaviourElements, robotBehaviours } from '../behaviour/behaviour-net';
 import { PlacementReadTracker } from './packaging/placement-reads';
 import {
   AssetBindings,
@@ -347,6 +348,11 @@ export class CodegenContextBuilderService {
       elementContext.generationIndex = index + 1;
     });
 
+    const behaviours = robotBehaviours(behaviourElements(elements, metaclassIdToName));
+    Object.keys(behaviours.netIdByRobot).forEach(robotId => {
+      if (elementContextById[robotId]) elementContextById[robotId].behaviourNetId = behaviours.netIdByRobot[robotId];
+    });
+
     // Preserve raw reference IDs for backwards compatibility and additionally
     // expose immutable target summaries so templates never need hard-coded IDs.
     const targetSummary = (targetId: string): any => {
@@ -382,6 +388,7 @@ export class CodegenContextBuilderService {
     context.elementsByClassName = elementsByClassName;
     context.placedElementsByClassName = placedElementsByClassName;
     context.assetManifest = plan.manifest;
+    context.behaviourNets = behaviours.nets;
     
     // Count elements by type (using IDs)
     context.countByClass = {};

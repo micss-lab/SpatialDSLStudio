@@ -1,17 +1,21 @@
 import fs from 'fs';
 import path from 'path';
 
-// The frontend cannot import shared/, so the packaging folder is mirrored.
+// The frontend cannot import shared/, so these folders are mirrored.
 // Frontend files are read at run time: the backend image has no frontend/ folder.
 const repoRoot = path.resolve(__dirname, '../../../..');
-const sharedDir = path.join(repoRoot, 'shared/packaging');
-const frontendDir = path.join(repoRoot, 'frontend/src/services/codegeneration/packaging');
+const mirrors: Array<[string, string, number]> = [
+  ['shared/packaging', 'frontend/src/services/codegeneration/packaging', 7],
+  ['shared/behaviour', 'frontend/src/services/behaviour', 1],
+];
 
-describe('packaging parity between shared/ and the frontend mirror', () => {
+describe.each(mirrors)('parity between %s and the frontend mirror %s', (shared, frontend, leastFiles) => {
+  const sharedDir = path.join(repoRoot, shared);
+  const frontendDir = path.join(repoRoot, frontend);
   const sharedFiles = fs.readdirSync(sharedDir).filter(name => name.endsWith('.ts')).sort();
 
   it('mirrors the same files', () => {
-    expect(sharedFiles.length).toBeGreaterThanOrEqual(7);
+    expect(sharedFiles.length).toBeGreaterThanOrEqual(leastFiles);
     expect(fs.readdirSync(frontendDir).filter(name => name.endsWith('.ts')).sort()).toEqual(sharedFiles);
   });
 

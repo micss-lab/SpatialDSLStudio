@@ -106,7 +106,8 @@ Each transition has a `Guard` and an `Action`:
 | `Guard` | Empty (always), `Arrived` (at the target), `BatteryLow` (`BatteryLevel` at or below `LowBatteryThreshold`), `BatteryFull`, `HasProduct`, `NoProduct` |
 | `Action` | A list, separated by commas, of `GoToPickup`, `GoToDropoff`, `GoToCharger`, `Pick`, `Drop`, `Charge`, `Wait`, `GiveWay` |
 
-A `GoTo` action goes to the nearest pickup, drop-off or charger. Set the
+`GoToPickup` goes to the robot's next pickup in turn, `GoToDropoff` to the
+drop-off of that pickup, and `GoToCharger` to the nearest charger. Set the
 transition's `pickup`, `dropoff` or `charger` to choose one.
 
 The behaviour with `DefaultForMobileRobots` set applies to every mobile robot.
@@ -115,9 +116,16 @@ To give one robot a different behaviour, set its `stateMachine` or
 target for each state transition, arcs that join a place and a transition,
 and only words from the table above.
 
-Behaviours have no 3D position. The 3D view and the generated files leave
-them out. The robot brain does not read them yet: it always runs the default
-cycle.
+Behaviours have no 3D position. The 3D view and the generated scene leave
+them out. The generated `warehouse_layout.json` holds each robot's behaviour,
+translated into a Petri net with the model element IDs, and the robot brain
+follows it. In a Petri net, a place with `InitialTokens` holds shared tokens,
+such as a free charger; the other places hold robots. If the layout has no
+behaviour for a robot, the brain runs the default cycle above. The brain stops
+before the run if a guard or action is not in the table, and names the
+transition. See the
+[warehouse simulation README](../../examples/omniverse-assets/warehouse_sim/README.md#robot-behaviour)
+for how the brain runs the nets.
 
 ## Step 4: Generate and Download the Bundle
 

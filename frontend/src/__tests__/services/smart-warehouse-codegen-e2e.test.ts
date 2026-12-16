@@ -208,9 +208,9 @@ describe('Smart Warehouse codegen end-to-end (import -> generate -> zip)', () =>
       expect.objectContaining({ name: 'Inspection Drone Alpha', z: 4.5 }),
       expect.objectContaining({ name: 'Inspection Drone Beta', z: 0 }),
     ]);
-    Object.values(parsedLayout)
-      .filter(Array.isArray)
-      .flat()
+    Object.entries(parsedLayout)
+      .filter(([group, records]) => group !== 'behaviours' && Array.isArray(records))
+      .flatMap(([, records]) => records as any[])
       .forEach((record: any) => {
         expect(Number.isFinite(record.z)).toBe(true);
         expect(Number.isFinite(record.yaw)).toBe(true);

@@ -212,10 +212,14 @@ describe('Smart Warehouse code generation project fixtures', () => {
       expect.objectContaining({ name: 'Inspection Drone Alpha', z: 4.5, kinematic: true }),
       expect.objectContaining({ name: 'Inspection Drone Beta', z: 0, kinematic: true }),
     ]);
-    Object.values(generatedLayout)
-      .filter(Array.isArray)
-      .flat()
+    Object.entries(generatedLayout)
+      .filter(([group, records]) => group !== 'behaviours' && Array.isArray(records))
+      .flatMap(([, records]) => records as any[])
       .forEach((record: any) => expect(Number.isFinite(record.z)).toBe(true));
+    const defaultCycle = (smartWarehouseModel as unknown as Model).elements.find(element => element.style.name === 'Default robot cycle')!;
+    expect(generatedLayout.robots.map((robot: any) => robot.behaviour)).toEqual([defaultCycle.id, defaultCycle.id]);
+    expect(generatedLayout.behaviours.map((net: any) => [net.id, net.source, net.places.length, net.transitions.length, net.arcs.length]))
+      .toEqual([[defaultCycle.id, 'StateMachine', 4, 6, 12]]);
     expect(outputs['generate_warehouse_usd.py']).toContain('Usd.Stage.CreateNew');
     expect(outputs['generate_warehouse_usd.py']).not.toContain('ASSET_MAP');
     const embeddedManifest = outputs['generate_warehouse_usd.py'].match(/EMBEDDED_ASSET_MANIFEST = json\.loads\(r'''(.*)'''\)/)!;

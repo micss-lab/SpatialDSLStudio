@@ -11,9 +11,11 @@ simulator over OPC UA.
   frame it writes each robot's `Location` and reads its `Target` over OPC UA.
 - **Brain** (`warehouse_brain.py`, standalone process): the multi-agent
   controller. Hosts the OPC UA server, reads `Location`, plans with `nav.py`
-  (A* global paths + local reciprocal collision avoidance), coordinates tasks
-  (ferrying between pickups and drop-offs), and writes `Target`.
+  (A* global paths + local reciprocal collision avoidance), runs each robot's
+  behaviour (by default, ferrying between pickups and drop-offs), and writes
+  `Target`.
 - **Planner** (`nav.py`): engine-independent A* + dynamic-window avoidance.
+- **Behaviour** (`behaviour.py`): the robot behaviour nets that the brain runs.
 - **Layout** (`warehouse_layout.json`): the model data, produced by the
   "Generate Warehouse Layout" code generation template from a Smart Warehouse
   model. Both processes read the same file. Every spatial record carries
@@ -37,8 +39,8 @@ Namespace `urn:warehouse:mas`. Robots are `Robot1..RobotN` (the WarehouseMAS
 | --- | --- | --- | --- |
 | `Robot{n}/Location` | Double[3] | simulator | `[x, y, headingDeg]`, metres |
 | `Robot{n}/Target` | Double[3] | brain | `[x, y, speed]`, the next point to drive toward |
-| `Robot{n}/State` | String | brain | `to_pickup` / `to_dropoff` / `to_charge` / `charging` |
-| `Robot{n}/HasProduct` | Boolean | brain | true while carrying a product to the drop-off |
+| `Robot{n}/State` | String | brain | the behaviour place or state that holds the robot; by default `to_pickup` / `to_dropoff` / `to_charge` / `charging` |
+| `Robot{n}/HasProduct` | Boolean | brain | true from a `Pick` action to the next `Drop` action |
 | `Robot{n}/BatteryLevel` | Double | brain | battery percent; drains while moving |
 
 This is the same state-out / command-in split the Visual Components connectivity
@@ -78,12 +80,69 @@ Runtime changes are authored into the stage session layer. Add
 `--save-runtime-layer warehouse_runtime.usda` to export those overrides without
 modifying any generated source layer.
 
-The brain drains `BatteryLevel` as a robot moves and, when it drops below the
-robot's `lowBattery` threshold (from the model), routes the robot to the nearest
-charging station and recharges at its `chargeRate` before resuming tasks.
-The Smart Warehouse starter shows this cycle as the state machine
-`Default robot cycle`, with the same state names. The brain does not read
-behaviour models yet: it always runs this cycle.
+The brain drains `BatteryLevel` as a robot moves, and does not drain it while
+the robot charges.
+
+## Robot behaviour
+
+Each robot follows a behaviour from the model. The layout template translates
+the robot's own state machine or Petri net, or else the behaviour with
+`DefaultForMobileRobots`, into a Petri net. It writes the nets in `behaviours`,
+and each robot names its net in `behaviour`. All IDs in a net are model element
+IDs. If a robot has no `behaviour`, the brain runs its built-in default net,
+which is the cycle of the starter's `Default robot cycle`:
+
+1. `to_pickup`: drive to the pickup. When the robot arrives, it picks a
+   product and goes `to_dropoff`.
+2. `to_dropoff`: drive to the drop-off. When the robot arrives, it drops the
+   product and goes `to_pickup` for the next pickup.
+3. From `to_pickup` or `to_dropoff`, when `BatteryLevel` is at or below the
+   robot's `lowBattery` threshold, the robot goes `to_charge`, to the nearest
+   charging station.
+4. `charging` starts when the robot arrives, at the robot's `chargeRate`. At
+   95% of the capacity, the robot goes `to_pickup` again.
+
+The brain runs the nets as follows:
+
+- Each robot is one token. The robot tokens start in the place with
+  `robotStart`. At the start, each robot drives to its first pickup.
+- A place with `initialTokens` above 0 holds shared tokens, such as a free
+  charger. Robots that use the same net share them. In the starter's `Shared
+  charger` net, the place `Charger free` holds one token, so only one robot at a
+  time can go to the charger and charge.
+- A transition fires when its guard is true, its input places hold enough
+  tokens, and its output places stay at or below their `capacity`. Each
+  transition moves one robot token, from one robot place to one robot place.
+- The brain checks the nets two times in each control step: after it reads
+  the poses and the battery, and after it plans the motion, when it knows which
+  robots arrived. At each check, a robot fires at most one transition, the
+  first one in model order that can fire.
+- The brain records each fired transition (time, robot and transition ID) in
+  `WarehouseMAS.fired`.
+
+| Guard | True when |
+| --- | --- |
+| empty | always |
+| `Arrived` | the robot is at its target |
+| `BatteryLow` | `BatteryLevel` is at or below `lowBattery` |
+| `BatteryFull` | `BatteryLevel` is at or above 95% of the capacity |
+| `HasProduct`, `NoProduct` | the robot carries a product, or not |
+
+| Action | What the robot does |
+| --- | --- |
+| `GoToPickup` | drives to the transition's `pickup`, else to its next pickup in turn |
+| `GoToDropoff` | drives to the transition's `dropoff`, else to the drop-off of its current pickup |
+| `GoToCharger` | drives to the transition's `charger`, else to the nearest charger; with no charger in the layout, the transition cannot fire |
+| `Pick`, `Drop` | takes a product, or delivers it; `Drop` also moves the robot to its next pickup |
+| `Charge` | stops and charges |
+| `Wait` | stops until the next `GoTo` action |
+| `GiveWay` | keeps the target; the avoidance in `nav.py` gives way to other robots |
+
+The brain refuses to start, with a message that names the element, if a
+transition has a guard or action outside these tables, if it goes to a pickup,
+drop-off or charger that is not in the layout, or if it does not move exactly
+one robot token. It also refuses a net without exactly one start place, and a
+robot whose `behaviour` is not in `behaviours`.
 
 Each robot's speed limit and the least distance between robot centres also come
 from the model: `maxSpeedMps` from `MaxSpeed` (mm/s) and `safeDistanceM` from
