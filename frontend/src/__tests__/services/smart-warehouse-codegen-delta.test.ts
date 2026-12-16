@@ -42,7 +42,7 @@ function generateConveyorLocations(model: Model): Array<{ Name: string; X: numbe
 }
 
 describe('smart warehouse code generation delta evidence', () => {
-  it('regenerates stable conveyor coordinates after a 2D spatial edit', () => {
+  it('keeps conveyor coordinates after a layout edit and moves them after a placement edit', () => {
     const model = clone(smartWarehouseModel) as unknown as Model;
     const modelWithReversedElements = {
       ...clone(smartWarehouseModel),
@@ -54,24 +54,27 @@ describe('smart warehouse code generation delta evidence', () => {
     expect(generateConveyorLocations(modelWithReversedElements)).toEqual(before);
 
     const conveyor = model.elements.find(element => element.style?.name === 'Conveyor');
-    if (!conveyor?.presentation?.position2D) {
-      throw new Error('Conveyor fixture is missing 2D presentation data');
+    if (!conveyor?.presentation?.position2D || !conveyor.placement?.position) {
+      throw new Error('Conveyor fixture is missing its layout or placement');
     }
 
     const delta = { x: 30, y: -25 };
-    const updated = new ModelElementCrudService().updateModelElementPresentation(
+    const crud = new ModelElementCrudService();
+    expect(crud.updateModelElementPresentation(
       model,
       conveyor.id,
-      {
-        position2D: {
-          x: conveyor.presentation.position2D.x + delta.x,
-          y: conveyor.presentation.position2D.y + delta.y,
-        },
-      },
+      { position2D: { x: conveyor.presentation.position2D.x + delta.x, y: conveyor.presentation.position2D.y + delta.y } },
       jest.fn()
-    );
+    )).toBe(true);
+    expect(generateConveyorLocations(model)).toEqual(before);
 
-    expect(updated).toBe(true);
+    const position = conveyor.placement.position;
+    expect(crud.updateModelElementPlacement(
+      model,
+      conveyor.id,
+      { position: { ...position, x: position.x + delta.x, y: position.y + delta.y } },
+      jest.fn()
+    )).toBe(true);
 
     const after = generateConveyorLocations(model);
     const changedRecords = after.filter((record, index) => JSON.stringify(record) !== JSON.stringify(before[index]));

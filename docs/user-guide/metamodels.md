@@ -108,6 +108,12 @@ Set it in the **Properties** tab of the class.
 Positions, lengths and the elevation are in millimetres. The rotation is in
 degrees. Z points up.
 
+The placement belongs to the model element, not to a view. Each element of a
+placed class stores it in its `placement` field: `position` (`x`, `y`, `z`),
+`size` (`extentXMm`, `extentYMm`, `extentZMm`) and `rotationZ`. Every view
+that shows the element shows it at the same place. The 2D layout of an element
+is a different value; see [Views](diagrams.md#switch-between-2d-and-3d).
+
 - The built-in fields are listed below the selector with the mark "built in".
   You do not add them as attributes.
 - If a class has no setting of its own, it takes the setting of its first
@@ -118,6 +124,8 @@ degrees. Z points up.
 - 3D notation in the **Notation** tab applies only to classes with placement 3D.
 - Code generation gives the placement fields only to elements of placed
   classes. See [Code Generation](code-generation.md#placement-fields).
+- JavaScript and OCL constraints read the placement as `self.placement`
+  (`position`, `size`, `rotationZ`) on elements of placed classes only.
 
 Metamodels from before this setting get it once, when the server is updated.
 JSON and Ecore files from before this setting get it when you import them.
@@ -129,6 +137,12 @@ Each class without a setting gets one by these steps:
 3. Otherwise 3D, if no model has elements of the class or of a subclass, and
    the class or a subclass has 3D notation.
 4. Otherwise None.
+
+Models from before the `placement` field kept the placement in the element
+presentation (`position3D`, `size3D` with `widthMm`, `heightMm` and `depthMm`,
+and `rotationZ`). The same three paths (the server update, imports, and
+checkpoint restore or fork) move these values into the `placement` field of
+elements of placed classes. Elements of classes with placement None lose them.
 
 ## Define attributes
 

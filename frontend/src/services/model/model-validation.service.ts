@@ -220,7 +220,6 @@ export class ModelValidationService {
       const visualizationAttributes = [
         'position',   // For positioning in diagrams
         'appearance', // For element appearance customization
-        'position3D', // For 3D mode positioning
         'color',      // For custom colors
         'size',       // For custom sizing
         'linkedModelElementId', // For diagram-model linking

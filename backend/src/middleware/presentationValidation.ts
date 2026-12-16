@@ -1,5 +1,5 @@
 import {
-  validatePosition3D,
+  validatePlacement,
   validatePresentation,
   validateVerticalPlacement3D,
 } from '../../../shared/spatial';
@@ -14,8 +14,8 @@ export function spatialElementErrors(value: unknown, path = 'element'): string[]
   if (value.presentation !== undefined) {
     errors.push(...validatePresentation(value.presentation, `${path}.presentation`));
   }
-  if (value.style?.position3D !== undefined) {
-    errors.push(...validatePosition3D(value.style.position3D, `${path}.style.position3D`));
+  if (value.placement !== undefined) {
+    errors.push(...validatePlacement(value.placement, `${path}.placement`));
   }
   if (
     isRecord(value.style?.appearance)
@@ -26,14 +26,6 @@ export function spatialElementErrors(value: unknown, path = 'element'): string[]
       `${path}.style.appearance.verticalPlacement`
     ));
   }
-  ['widthMm', 'heightMm', 'depthMm', 'rotationZ'].forEach(field => {
-    if (
-      value.style?.[field] !== undefined
-      && (typeof value.style[field] !== 'number' || !Number.isFinite(value.style[field]))
-    ) {
-      errors.push(`${path}.style.${field} must be a finite number`);
-    }
-  });
   return errors;
 }
 

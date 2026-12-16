@@ -4,6 +4,7 @@ import {
   MetaReference,
   Metamodel,
   ModelElement,
+  ElementPlacement,
   ModelElementPresentation,
   ToolDefinition,
 } from '../../models/types';
@@ -87,7 +88,8 @@ class DiagramToolExecutionService {
   async executeCreateNodeTool(
     diagramId: string,
     tool: ToolDefinition,
-    presentation?: ModelElementPresentation
+    presentation?: ModelElementPresentation,
+    placement?: ElementPlacement
   ): Promise<ToolExecutionResult<DiagramElement>> {
     if (getExecutableToolType(tool) !== 'create-node') {
       return failure('The selected tool is not a create-node tool.');
@@ -113,7 +115,8 @@ class DiagramToolExecutionService {
       diagramId,
       metaClass.id,
       presentation,
-      style
+      style,
+      placement
     );
 
     return created

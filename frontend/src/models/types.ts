@@ -374,6 +374,8 @@ export interface RepresentationFilter {
   rules: RepresentationFilterRule[];
 }
 
+export type RepresentationPositions = 'layout' | 'floorPlan';
+
 export interface RepresentationDescription {
   id: string;
   name: string;
@@ -383,6 +385,12 @@ export interface RepresentationDescription {
   visibleMetaClassIds: string[];
   creatableMetaClassIds: string[];
   tableColumns?: string[];
+  /**
+   * Where a diagram draws its nodes. Layout, the default, draws each node at
+   * its layout position. Floor plan draws elements of placed classes at their
+   * placement, seen from above.
+   */
+  positions?: RepresentationPositions;
   concreteSyntaxByMetaClassId?: Record<string, ConcreteSyntax>;
   concreteSyntaxByReferenceId?: Record<string, ConcreteSyntaxEdge>;
   containerMappings?: RepresentationContainerMapping[];
@@ -504,6 +512,8 @@ export interface ModelElement {
   style: Record<string, any>; // Values for attributes
   references: Record<string, string | string[] | null>; // References to other model elements (null for unset single refs)
   presentation?: ModelElementPresentation;
+  /** Where the element is in the world. Only elements of placed classes have it. */
+  placement?: ElementPlacement;
 }
 
 export interface Position3D {
@@ -513,17 +523,29 @@ export interface Position3D {
 }
 
 export interface Size3D {
-  widthMm: number;
-  heightMm: number;
-  depthMm: number;
+  /** Extent along the element's own X axis, in millimetres. */
+  extentXMm: number;
+  /** Extent along the element's own Y axis, in millimetres. */
+  extentYMm: number;
+  /** Vertical extent, in millimetres. */
+  extentZMm: number;
+}
+
+/**
+ * The placement of a model element: where it is in the world. The position
+ * is the plan-view centre and the base elevation, in millimetres, Z up. The
+ * rotation is about Z, in degrees. The layout of the element in a diagram is
+ * in its presentation instead.
+ */
+export interface ElementPlacement {
+  position?: Position3D;
+  rotationZ?: number;
+  size?: Size3D;
 }
 
 export interface ModelElementPresentation {
   position2D?: { x: number; y: number };
-  position3D?: Position3D;
   size2D?: { width: number; height: number };
-  size3D?: Size3D;
-  rotationZ?: number;
   appearance?: Record<string, any>;
   attachedToElementId?: string;
   attachmentSide?: 'top' | 'right' | 'bottom' | 'left';
@@ -633,6 +655,8 @@ export interface DiagramElement {
   targetId?: string; // For edges
   parentId?: string; // Parent diagram node for representation container mappings
   containerMappingId?: string; // Mapping that makes this node a visual container
+  /** The placement of the model element the node shows, for placed classes. */
+  placement?: ElementPlacement;
   style: Record<string, any>; // Visual styling - make it required
   referenceAttributes?: Record<string, any>; // Attributes for references (new)
   // Edge path [source placeholder, ...bend points, target placeholder]; the renderer
@@ -740,7 +764,7 @@ export interface SpatialQuickFixPreview {
 export interface SpatialQuickFixApplied {
   modelId: string;
   elementId: string;
-  presentation: ModelElementPresentation;
+  placement: ElementPlacement;
 }
 
 // Types for OCL Validation Results

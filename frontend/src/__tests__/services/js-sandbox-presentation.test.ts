@@ -20,9 +20,11 @@ const placedElement: ModelElement = {
   style: { name: 'Rack A' },
   references: {},
   presentation: {
-    position2D: { x: 120, y: 80 },
-    position3D: { x: 1200, y: 800, z: 4500 },
-    size3D: { widthMm: 1000, heightMm: 400, depthMm: 2000 },
+    position2D: { x: 120, y: 80 }
+  },
+  placement: {
+    position: { x: 1200, y: 800, z: 4500 },
+    size: { extentXMm: 1000, extentYMm: 400, extentZMm: 2000 },
     rotationZ: 90
   }
 };
@@ -44,31 +46,33 @@ const makeModel = (elements: ModelElement[]): Model =>
   } as Model);
 
 describe('prepareContextForJS placement exposure', () => {
-  it('leaves spatial fields undefined for elements without a presentation record', () => {
+  it('leaves spatial fields undefined for elements without a layout or placement', () => {
     const context = prepareContextForJS(unplacedElement, makeModel([unplacedElement]), metamodel);
 
-    expect(context.self.position3D).toBeUndefined();
+    expect(context.self.placement).toEqual({});
     expect(context.self.position2D).toBeUndefined();
     expect(context.self.name).toBe('Rack B');
   });
 
-  it('exposes the presentation record on self', () => {
+  it('exposes the layout and the placement on self', () => {
     const context = prepareContextForJS(placedElement, makeModel([placedElement]), metamodel);
 
-    expect(context.self.position3D).toEqual({ x: 1200, y: 800, z: 4500 });
     expect(context.self.position2D).toEqual({ x: 120, y: 80 });
-    expect(context.self.size3D).toEqual({ widthMm: 1000, heightMm: 400, depthMm: 2000 });
-    expect(context.self.rotationZ).toBe(90);
+    expect(context.self.placement).toEqual({
+      position: { x: 1200, y: 800, z: 4500 },
+      size: { extentXMm: 1000, extentYMm: 400, extentZMm: 2000 },
+      rotationZ: 90
+    });
   });
 
-  it('keeps presentation authoritative over unmigrated legacy style placement', () => {
+  it('keeps the placement field over an attribute value with the same name', () => {
     const overridden: ModelElement = {
       ...placedElement,
-      style: { name: 'Rack A', position3D: { x: 5, y: 6, z: 25 } }
+      style: { name: 'Rack A', placement: 'north wall' }
     };
     const context = prepareContextForJS(overridden, makeModel([overridden]), metamodel);
 
-    expect(context.self.position3D).toEqual({ x: 1200, y: 800, z: 4500 });
+    expect(context.self.placement.position).toEqual({ x: 1200, y: 800, z: 4500 });
   });
 
   it('exposes placement on peer elements via model.elements', () => {
@@ -79,7 +83,7 @@ describe('prepareContextForJS placement exposure', () => {
     );
 
     const peer = context.model.elements.find((e: any) => e.id === 'el-1');
-    expect(peer.position3D).toEqual({ x: 1200, y: 800, z: 4500 });
+    expect(peer.placement.position).toEqual({ x: 1200, y: 800, z: 4500 });
     expect(peer.name).toBe('Rack A');
   });
 
@@ -96,8 +100,8 @@ describe('prepareContextForJS placement exposure', () => {
       metamodel
     );
 
-    expect(context.self.neighbor.position3D).toEqual({ x: 1200, y: 800, z: 4500 });
-    expect(context.self.shelves[0].position3D).toEqual({ x: 1200, y: 800, z: 4500 });
+    expect(context.self.neighbor.placement.position).toEqual({ x: 1200, y: 800, z: 4500 });
+    expect(context.self.shelves[0].placement.position).toEqual({ x: 1200, y: 800, z: 4500 });
   });
 
   it('evaluates a spatial constraint against real placement values end-to-end', () => {
@@ -105,7 +109,7 @@ describe('prepareContextForJS placement exposure', () => {
     const sandbox = createJSSandbox(context, makeModel([placedElement]));
 
     const result = evaluateInSandbox(
-      'self.position3D && self.position3D.x >= 0 && self.position3D.y >= 0',
+      'self.placement.position && self.placement.position.x >= 0 && self.placement.position.y >= 0',
       sandbox
     );
 
@@ -116,13 +120,13 @@ describe('prepareContextForJS placement exposure', () => {
     const outOfBounds: ModelElement = {
       ...placedElement,
       id: 'el-4',
-      presentation: { position3D: { x: -50, y: 800, z: 0 } }
+      placement: { position: { x: -50, y: 800, z: 0 } }
     };
     const context = prepareContextForJS(outOfBounds, makeModel([outOfBounds]), metamodel);
     const sandbox = createJSSandbox(context, makeModel([outOfBounds]));
 
     const result = evaluateInSandbox(
-      '!self.position3D || (self.position3D.x >= 0 && self.position3D.y >= 0)',
+      '!self.placement.position || (self.placement.position.x >= 0 && self.placement.position.y >= 0)',
       sandbox
     );
 

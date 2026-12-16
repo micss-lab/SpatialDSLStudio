@@ -12,10 +12,13 @@ import {
   concreteSyntaxResolver,
   diagramService,
   diagramToolExecutionService,
+  floorPlanPosition,
   getExecutableToolType,
+  isFloorPlan,
   viewValidationService,
 } from '../../services/diagram';
 import { modelService } from '../../services/model';
+import { isPlaced, placementLookup } from '../../services/spatial';
 import { viewpointService } from '../../services/viewpoint.service';
 import { DiagramElement, ModelElement, ToolDefinition, ValidationIssue } from '../../models/types';
 import DiagramPalette, { DiagramPaletteDragItem } from '../palette/DiagramPalette';
@@ -698,16 +701,23 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
           const size2D = exemplar?.presentation?.size2D || resolved2D.defaultSize || { width: 120, height: 80 };
           const presentation = {
             ...(exemplar?.presentation?.appearance ? { appearance: exemplar.presentation.appearance } : {}),
-            ...(exemplar?.presentation?.size3D ? { size3D: exemplar.presentation.size3D } : {}),
-            ...(typeof exemplar?.presentation?.rotationZ === 'number' ? { rotationZ: exemplar.presentation.rotationZ } : {}),
             position2D: { x, y },
             size2D,
           };
+          const placed = isPlaced(placementLookup(metamodel || undefined)(draggingPaletteItem.metaClass.id));
+          const placement = placed ? {
+            ...(exemplar?.placement?.size && { size: exemplar.placement.size }),
+            ...(typeof exemplar?.placement?.rotationZ === 'number' && { rotationZ: exemplar.placement.rotationZ }),
+            ...(isFloorPlan(activeRepresentationDescription) && {
+              position: floorPlanPosition({ x, y, width: size2D.width, height: size2D.height }),
+            }),
+          } : undefined;
           if (draggingPaletteItem.tool) {
             const result = await diagramToolExecutionService.executeCreateNodeTool(
               diagramId,
               draggingPaletteItem.tool,
-              presentation
+              presentation,
+              placement
             );
             setToolFeedback({ severity: result.ok ? 'success' : 'error', message: result.message });
             newElement = result.value || null;
@@ -716,7 +726,8 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
               diagramId,
               draggingPaletteItem.metaClass.id,
               presentation,
-              { name: `${draggingPaletteItem.metaClass.name} 1` }
+              { name: `${draggingPaletteItem.metaClass.name} 1` },
+              placement
             );
           }
         }
@@ -1837,6 +1848,7 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
               diagramId={diagramId}
               onCreatePin={handleCreatePin}
               propertySections={activeRepresentationDescription?.propertySections}
+              floorPlan={isFloorPlan(activeRepresentationDescription)}
               onReferenceChange={(referenceName, value) => {
                 if (!model) return;
                 const semanticElementId = getLinkedModelElementId(selectedElement);

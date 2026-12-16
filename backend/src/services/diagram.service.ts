@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { 
   Diagram, 
   DiagramElement, 
+  ElementPlacement,
   GridSettings,
   MetaAttribute,
   MetaClass,
@@ -30,10 +31,8 @@ import { canPerformOperation } from '../middleware/permissions';
 import { viewpointService } from './viewpoint.service';
 import { spatialElementErrors } from '../middleware/presentationValidation';
 import {
-  isFiniteNumber,
-  normalizeModelElementSpatial,
-  normalizePosition3D,
-  normalizePresentation,
+  normalizePlacement,
+  validatePlacement,
   validatePresentation,
 } from '../../../shared/spatial';
 import { contentHash } from './lifecycle/canonical';
@@ -54,14 +53,16 @@ class DiagramService {
     if (errors.length > 0) throw new ApiError(400, errors[0]);
   }
 
+  private assertValidPlacement(placement: ElementPlacement, path = 'placement'): void {
+    const errors = validatePlacement(placement, path);
+    if (errors.length > 0) throw new ApiError(400, errors[0]);
+  }
+
   private normalizeDiagramElements(elements: DiagramElement[] = []): DiagramElement[] {
     return elements.map((element, index) => {
       const errors = spatialElementErrors(element, `elements[${index}]`);
       if (errors.length > 0) throw new ApiError(400, errors[0]);
-      const position3D = normalizePosition3D(element.style?.position3D);
-      return position3D
-        ? { ...element, style: { ...element.style, position3D } }
-        : element;
+      return element.placement ? { ...element, placement: normalizePlacement(element.placement) } : element;
     });
   }
 
@@ -170,7 +171,8 @@ class DiagramService {
     metaClass: MetaClass,
     metamodel: Metamodel,
     presentation?: ModelElementPresentation,
-    style: Record<string, any> = {}
+    style: Record<string, any> = {},
+    placement?: ElementPlacement
   ): ModelElement {
     const elementStyle: Record<string, any> = {};
     const references: ModelElement['references'] = {};
@@ -215,19 +217,21 @@ class DiagramService {
         : null as any;
     }
 
-    const normalizedPresentation = normalizePresentation({
+    const elementPresentation: ModelElementPresentation = {
       position2D: { x: 0, y: 0 },
       size2D: { width: 120, height: 80 },
       ...(presentation || {}),
-    });
-    this.assertValidPresentation(normalizedPresentation);
+    };
+    this.assertValidPresentation(elementPresentation);
+    if (placement) this.assertValidPlacement(placement);
 
     return {
       id: uuidv4(),
       modelElementId: metaClass.id,
       style: elementStyle,
       references,
-      presentation: normalizedPresentation,
+      presentation: elementPresentation,
+      ...(placement && Object.keys(placement).length > 0 && { placement: normalizePlacement(placement) }),
     };
   }
 
@@ -253,24 +257,6 @@ class DiagramService {
         width: typeof element.width === 'number' ? element.width : (current?.size2D?.width ?? 120),
         height: typeof element.height === 'number' ? element.height : (current?.size2D?.height ?? 80),
       };
-    }
-
-    if (style.position3D && typeof style.position3D === 'object') {
-      const position3D = normalizePosition3D(style.position3D);
-      if (position3D) presentation.position3D = position3D;
-    }
-
-    const hasSize3D = ['widthMm', 'heightMm', 'depthMm'].some(key => typeof style[key] === 'number');
-    if (hasSize3D) {
-      presentation.size3D = {
-        widthMm: typeof style.widthMm === 'number' ? style.widthMm : (current?.size3D?.widthMm ?? 500),
-        heightMm: typeof style.heightMm === 'number' ? style.heightMm : (current?.size3D?.heightMm ?? 800),
-        depthMm: typeof style.depthMm === 'number' ? style.depthMm : (current?.size3D?.depthMm ?? 200),
-      };
-    }
-
-    if (typeof style.rotationZ === 'number') {
-      presentation.rotationZ = style.rotationZ;
     }
 
     if (style.appearance !== undefined) {
@@ -301,42 +287,13 @@ class DiagramService {
     }
 
     this.assertValidPresentation(presentation);
-    return normalizePresentation(presentation);
+    return presentation;
   }
 
-  private withSyncedSpatialPosition(
-    current: ModelElementPresentation | undefined,
-    updates: ModelElementPresentation
-  ): ModelElementPresentation {
-    const normalizedCurrent = normalizePresentation(current);
-    const normalizedUpdates = normalizePresentation(updates);
-    const current2D = normalizedCurrent?.position2D;
-    const current3D = normalizedCurrent?.position3D;
-    const aligned = !current2D || !current3D
-      || (current2D.x === current3D.x && current2D.y === current3D.y);
-
-    if (normalizedUpdates.position3D && !normalizedUpdates.position2D && aligned) {
-      return {
-        ...normalizedUpdates,
-        position2D: {
-          x: normalizedUpdates.position3D.x,
-          y: normalizedUpdates.position3D.y,
-        },
-      };
-    }
-
-    if (!aligned || !normalizedUpdates.position2D || normalizedUpdates.position3D || !current2D || !current3D) {
-      return normalizedUpdates;
-    }
-
-    return {
-      ...normalizedUpdates,
-      position3D: {
-        x: current3D.x + (normalizedUpdates.position2D.x - current2D.x),
-        y: current3D.y + (normalizedUpdates.position2D.y - current2D.y),
-        z: current3D.z,
-      },
-    };
+  private placementFromDiagramElement(element: Partial<DiagramElement>): ElementPlacement | undefined {
+    if (element.placement === undefined) return undefined;
+    this.assertValidPlacement(element.placement);
+    return normalizePlacement(element.placement);
   }
 
   private mergePresentation(
@@ -344,20 +301,27 @@ class DiagramService {
     updates: ModelElementPresentation
   ): ModelElementPresentation {
     this.assertValidPresentation(updates);
-    const normalizedCurrent = normalizePresentation(current);
-    const syncedUpdates = this.withSyncedSpatialPosition(normalizedCurrent, updates);
 
     return {
-      ...(normalizedCurrent || {}),
-      ...syncedUpdates,
-      position2D: syncedUpdates.position2D || normalizedCurrent?.position2D,
-      position3D: syncedUpdates.position3D || normalizedCurrent?.position3D,
-      size2D: syncedUpdates.size2D || normalizedCurrent?.size2D,
-      size3D: syncedUpdates.size3D || normalizedCurrent?.size3D,
-      appearance: Object.prototype.hasOwnProperty.call(syncedUpdates, 'appearance')
-        ? syncedUpdates.appearance
-        : normalizedCurrent?.appearance,
+      ...(current || {}),
+      ...updates,
+      position2D: updates.position2D || current?.position2D,
+      size2D: updates.size2D || current?.size2D,
+      appearance: Object.prototype.hasOwnProperty.call(updates, 'appearance')
+        ? updates.appearance
+        : current?.appearance,
     };
+  }
+
+  private mergePlacement(
+    current: ElementPlacement | undefined,
+    updates: ElementPlacement
+  ): ElementPlacement {
+    this.assertValidPlacement(updates);
+    return normalizePlacement({
+      ...(current || {}),
+      ...Object.fromEntries(Object.entries(updates).filter(([, value]) => value !== undefined)),
+    });
   }
 
   private stripPresentationKeys(style: Record<string, any> = {}): Record<string, any> {
@@ -775,7 +739,8 @@ class DiagramService {
     modelElementId: string,
     userId: string,
     userRole: UserRole,
-    presentation?: ModelElementPresentation
+    presentation?: ModelElementPresentation,
+    placement?: ElementPlacement
   ): Promise<Diagram> {
     await this.assertCanEditDiagram(diagramId, userId, userRole);
 
@@ -815,15 +780,17 @@ class DiagramService {
     }
 
     const hasPresentationUpdate = Boolean(presentation && Object.keys(presentation).length > 0);
+    const hasPlacementUpdate = Boolean(placement && Object.keys(placement).length > 0);
     const nextPresentation = hasPresentationUpdate
       ? this.mergePresentation(modelElements[elementIndex].presentation, presentation!)
       : modelElements[elementIndex].presentation;
 
-    if (hasPresentationUpdate || this.hasPinAttachmentMetadata(nextPresentation)) {
+    if (hasPresentationUpdate || hasPlacementUpdate || this.hasPinAttachmentMetadata(nextPresentation)) {
       modelElements[elementIndex] = this.validateAndApplyPinAttachment(
         {
           ...modelElements[elementIndex],
           presentation: nextPresentation,
+          ...(hasPlacementUpdate && { placement: this.mergePlacement(modelElements[elementIndex].placement, placement!) }),
         },
         modelElements,
         metamodel,
@@ -857,7 +824,8 @@ class DiagramService {
     userId: string,
     userRole: UserRole,
     presentation?: ModelElementPresentation,
-    style: Record<string, any> = {}
+    style: Record<string, any> = {},
+    placement?: ElementPlacement
   ): Promise<{ diagram: Diagram; modelElement: ModelElement }> {
     await this.assertCanEditDiagram(diagramId, userId, userRole);
 
@@ -899,7 +867,7 @@ class DiagramService {
     const modelElements = (model.elements as unknown as ModelElement[]) || [];
     const includedElementIds = this.getIncludedElementIds(diagram);
     const modelElement = this.validateAndApplyPinAttachment(
-      this.buildModelElement(metaClass, metamodel, presentation, style),
+      this.buildModelElement(metaClass, metamodel, presentation, style, placement),
       modelElements,
       metamodel,
       representation,
@@ -1048,7 +1016,7 @@ class DiagramService {
     const elements = (row.elements as unknown as ModelElement[]) || [];
     const model: Model = {
       id: row.id, name: row.name, metamodelId: row.metamodelId, conformsTo: row.conformsToId,
-      elements: elements.map(normalizeModelElementSpatial),
+      elements,
     };
     const metamodel: Metamodel = {
       id: language.id, name: language.name, uri: language.uri, prefix: language.prefix,
@@ -1071,11 +1039,8 @@ class DiagramService {
       }),
     };
     const moving = model.elements.find(element => element.id === request.moveElementId)!;
-    const legacy2D = moving.style?.position;
-    const existingPresentation = !moving.presentation?.position2D && isFiniteNumber(legacy2D?.x) && isFiniteNumber(legacy2D?.y)
-      ? { ...moving.presentation, position2D: { x: legacy2D.x, y: legacy2D.y } } : moving.presentation;
-    const presentation = this.mergePresentation(existingPresentation, { position3D: preview.after });
-    return { modelId: row.id, elements, moving, presentation, preview };
+    const placement = this.mergePlacement(moving.placement, { position: preview.after });
+    return { modelId: row.id, elements, moving, placement, preview };
   }
 
   async previewSpatialQuickFix(
@@ -1090,15 +1055,15 @@ class DiagramService {
   ): Promise<SpatialQuickFixApplied> {
     try {
       return await prisma.$transaction(async tx => {
-        const { modelId, elements, moving, presentation, preview } = await this.prepareSpatialQuickFix(tx, projectId, diagramId, request);
+        const { modelId, elements, moving, placement, preview } = await this.prepareSpatialQuickFix(tx, projectId, diagramId, request);
         if (preview.previewHash !== expectedPreviewHash) {
           throw new ApiError(409, 'The view, model, or spatial rules changed after preview. Preview the fix again.');
         }
         await tx.model.update({
           where: { id: modelId },
-          data: { elements: elements.map(element => element.id === moving.id ? { ...moving, presentation } : element) as unknown as Prisma.InputJsonValue },
+          data: { elements: elements.map(element => element.id === moving.id ? { ...moving, placement } : element) as unknown as Prisma.InputJsonValue },
         });
-        return { modelId, elementId: moving.id, presentation };
+        return { modelId, elementId: moving.id, placement };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 15000 });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
@@ -1131,7 +1096,8 @@ class DiagramService {
             targetModelElementId,
             userId,
             userRole,
-            this.presentationFromDiagramElement(element)
+            this.presentationFromDiagramElement(element),
+            this.placementFromDiagramElement(element)
           );
         }
       }
@@ -1200,6 +1166,7 @@ class DiagramService {
       const presentation = this.presentationFromDiagramElement(updates, modelElements[elementIndex].presentation);
       const styleUpdates = this.stripPresentationKeys(updates.style || {});
       const mergedPresentation = this.mergePresentation(modelElements[elementIndex].presentation, presentation);
+      const placement = this.placementFromDiagramElement(updates);
       let nextModelElement: ModelElement = {
         ...modelElements[elementIndex],
         style: {
@@ -1207,6 +1174,7 @@ class DiagramService {
           ...styleUpdates,
         },
         presentation: mergedPresentation,
+        ...(placement && { placement: this.mergePlacement(modelElements[elementIndex].placement, placement) }),
       };
 
       if (this.hasPinAttachmentMetadata(mergedPresentation)) {

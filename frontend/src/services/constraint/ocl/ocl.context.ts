@@ -31,8 +31,6 @@ export function prepareContextForOCL(
   }
 
   // Create the base context with type information and attribute values.
-  // Placement data from element.presentation is canonical and takes precedence
-  // over any unmigrated legacy spatial keys in style.
   const context: any = {
     ...withoutPlacementFields({ ...element.style, ...element.presentation }),
     ...spatialContextFields(element, resolvePlacement(metamodel, element.modelElementId)),

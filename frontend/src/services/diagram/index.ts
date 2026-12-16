@@ -7,6 +7,7 @@ export { diagramMigrationService } from './diagram-migration.service';
 export { diagramApiSyncService } from './diagram-api-sync.service';
 export { diagramImportExportService } from './diagram-import-export.service';
 export { viewProjectionService } from './view-projection.service';
+export { FLOOR_PLAN_MM_PER_PIXEL, floorPlanBox, floorPlanPosition, isFloorPlan } from './floor-plan';
 export { appearanceService, defaultAppearance, pixelToMm, mmToPixel } from './appearance.service';
 export { concreteSyntaxResolver, defaultResolvedAppearance2D, isDrawnIn3D } from './concrete-syntax.resolver';
 export { diagramToolExecutionService } from './diagram-tool-execution.service';

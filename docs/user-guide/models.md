@@ -84,6 +84,14 @@ Typical editable data includes:
 - metamodel-defined attributes
 - style-related properties (for visualization)
 
+### Placement section
+
+If the class of the element has placement 2D or 3D, the element panel shows a
+read-only **Placement** section. It lists the built-in fields of the class
+(see [Placement](metamodels.md#placement)) with their units. A field without a
+value shows "Not set". To change the placement, move or resize the element in
+a 3D view, or move it on a floor plan (see [Views](diagrams.md#floor-plans)).
+
 Attribute behavior:
 
 - required attributes must be provided for valid models

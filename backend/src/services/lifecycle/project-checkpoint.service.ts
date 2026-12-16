@@ -4,6 +4,7 @@ import { ApiError } from '../../middleware';
 import {
   CheckpointMergePreview,
   CheckpointMergeResolutions,
+  Diagram,
   ProjectArtifactManifest,
   ProjectArtifactRef,
   ProjectArtifactSnapshot,
@@ -14,7 +15,7 @@ import {
   ProjectCheckpointRestorePreview,
   ProjectCheckpointRestoreResult,
 } from '../../../../shared/types';
-import { migrateMetamodelPlacement } from '../../../../shared/placement';
+import { migrateLegacyViews, migrateMetamodelPlacement, migrateModelPlacement } from '../../../../shared/placement';
 import { artifactDependencies, DependencyTargets, missingTarget } from './artifact-dependencies';
 import { contentHash } from './canonical';
 import { ArtifactWrite, artifactsForFork } from './checkpoint-fork';
@@ -94,6 +95,51 @@ function withMetaclassPlacement(manifest: ProjectArtifactManifest): ProjectArtif
   });
   return changed ? assembleManifest(manifest.projectId, manifest.project, artifacts) : manifest;
 }
+
+/**
+ * A checkpoint taken before placement had its own field keeps it in the
+ * presentation of its model elements, and its views of schema version 1 keep
+ * their own positions. They get the form that the database migration
+ * `move_element_placement` gives the same data.
+ */
+function withElementPlacement(manifest: ProjectArtifactManifest): ProjectArtifactManifest {
+  const replaced = new Map<string, ProjectArtifactSnapshot>();
+  const rehash = (artifact: ProjectArtifactSnapshot, data: Record<string, any>): void => {
+    const { contentHash: _previous, ...input } = artifact;
+    const upgraded = { ...input, data };
+    replaced.set(artifactKey(artifact), { ...upgraded, contentHash: contentHash(upgraded) });
+  };
+  manifest.artifacts.filter(artifact => artifact.type === 'model').forEach(artifact => {
+    const language = manifest.artifacts.find(candidate => candidate.type === 'metamodel' && candidate.id === artifact.data.conformsToId);
+    const metamodel = language && Array.isArray(language.data.classes) ? { classes: language.data.classes } : undefined;
+    const model = migrateModelPlacement({ elements: artifact.data.elements }, metamodel);
+    const viewArtifacts = manifest.artifacts.filter(candidate => candidate.type === 'view' && candidate.data.modelId === artifact.id);
+    const migrated = migrateLegacyViews(
+      model,
+      metamodel,
+      viewArtifacts.map(view => ({ ...view.data, id: view.id }) as Diagram)
+    );
+    if (migrated.model.elements !== artifact.data.elements) {
+      rehash(artifact, { ...artifact.data, elements: migrated.model.elements });
+    }
+    migrated.views.forEach((view, index) => {
+      const source = viewArtifacts[index];
+      if (view.elements === source.data.elements) return;
+      const { id: _id, ...data } = view;
+      rehash(source, data);
+    });
+  });
+  if (replaced.size === 0) return manifest;
+  return assembleManifest(
+    manifest.projectId,
+    manifest.project,
+    manifest.artifacts.map(artifact => replaced.get(artifactKey(artifact)) || artifact)
+  );
+}
+
+const withPlacement = (manifest: ProjectArtifactManifest): ProjectArtifactManifest => (
+  withElementPlacement(withMetaclassPlacement(manifest))
+);
 
 const checkpointFromRow = (row: any, includeManifest = false): ProjectCheckpoint => ({
   id: row.id,
@@ -521,7 +567,7 @@ class ProjectCheckpointService {
 
   async previewRestore(projectId: string, checkpointId: string): Promise<ProjectCheckpointRestorePreview> {
     const { checkpoint, manifest: stored } = await this.getVerifiedCheckpoint(projectId, checkpointId);
-    const manifest = withMetaclassPlacement(stored);
+    const manifest = withPlacement(stored);
     const current = await prisma.$transaction(
       tx => this.buildManifest(projectId, tx),
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 30000 }
@@ -545,7 +591,7 @@ class ProjectCheckpointService {
     const targetName = name.trim();
     if (!targetName) throw new ApiError(400, 'Project name is required');
     const { checkpoint, manifest } = await this.getVerifiedCheckpoint(projectId, checkpointId, confirmContentHash);
-    const artifacts = groupArtifacts(artifactsForFork(withMetaclassPlacement(manifest).artifacts, userId));
+    const artifacts = groupArtifacts(artifactsForFork(withPlacement(manifest).artifacts, userId));
 
     return prisma.$transaction(async tx => {
       const project = await tx.studioProject.create({
@@ -595,7 +641,7 @@ class ProjectCheckpointService {
   ): Promise<{ manifest: ProjectArtifactManifest; recoveryCheckpoint?: ProjectCheckpoint }> {
     const verified = await this.getVerifiedCheckpoint(projectId, checkpointId, confirmContentHash);
     const { checkpoint } = verified;
-    const manifest = withMetaclassPlacement(verified.manifest);
+    const manifest = withPlacement(verified.manifest);
 
     try {
       return await prisma.$transaction(async tx => {

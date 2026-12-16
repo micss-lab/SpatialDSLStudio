@@ -596,4 +596,38 @@ describe('ViewpointManager', () => {
       );
     });
   });
+  it('saves the Positions setting of a visual view and drops it for a table', async () => {
+    renderManager();
+
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
+    expect(screen.getByText('Every element is drawn at its layout position. All views share the same layout.')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByLabelText('Positions', { selector: '[role="combobox"]' }));
+    fireEvent.click(await screen.findByText('Floor plan', { selector: '[role="option"]' }));
+    expect(screen.getByText(/Placed elements are drawn at their placement, seen from above/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('save-representation'));
+
+    await waitFor(() => {
+      expect(mockedViewpointService.updateRepresentationDescription).toHaveBeenCalledWith(
+        'viewpoint-1',
+        'representation-1',
+        expect.objectContaining({ kind: 'diagram', positions: 'floorPlan' })
+      );
+    });
+
+    fireEvent.click(await screen.findByText(/^edit$/i, { selector: 'button' }));
+    fireEvent.mouseDown(screen.getByLabelText('Positions', { selector: '[role="combobox"]' }));
+    fireEvent.click(await screen.findByText('Floor plan', { selector: '[role="option"]' }));
+    fireEvent.mouseDown(screen.getByLabelText('Kind', { selector: '[role="combobox"]' }));
+    fireEvent.click(await screen.findByText('table', { selector: '[role="option"]' }));
+    expect(screen.queryByLabelText('Positions', { selector: '[role="combobox"]' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('save-representation'));
+
+    await waitFor(() => {
+      expect(mockedViewpointService.updateRepresentationDescription).toHaveBeenLastCalledWith(
+        'viewpoint-1',
+        'representation-1',
+        expect.not.objectContaining({ positions: expect.anything() })
+      );
+    });
+  });
 });

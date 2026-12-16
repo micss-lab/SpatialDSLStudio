@@ -12,8 +12,8 @@ import { prepareContextForOCL } from '../../services/constraint/ocl/ocl.context'
 import { Model, ModelElement, Metamodel, JSConstraint, MetaClass } from '../../models/types';
 
 // The helpers work on oriented boxes built from the coordinate contract in
-// spatial.helpers.ts (position3D is the element's X/Y center and Z base,
-// size3D provides local X/Y/Z extents, rotationZ turns the footprint
+// spatial.helpers.ts (placement.position is the element's X/Y center and Z
+// base, placement.size provides local X/Y/Z extents, rotationZ turns the footprint
 // counter-clockwise seen from above). These tests pin down the box math,
 // including rotated footprints, and confirm the helpers are reachable from
 // both the JS sandbox and the OCL context under a `spatial` namespace.
@@ -38,60 +38,60 @@ const metamodel: Metamodel = {
   conformsTo: 'ecore',
 };
 
-function makeElement(id: string, presentation: ModelElement['presentation']): ModelElement {
+function makeElement(id: string, placement: ModelElement['placement']): ModelElement {
   return {
     id,
     modelElementId: metaClass.id,
     style: { name: id },
     references: {},
-    presentation,
+    placement,
   };
 }
 
 // Overlapping pair: centers 100mm apart on each axis, both 400mm square.
 const overlapA = makeElement('overlap-a', {
-  position3D: { x: 1000, y: 1000, z: 0 },
-  size3D: { widthMm: 400, heightMm: 400, depthMm: 200 },
+  position: { x: 1000, y: 1000, z: 0 },
+  size: { extentXMm: 400, extentYMm: 400, extentZMm: 200 },
 });
 const overlapB = makeElement('overlap-b', {
-  position3D: { x: 1100, y: 1100, z: 50 },
-  size3D: { widthMm: 400, heightMm: 400, depthMm: 200 },
+  position: { x: 1100, y: 1100, z: 50 },
+  size: { extentXMm: 400, extentYMm: 400, extentZMm: 200 },
 });
 
 // Separated pair: same y-range, 300mm gap along X.
 const separatedC = makeElement('separated-c', {
-  position3D: { x: 0, y: 0, z: 0 },
-  size3D: { widthMm: 200, heightMm: 200, depthMm: 100 },
+  position: { x: 0, y: 0, z: 0 },
+  size: { extentXMm: 200, extentYMm: 200, extentZMm: 100 },
 });
 const separatedD = makeElement('separated-d', {
-  position3D: { x: 500, y: 0, z: 0 },
-  size3D: { widthMm: 200, heightMm: 200, depthMm: 100 },
+  position: { x: 500, y: 0, z: 0 },
+  size: { extentXMm: 200, extentYMm: 200, extentZMm: 100 },
 });
 
 // Touching pair: right edge of E exactly meets left edge of F.
 const touchingE = makeElement('touching-e', {
-  position3D: { x: 0, y: 0, z: 0 },
-  size3D: { widthMm: 200, heightMm: 200, depthMm: 100 },
+  position: { x: 0, y: 0, z: 0 },
+  size: { extentXMm: 200, extentYMm: 200, extentZMm: 100 },
 });
 const touchingF = makeElement('touching-f', {
-  position3D: { x: 200, y: 0, z: 0 },
-  size3D: { widthMm: 200, heightMm: 200, depthMm: 100 },
+  position: { x: 200, y: 0, z: 0 },
+  size: { extentXMm: 200, extentYMm: 200, extentZMm: 100 },
 });
 
 const verticallySeparated = makeElement('vertically-separated', {
-  position3D: { x: 1000, y: 1000, z: 300 },
-  size3D: { widthMm: 400, heightMm: 400, depthMm: 100 },
+  position: { x: 1000, y: 1000, z: 300 },
+  size: { extentXMm: 400, extentYMm: 400, extentZMm: 100 },
 });
 const verticallyTouching = makeElement('vertically-touching', {
-  position3D: { x: 1000, y: 1000, z: 200 },
-  size3D: { widthMm: 400, heightMm: 400, depthMm: 100 },
+  position: { x: 1000, y: 1000, z: 200 },
+  size: { extentXMm: 400, extentYMm: 400, extentZMm: 100 },
 });
 
-const noSize = makeElement('no-size', { position3D: { x: 0, y: 0, z: 0 } });
-const noPresentation = makeElement('no-presentation', undefined);
+const noSize = makeElement('no-size', { position: { x: 0, y: 0, z: 0 } });
+const noPlacement = makeElement('no-placement', undefined);
 
 describe('boundsOf', () => {
-  it('computes an AABB centered on position3D using size3D width/height', () => {
+  it('computes an AABB centered on the placement position using the X and Y extents', () => {
     expect(boundsOf(overlapA)).toEqual({
       minX: 800,
       minY: 800,
@@ -100,17 +100,17 @@ describe('boundsOf', () => {
     });
   });
 
-  it('returns undefined when size3D is missing', () => {
+  it('returns undefined when the size is missing', () => {
     expect(boundsOf(noSize)).toBeUndefined();
   });
 
-  it('returns undefined when presentation is missing entirely', () => {
-    expect(boundsOf(noPresentation)).toBeUndefined();
+  it('returns undefined when the placement is missing entirely', () => {
+    expect(boundsOf(noPlacement)).toBeUndefined();
   });
 });
 
 describe('bounds3DOf', () => {
-  it('uses position3D.z as the base and depthMm as the vertical extent', () => {
+  it('uses position.z as the base and extentZMm as the vertical extent', () => {
     expect(bounds3DOf(overlapB)).toEqual({
       minX: 900,
       minY: 900,
@@ -137,7 +137,7 @@ describe('overlaps', () => {
 
   it('is false when either element has no bounds', () => {
     expect(overlaps(overlapA, noSize)).toBe(false);
-    expect(overlaps(overlapA, noPresentation)).toBe(false);
+    expect(overlaps(overlapA, noPlacement)).toBe(false);
   });
 });
 
@@ -167,7 +167,7 @@ describe('clearance', () => {
 
   it('is Infinity when either element has no bounds', () => {
     expect(clearance(overlapA, noSize)).toBe(Infinity);
-    expect(clearance(overlapA, noPresentation)).toBe(Infinity);
+    expect(clearance(overlapA, noPlacement)).toBe(Infinity);
   });
 });
 
@@ -185,8 +185,8 @@ describe('clearance3D', () => {
 // Rotated footprints. A 2000 x 500 mm conveyor turned 90 degrees occupies
 // 500 x 2000 mm in plan view, which an axis-aligned test gets wrong.
 const conveyor = (id: string, x: number, y: number, rotationZ: number, z = 0) => makeElement(id, {
-  position3D: { x, y, z },
-  size3D: { widthMm: 2000, heightMm: 500, depthMm: 1000 },
+  position: { x, y, z },
+  size: { extentXMm: 2000, extentYMm: 500, extentZMm: 1000 },
   rotationZ,
 });
 
@@ -230,13 +230,13 @@ describe('rotation-aware geometry', () => {
 
   it('uses the rotated corners for 45 degree footprints', () => {
     const diamond = makeElement('diamond', {
-      position3D: { x: 0, y: 0, z: 0 },
-      size3D: { widthMm: 1000, heightMm: 1000, depthMm: 100 },
+      position: { x: 0, y: 0, z: 0 },
+      size: { extentXMm: 1000, extentYMm: 1000, extentZMm: 100 },
       rotationZ: 45,
     });
     const square = makeElement('square', {
-      position3D: { x: 1250, y: 0, z: 0 },
-      size3D: { widthMm: 1000, heightMm: 1000, depthMm: 100 },
+      position: { x: 1250, y: 0, z: 0 },
+      size: { extentXMm: 1000, extentYMm: 1000, extentZMm: 100 },
     });
     const halfDiagonal = 500 * Math.SQRT2;
 
@@ -248,8 +248,8 @@ describe('rotation-aware geometry', () => {
     expect(clearance(diamond, square)).toBeCloseTo(750 - halfDiagonal, 9);
 
     const closer = makeElement('closer', {
-      position3D: { x: 1150, y: 0, z: 0 },
-      size3D: { widthMm: 1000, heightMm: 1000, depthMm: 100 },
+      position: { x: 1150, y: 0, z: 0 },
+      size: { extentXMm: 1000, extentYMm: 1000, extentZMm: 100 },
     });
     // The axis-aligned box of the diamond would stop at x = 500, short of 650.
     expect(overlaps(diamond, closer)).toBe(true);

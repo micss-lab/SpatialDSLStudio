@@ -3,22 +3,14 @@ import {
   baseCenterMeters,
   domainExtentsToRender,
   domainToRenderPosition,
-  normalizeModelElementSpatial,
+  normalizePlacement,
   normalizePosition3D,
   renderToDomainPosition,
   validateConcreteSyntaxMapVerticalPlacements,
+  validatePlacement,
   validatePresentation,
   validateVerticalPlacement3D,
 } from '../../services/spatial';
-import { ModelElement } from '../../models/types';
-
-const element = (overrides: Partial<ModelElement> = {}): ModelElement => ({
-  id: 'element-1',
-  modelElementId: 'class-1',
-  style: { name: 'Element' },
-  references: {},
-  ...overrides,
-});
 
 describe('canonical spatial presentation', () => {
   it('normalizes a legacy X/Y pose to base elevation zero', () => {
@@ -42,38 +34,27 @@ describe('canonical spatial presentation', () => {
     expect(normalizePosition3D(value)).toBeUndefined();
   });
 
-  it('moves legacy style placement into presentation and removes the duplicate pose store', () => {
-    const normalized = normalizeModelElementSpatial(element({
-      style: { name: 'Legacy', position3D: { x: 10, y: 20 } as any },
-    }));
-
-    expect(normalized.presentation?.position3D).toEqual({ x: 10, y: 20, z: 0 });
-    expect(normalized.style.position3D).toBeUndefined();
+  it('normalizes a placement position without Z to base elevation zero', () => {
+    expect(normalizePlacement({ position: { x: 10, y: 20 } as any, rotationZ: 90 }))
+      .toEqual({ position: { x: 10, y: 20, z: 0 }, rotationZ: 90 });
+    expect(normalizePlacement(undefined)).toBeUndefined();
   });
 
-  it('keeps canonical presentation authoritative over legacy style placement', () => {
-    const normalized = normalizeModelElementSpatial(element({
-      style: { name: 'Mixed', position3D: { x: 10, y: 20, z: 30 } },
-      presentation: { position3D: { x: 100, y: 200, z: 4500 } },
-    }));
-
-    expect(normalized.presentation?.position3D).toEqual({ x: 100, y: 200, z: 4500 });
-    expect(normalized.style.position3D).toBeUndefined();
-  });
-
-  it('does not fabricate a pose for a non-spatial semantic element', () => {
-    expect(normalizeModelElementSpatial(element()).presentation).toBeUndefined();
-  });
-
-  it('reports malformed presentation fields without treating them as ground placement', () => {
-    expect(validatePresentation({
-      position3D: { x: 1, y: 2, z: '0' },
-      size3D: { widthMm: 10, heightMm: 20, depthMm: null },
+  it('reports malformed placement fields without treating them as ground placement', () => {
+    expect(validatePlacement({
+      position: { x: 1, y: 2, z: '0' },
+      size: { extentXMm: 10, extentYMm: 20, extentZMm: null },
       rotationZ: Number.POSITIVE_INFINITY,
     })).toEqual([
-      'presentation.position3D.z must be a finite number',
-      'presentation.size3D.depthMm must be a finite number',
-      'presentation.rotationZ must be a finite number',
+      'placement.position.z must be a finite number',
+      'placement.size.extentZMm must be a finite number',
+      'placement.rotationZ must be a finite number',
+    ]);
+  });
+
+  it('refuses placement fields in the layout', () => {
+    expect(validatePresentation({ position3D: { x: 1, y: 2, z: 0 } })).toEqual([
+      'presentation.position3D is not a layout field. Send the placement as placement.position, placement.size and placement.rotationZ',
     ]);
   });
 
@@ -143,9 +124,9 @@ describe('canonical spatial presentation', () => {
       .toEqual([1200, 4500, -800]);
     expect(renderToDomainPosition({ x: 1200, y: 4500, z: -800 }))
       .toEqual({ x: 1200, y: 800, z: 4500 });
-    expect(axisExtents({ widthMm: 1200, heightMm: 800, depthMm: 400 }))
+    expect(axisExtents({ extentXMm: 1200, extentYMm: 800, extentZMm: 400 }))
       .toEqual({ x: 1200, y: 800, z: 400 });
-    expect(domainExtentsToRender({ widthMm: 1200, heightMm: 800, depthMm: 400 }))
+    expect(domainExtentsToRender({ extentXMm: 1200, extentYMm: 800, extentZMm: 400 }))
       .toEqual([1200, 400, 800]);
     expect(baseCenterMeters(4500, 400)).toBe(4.7);
   });

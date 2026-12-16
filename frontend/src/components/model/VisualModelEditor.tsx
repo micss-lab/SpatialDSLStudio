@@ -11,6 +11,8 @@ import { modelService } from '../../services/model';
 import { metamodelService } from '../../services/metamodel';
 import ValidationErrorDialog from '../common/ValidationErrorDialog';
 import ModelElementAppearanceSelector from './ModelElementAppearanceSelector';
+import ElementPlacementSection from './components/panels/ElementPlacementSection';
+import { isPlaced, resolvePlacement } from '../../services/spatial';
 import SearchBar from '../common/SearchBar';
 import { getAllAttributes, getAllReferences, getMetaClassForElement, calculateElementDimensions } from './utils/elementUtils';
 import { findElementAtPosition } from './utils/geometryUtils';
@@ -1546,6 +1548,13 @@ const VisualModelEditor: React.FC<VisualModelEditorProps> = ({ modelId }) => {
               });
             })()}
             
+            {metamodel && isPlaced(resolvePlacement(metamodel, selectedElement.modelElementId)) && (
+              <>
+                <Divider sx={{ my: 2 }} />
+                <ElementPlacementSection element={selectedElement} metamodel={metamodel} />
+              </>
+            )}
+
             {/* Add Appearance Selector */}
             <Divider sx={{ my: 2 }} />
             <ModelElementAppearanceSelector 

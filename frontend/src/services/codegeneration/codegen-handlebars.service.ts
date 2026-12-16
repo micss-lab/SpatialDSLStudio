@@ -254,20 +254,6 @@ export class CodegenHandlebarsService {
         Height: obj.Height !== undefined ? obj.Height : 'undefined'
       };
       
-      // Also check style and position3D
-      if (obj.style) {
-        const styleProps: Record<string, any> = {
-          style_position3D: obj.style.position3D ? JSON.stringify(obj.style.position3D) : 'undefined',
-          style_rotationZ: obj.style.rotationZ !== undefined ? obj.style.rotationZ : 'undefined',
-          style_widthMm: obj.style.widthMm !== undefined ? obj.style.widthMm : 'undefined',
-          style_heightMm: obj.style.heightMm !== undefined ? obj.style.heightMm : 'undefined',
-          style_depthMm: obj.style.depthMm !== undefined ? obj.style.depthMm : 'undefined'
-        };
-        
-        // Merge the style properties into our result
-        Object.assign(props, styleProps);
-      }
-      
       return JSON.stringify(props, null, 2);
     });
     
@@ -275,7 +261,7 @@ export class CodegenHandlebarsService {
     Handlebars.registerHelper('debugWidthLength', function(obj) {
       if (!obj) return 'No object provided';
       
-      return `Width: ${obj.Width}, Length: ${obj.Length}, widthMm: ${obj.widthMm}, heightMm: ${obj.heightMm}`;
+      return `Width: ${obj.Width}, Length: ${obj.Length}`;
     });
   }
 }

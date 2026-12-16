@@ -173,7 +173,7 @@ export function planSpatialQuickFix(
   } else if (request.relatedElementId || request.moveElementId !== request.elementId) return { status: 'stale' };
 
   const moving = model.elements.find(element => element.id === request.moveElementId);
-  const before = normalizePosition3D(moving?.presentation?.position3D);
+  const before = normalizePosition3D(moving?.placement?.position);
   if (!moving || !before) return { status: 'stale' };
 
   // Only rules involving the moving class can change verdicts. Recheck all
@@ -222,7 +222,7 @@ export function planSpatialQuickFix(
     const candidate = {
       ...model,
       elements: model.elements.map(element => element === moving
-        ? { ...element, presentation: { ...element.presentation, position3D: after } } : element),
+        ? { ...element, placement: { ...element.placement, position: after } } : element),
     };
     const remaining = new Set(evaluateSpatialRules(affected, candidate, moving.id).map(issueKey));
     if (remaining.has(selected) || [...remaining].some(key => !baseline.has(key))) continue;

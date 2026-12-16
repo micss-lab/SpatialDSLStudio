@@ -156,6 +156,14 @@ Base: `/api/models`
 - `DELETE /:id/elements/:elementId`
 - `POST /:id/connections`
 - `DELETE /:id/connections/:connectionId`
+- `PUT /:id/elements/:elementId/presentation`
+
+A model element keeps its layout in `presentation` (`position2D`, `size2D`) and,
+for a class with placement 2D or 3D, its placement in `placement` (`position`
+with `x`, `y`, `z`; `size` with `extentXMm`, `extentYMm`, `extentZMm`;
+`rotationZ`). Send a new placement in the element body of `PUT /:id` or
+`PUT /:id/elements/:elementId`. The presentation endpoint refuses
+`position3D`, `size3D` and `rotationZ` with status 400.
 
 ## Diagram/View endpoints
 
@@ -170,7 +178,8 @@ These endpoints retain the `/api/diagrams` path for compatibility. In the curren
 - `DELETE /:id`
 - `POST /:id/model-elements`
 - `POST /:id/model-elements/add-all`
-- `PUT /:id/model-elements/:modelElementId/presentation`
+- `POST /:id/model-elements/create` (optional `presentation`, `style` and `placement`)
+- `PUT /:id/model-elements/:modelElementId/presentation` (layout fields only)
 - `DELETE /:id/model-elements/:modelElementId`
 - `POST /:id/elements`
 - `PUT /:id/elements/:elementId`
@@ -198,7 +207,7 @@ Viewpoints are metamodel-level specification resources. Access follows the ownin
 - `PUT /:id/representation-descriptions/:representationDescriptionId`
 - `DELETE /:id/representation-descriptions/:representationDescriptionId`
 
-Representation descriptions are embedded in the viewpoint JSON. Executable kinds are `diagram`, `table`, and `tree`. Table descriptions may include `tableColumns: string[]` to select and order editable attribute columns.
+Representation descriptions are embedded in the viewpoint JSON. Executable kinds are `diagram`, `table`, and `tree`. Table descriptions may include `tableColumns: string[]` to select and order editable attribute columns. Diagram descriptions may include `positions: "layout" | "floorPlan"`; other values, or the field on a table or tree, return status 400.
 
 Diagram descriptions may include containment-driven `containerMappings`:
 

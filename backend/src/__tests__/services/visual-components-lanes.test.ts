@@ -24,7 +24,7 @@ it('applies lane directions, speed limits and no-go areas in the generated Visua
   oneWay.style.Direction = 'Forward';
   const closed = model.elements.find(element => element.style.name === 'Closed Inspection Area')!;
   const covered = model.elements.find(element => element.style.name === 'Pathway Area #4')!;
-  closed.presentation!.position3D = covered.presentation!.position3D;
+  closed.placement!.position = covered.placement!.position;
 
   const files = await generate();
   const pathways = JSON.parse(files['PathwayAreaLocation.json']);

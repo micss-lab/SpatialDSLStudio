@@ -10,7 +10,6 @@ import {
 import { apiClient, API_ENDPOINTS, fileStorageService } from './core';
 import { base64Encode } from './codegeneration/packaging/bytes';
 import { ExampleBundle, StarterUpload, exampleDataService } from './metamodel/exampleData.service';
-import { normalizeModelElementSpatial } from './spatial';
 
 export interface SmartWarehouseImportSummary {
   metamodels: number;
@@ -107,7 +106,7 @@ class SmartWarehouseProjectImportService {
         if (modelIds.has(source.id)) continue;
         await apiClient.post<Model>(API_ENDPOINTS.MODELS, {
           ...source,
-          elements: source.elements.map(element => normalizeModelElementSpatial(withElementModel(element, fileIds))),
+          elements: source.elements.map(element => withElementModel(element, fileIds)),
         });
       }
 

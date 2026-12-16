@@ -96,7 +96,7 @@ describe('viewValidationService', () => {
         modelElementId: 'class-robot',
         style: { name: 'Elevated robot' },
         references: {},
-        presentation: { position3D: { x: 100, y: 200, z: 4500 } },
+        placement: { position: { x: 100, y: 200, z: 4500 } },
       }],
     });
     (metamodelService.getMetamodelById as jest.Mock).mockReturnValue({
@@ -116,11 +116,11 @@ describe('viewValidationService', () => {
       expect.objectContaining({
         severity: 'warning',
         elementId: 'robot-1',
-        location: 'presentation.position3D.z',
+        location: 'placement.position.z',
         message: expect.stringContaining('4500 mm'),
       }),
     ]);
     expect((modelService.getModelById as jest.Mock).mock.results[0].value.elements[0]
-      .presentation.position3D.z).toBe(4500);
+      .placement.position.z).toBe(4500);
   });
 });

@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { body, param, query } from 'express-validator';
 import { validate, authenticate, AuthenticatedRequest, projectResourceParam, projectArgs, requireProjectCapability, ApiError } from '../middleware';
 import { diagramService } from '../services';
-import { validatePresentation } from '../../../shared/spatial';
+import { validatePlacement, validatePresentation } from '../../../shared/spatial';
 import { requireNoSpatialErrors, spatialElementErrors } from '../middleware/presentationValidation';
 
 const router = Router({ mergeParams: true });
@@ -151,6 +151,7 @@ router.post(
     body('modelElementId').notEmpty().withMessage('modelElementId is required'),
     body('presentation').optional().isObject().withMessage('presentation must be an object'),
     body('presentation').optional().custom(value => requireNoSpatialErrors(validatePresentation(value))),
+    body('placement').optional().custom(value => requireNoSpatialErrors(validatePlacement(value))),
     body('presentation.attachedToElementId').optional().isString().trim().notEmpty().withMessage('attachedToElementId must be a non-empty string'),
     body('presentation.attachmentSide').optional().isIn(attachmentSides).withMessage('attachmentSide must be top, right, bottom, or left'),
     body('presentation.attachmentOffsetRatio').optional().isFloat({ min: 0, max: 1 }).withMessage('attachmentOffsetRatio must be between 0 and 1').toFloat(),
@@ -161,7 +162,8 @@ router.post(
       req.body.modelElementId,
       req.user!.userId,
       req.user!.role,
-      req.body.presentation
+      req.body.presentation,
+      req.body.placement
     );
     res.status(201).json({ success: true, data: diagram });
   })
@@ -178,6 +180,7 @@ router.post(
     body('metaClassId').notEmpty().withMessage('metaClassId is required'),
     body('presentation').optional().isObject().withMessage('presentation must be an object'),
     body('presentation').optional().custom(value => requireNoSpatialErrors(validatePresentation(value))),
+    body('placement').optional().custom(value => requireNoSpatialErrors(validatePlacement(value))),
     body('presentation.attachedToElementId').optional().isString().trim().notEmpty().withMessage('attachedToElementId must be a non-empty string'),
     body('presentation.attachmentSide').optional().isIn(attachmentSides).withMessage('attachmentSide must be top, right, bottom, or left'),
     body('presentation.attachmentOffsetRatio').optional().isFloat({ min: 0, max: 1 }).withMessage('attachmentOffsetRatio must be between 0 and 1').toFloat(),
@@ -189,7 +192,8 @@ router.post(
       req.user!.userId,
       req.user!.role,
       req.body.presentation,
-      req.body.style
+      req.body.style,
+      req.body.placement
     );
     res.status(201).json({ success: true, data: result });
   })

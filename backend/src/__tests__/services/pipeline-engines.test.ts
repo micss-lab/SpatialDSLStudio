@@ -69,7 +69,7 @@ const model = (): Model => ({
       modelElementId: 'robot-class',
       style: { name: 'Alpha', status: 'idle' },
       references: { target: 'station-1' },
-      presentation: { position3D: { x: 1000, y: 2000, z: 3000 } },
+      placement: { position: { x: 1000, y: 2000, z: 3000 } },
     },
     {
       id: 'station-1',
@@ -92,14 +92,14 @@ describe('headless pipeline engines', () => {
     const invalid = model();
     invalid.elements[0].style.name = 42;
     invalid.elements[0].references.target = 'missing-station';
-    invalid.elements[0].presentation = { position3D: { x: 0, y: 0, z: Number.NaN } };
+    invalid.elements[0].placement = { position: { x: 0, y: 0, z: Number.NaN } };
     const result = modelValidationEngine.validate(invalid, metamodel);
 
     expect(result.valid).toBe(false);
     expect(result.issues.map(issue => issue.message)).toEqual(expect.arrayContaining([
       'Robot.name has an invalid value',
       'Robot.target targets missing element missing-station',
-      'elements[robot-1].presentation.position3D.z must be a finite number',
+      'elements[robot-1].placement.position.z must be a finite number',
     ]));
   });
 
@@ -125,18 +125,18 @@ describe('headless pipeline engines', () => {
       }],
     };
     const fleet = model();
-    fleet.elements[0].presentation = {
-      position3D: { x: 0, y: 0, z: 0 },
-      size3D: { widthMm: 2000, heightMm: 500, depthMm: 1000 },
+    fleet.elements[0].placement = {
+      position: { x: 0, y: 0, z: 0 },
+      size: { extentXMm: 2000, extentYMm: 500, extentZMm: 1000 },
     };
     fleet.elements.push({
       id: 'robot-2',
       modelElementId: 'robot-class',
       style: { name: 'Beta' },
       references: {},
-      presentation: {
-        position3D: { x: 0, y: 800, z: 0 },
-        size3D: { widthMm: 2000, heightMm: 500, depthMm: 1000 },
+      placement: {
+        position: { x: 0, y: 800, z: 0 },
+        size: { extentXMm: 2000, extentYMm: 500, extentZMm: 1000 },
         rotationZ: 90,
       },
     });
@@ -161,8 +161,8 @@ describe('headless pipeline engines', () => {
     ]);
 
     const beta = fleet.elements.find(element => element.id === 'robot-2')!;
-    beta.presentation!.rotationZ = 0;
-    beta.presentation!.position3D = { x: 0, y: 1000, z: 0 };
+    beta.placement!.rotationZ = 0;
+    beta.placement!.position = { x: 0, y: 1000, z: 0 };
     expect(modelValidationEngine.validate(fleet, withRules)).toEqual({ valid: true, issues: [] });
   });
 
@@ -195,7 +195,7 @@ describe('headless pipeline engines', () => {
         : { ...cls, placement: '2d' as const })),
     };
     const fleet = model();
-    fleet.elements[1].presentation = { position3D: { x: 5, y: 6, z: 7 } };
+    fleet.elements[1].placement = { position: { x: 5, y: 6, z: 7 } };
     const template = (templateContent: string) => [{
       id: 'template-1',
       name: 'Places',
@@ -210,7 +210,7 @@ describe('headless pipeline engines', () => {
     expect(flat.warnings).toEqual([]);
 
     const unplaced = await codeGenerationEngine.generateRun(fleet, mixed, template('{{#each Station}}[{{X}}|{{json this}}]{{/each}}'));
-    expect(unplaced.files[0].content).not.toMatch(/position3D|"X"/);
+    expect(unplaced.files[0].content).not.toMatch(/placement|"X"/);
     expect(unplaced.files[0].content.startsWith('[|')).toBe(true);
     expect(unplaced.warnings).toEqual([
       'Template Places reads X of Station elements. Station has placement None, so these values are empty.',
@@ -235,7 +235,7 @@ describe('headless pipeline engines', () => {
     expect(output.devices).toHaveLength(13);
     output.devices.forEach((device: any) => {
       const element = homeModel.elements.find(candidate => candidate.style.deviceId === device.deviceId)!;
-      expect(device.z).toBeCloseTo(element.presentation!.position3D!.z / 1000, 9);
+      expect(device.z).toBeCloseTo(element.placement!.position!.z / 1000, 9);
       expect(device.room).toBe(homeModel.elements.find(candidate => (
         candidate.id === element.references.room
       ))!.style.name);

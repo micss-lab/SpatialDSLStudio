@@ -26,7 +26,7 @@ test('checks the bundle recorded against a changed model and imports its report'
   const configuration = JSON.parse(fs.readFileSync(configurationFile, 'utf8')) as CodeGenerationProject;
   model.id = '67b7dc8b-0d52-49e3-8e65-7c3214dd4388';
   const rack = model.elements.find(element => element.style.name === 'Storage Rack #2')!;
-  rack.presentation!.position3D!.x += 300;
+  rack.placement!.position!.x += 300;
   fs.writeFileSync(modelFile, JSON.stringify(model));
   fs.writeFileSync(metamodelFile, JSON.stringify(metamodel));
 

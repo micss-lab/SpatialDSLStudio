@@ -8,15 +8,16 @@ import { isFiniteNumber, normalizePosition3D } from './spatial';
 /**
  * Oriented geometry for placed model elements.
  *
- * Domain frame: right-handed, Z up, millimetres. `position3D.x/y` is the
- * plan-view centre and `position3D.z` the base elevation. `size3D.widthMm`
- * runs along the element's local X axis, `heightMm` along its local Y axis,
- * and `depthMm` is the vertical extent. `rotationZ` is yaw in degrees about
+ * Domain frame: right-handed, Z up, millimetres. `placement.position.x/y` is
+ * the plan-view centre and `placement.position.z` the base elevation.
+ * `placement.size.extentXMm` runs along the element's local X axis,
+ * `extentYMm` along its local Y axis, and `extentZMm` is the vertical extent.
+ * `placement.rotationZ` is yaw in degrees about
  * +Z; positive values turn counter-clockwise seen from above, the same sign
  * the 3D editor and OpenUSD `xformOp:rotateZ` use.
  *
  * An element therefore occupies a vertical prism: an oriented rectangle in
- * plan view extruded over `[z, z + depthMm]`.
+ * plan view extruded over `[z, z + extentZMm]`.
  */
 
 export interface PlanPoint {
@@ -63,15 +64,26 @@ const rotationAxes = (rotationZ: number): { cos: number; sin: number } => {
 export function isValidSize3D(value: unknown): value is Size3D {
   if (!value || typeof value !== 'object') return false;
   const size = value as Record<string, unknown>;
-  return ['widthMm', 'heightMm', 'depthMm'].every(field => (
+  return ['extentXMm', 'extentYMm', 'extentZMm'].every(field => (
     isFiniteNumber(size[field]) && (size[field] as number) >= 0
   ));
 }
 
+/**
+ * The extents of a default size in 3D notation (`defaultSizeMm`), which
+ * keeps the names widthMm for X, heightMm for Y and depthMm for Z.
+ */
+export function sizeFromNotation(value: unknown): Size3D | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const notation = value as Record<string, unknown>;
+  const size = { extentXMm: notation.widthMm, extentYMm: notation.heightMm, extentZMm: notation.depthMm };
+  return isValidSize3D(size) ? size : undefined;
+}
+
 export function orientedBox(position: Position3D, size: Size3D, rotationZ = 0): OrientedBox {
   const { cos, sin } = rotationAxes(rotationZ);
-  const halfWidth = size.widthMm / 2;
-  const halfHeight = size.heightMm / 2;
+  const halfWidth = size.extentXMm / 2;
+  const halfHeight = size.extentYMm / 2;
   const axisX = { x: cos, y: sin };
   const axisY = { x: -sin, y: cos };
   const corner = (u: number, v: number): PlanPoint => ({
@@ -92,22 +104,22 @@ export function orientedBox(position: Position3D, size: Size3D, rotationZ = 0): 
       corner(-halfWidth, halfHeight),
     ],
     minZ: position.z,
-    maxZ: position.z + size.depthMm,
+    maxZ: position.z + size.extentZMm,
   };
 }
 
 /**
- * Oriented box for an element's persisted presentation. `fallbackSize` is
- * used when the element has no valid `size3D` of its own. Returns undefined
- * when the pose or the extents cannot be resolved.
+ * Oriented box for an element's placement. `fallbackSize` is used when the
+ * placement has no valid size of its own. Returns undefined when the pose or
+ * the extents cannot be resolved.
  */
-export function elementBox(element: ModelElement, fallbackSize?: Size3D): OrientedBox | undefined {
-  const presentation = element.presentation;
-  const position = normalizePosition3D(presentation?.position3D);
+export function elementBox(element: Pick<ModelElement, 'placement'>, fallbackSize?: Size3D): OrientedBox | undefined {
+  const placement = element.placement;
+  const position = normalizePosition3D(placement?.position);
   if (!position) return undefined;
-  const size = isValidSize3D(presentation?.size3D) ? presentation!.size3D! : fallbackSize;
+  const size = isValidSize3D(placement?.size) ? placement!.size! : fallbackSize;
   if (!size || !isValidSize3D(size)) return undefined;
-  const rotationZ = isFiniteNumber(presentation?.rotationZ) ? presentation!.rotationZ! : 0;
+  const rotationZ = isFiniteNumber(placement?.rotationZ) ? placement!.rotationZ! : 0;
   return orientedBox(position, size, rotationZ);
 }
 
