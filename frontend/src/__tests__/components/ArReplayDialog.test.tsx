@@ -27,6 +27,7 @@ const report: SimulationReport = {
   provenance: { modelId: warehouse.id, modelHash: 'sha256:warehouse', observation: { source: 'standin', durationS: 1, samples: 3 } },
   ruleFindings: [],
   deviations: [],
+  behaviour: [],
 };
 const arConfiguration = {
   id: 'ar-config', name: 'Smart Warehouse AR', targetMetamodelId: metamodel.id, createdAt: 0, updatedAt: 0,

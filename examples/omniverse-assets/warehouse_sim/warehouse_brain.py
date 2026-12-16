@@ -89,7 +89,9 @@ class WarehouseMAS:
     battery falls to the robot's low-battery threshold. The brain checks the
     nets twice in each step: after it reads the poses and the battery, and after
     it plans the motion, when it knows which robots arrived. Each robot fires at
-    most one transition at each check. `fired` records every fired transition.
+    most one transition at each check. `fired` records every fired transition
+    with the model element IDs of the robot, the behaviour, the transition, and
+    the places the robot token leaves and enters.
     At the start, each robot drives to its first pickup. When the layout
     has walkways, robots plan and avoid on the walkways only, and keep each
     walkway's direction and speed limit; a layout without walkways leaves the
@@ -127,6 +129,7 @@ class WarehouseMAS:
         self.lookahead = lookahead
         self.drain_per_m = drain_per_m
         self.behaviour = robot_behaviours(layout)
+        self.robot_ids = {r["name"]: r.get("id") for r in layout["robots"]}
         self.steps = 0
         self.fired = []
 
@@ -200,11 +203,14 @@ class WarehouseMAS:
             if "GoToCharger" in transition.get("actions", []) and not self.chargers:
                 continue
             if self._guard(robot, transition.get("guard", "")) and net.can_fire(robot.name, transition):
+                source = net.place_of(robot.name)["id"]
                 net.fire(robot.name, transition)
                 self._act(robot, transition)
                 self.state[robot.name]["phase"] = net.place_of(robot.name)["name"]
                 self.fired.append({"t": round(self.steps * self.control_dt, 6), "robot": robot.name,
-                                   "transition": transition["id"]})
+                                   "robotId": self.robot_ids[robot.name], "behaviour": net.id,
+                                   "transition": transition["id"], "from": source,
+                                   "to": net.place_of(robot.name)["id"]})
                 return
 
     def update(self, reported):

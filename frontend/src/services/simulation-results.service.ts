@@ -4,10 +4,14 @@ import { Metamodel, Model, ModelElement, Position3D, ValidationIssue } from '../
 import { apiClient } from './core';
 import { RunRecording } from './codegeneration/packaging/replay';
 
-interface ReportElement {
+/** A model element as a report names it. */
+export interface ReportElementRef {
   elementId: string;
   elementName: string;
   className: string;
+}
+
+interface ReportElement extends ReportElementRef {
   prim: string;
 }
 
@@ -40,6 +44,19 @@ interface Deviation extends PoseComparison {
   finalPose: ReportPose;
 }
 
+export interface BehaviourStep {
+  t: number;
+  transition: ReportElementRef;
+  behaviour: ReportElementRef;
+  from?: ReportElementRef;
+  to?: ReportElementRef;
+}
+
+export interface RobotBehaviourSteps {
+  robot: ReportElement;
+  steps: BehaviourStep[];
+}
+
 export interface SimulationReport {
   provenance: {
     modelId: string;
@@ -48,6 +65,8 @@ export interface SimulationReport {
   };
   ruleFindings: RuleFinding[];
   deviations: Deviation[];
+  /** The transitions the robot brain fired, per robot. Empty for reports of runs without behaviour records. */
+  behaviour: RobotBehaviourSteps[];
 }
 
 interface StoredReport {
@@ -65,8 +84,19 @@ const text = (value: unknown): value is string => typeof value === 'string' && v
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const count = (value: unknown): value is number => finite(value) && Number.isInteger(value) && value > 0;
 
+function isElementRef(value: unknown): value is ReportElementRef {
+  return record(value) && [value.elementId, value.elementName, value.className].every(text);
+}
+
 function isElement(value: unknown): value is ReportElement {
   return record(value) && [value.elementId, value.elementName, value.className, value.prim].every(text);
+}
+
+function isRobotBehaviour(value: unknown): value is RobotBehaviourSteps {
+  return record(value) && isElement(value.robot) && Array.isArray(value.steps) && value.steps.every(step => (
+    record(step) && finite(step.t) && step.t >= 0 && isElementRef(step.transition) && isElementRef(step.behaviour)
+    && (step.from === undefined || isElementRef(step.from)) && (step.to === undefined || isElementRef(step.to))
+  ));
 }
 
 function isPose(value: unknown): value is ReportPose {
@@ -100,12 +130,13 @@ export function parseSimulationReport(raw: string): SimulationReport {
   }
 
   if (record(data) && record(data.provenance) && record(data.provenance.observation)) {
-    const { provenance, ruleFindings, deviations } = data;
+    const { provenance, ruleFindings, deviations, behaviour = [] } = data;
     const { observation } = data.provenance;
     if (text(provenance.modelId) && text(provenance.modelHash) && text(observation.source)
       && finite(observation.durationS) && observation.durationS >= 0 && count(observation.samples)
       && Array.isArray(ruleFindings) && ruleFindings.every(isRuleFinding)
-      && Array.isArray(deviations) && deviations.every(isDeviation)) {
+      && Array.isArray(deviations) && deviations.every(isDeviation)
+      && Array.isArray(behaviour) && behaviour.every(isRobotBehaviour)) {
       return {
         provenance: {
           modelId: provenance.modelId,
@@ -114,6 +145,7 @@ export function parseSimulationReport(raw: string): SimulationReport {
         },
         ruleFindings,
         deviations,
+        behaviour,
       };
     }
   }
@@ -134,7 +166,7 @@ export function matchingSimulationModels(report: SimulationReport, models: Model
 const elementName = (element: Pick<ModelElement, 'name' | 'style' | 'id'>) => String(element.name || element.style.name || element.id);
 
 export function resolveSimulationElementId(
-  report: SimulationReport, trace: ReportElement, model: Model, metamodel?: Metamodel, savedIds?: Record<string, string>
+  report: SimulationReport, trace: ReportElementRef, model: Model, metamodel?: Metamodel, savedIds?: Record<string, string>
 ): string | undefined {
   if (model.id === report.provenance.modelId) {
     return model.elements.find(element => element.id === trace.elementId)?.id;
@@ -160,11 +192,10 @@ export function resolveRecordedElementId(
 ): string | undefined {
   const original = warehouseModel.elements.find(element => element.id === recordedId);
   const className = warehouseMetamodel.classes.find(metaClass => metaClass.id === original?.modelElementId)?.name;
-  const trace: ReportElement = {
+  const trace: ReportElementRef = {
     elementId: recordedId,
     elementName: original ? elementName(original) : recordedId,
     className: className || '',
-    prim: '',
   };
   return resolveSimulationElementId(report, trace, model, metamodel, savedIds);
 }
@@ -206,7 +237,11 @@ export const simulationResultsService = {
     });
     const metadata: StoredReport['metadata'] = { kind: REPORT_KIND, modelId: model.id };
     if (model.id !== report.provenance.modelId) {
-      const traces = [...report.ruleFindings.flatMap(finding => finding.elements), ...report.deviations.map(finding => finding.trace)];
+      const traces: ReportElementRef[] = [
+        ...report.ruleFindings.flatMap(finding => finding.elements),
+        ...report.deviations.map(finding => finding.trace),
+        ...report.behaviour.flatMap(robot => robot.steps.map(step => step.transition)),
+      ];
       metadata.elementIds = Object.fromEntries(traces.flatMap(trace => {
         const id = resolveSimulationElementId(report, trace, model, metamodel);
         return id ? [[trace.elementId, id]] : [];

@@ -45,9 +45,22 @@ export interface ObservationSample {
   poses: Map<string, ObservedPose>;
 }
 
+/** A behaviour step that the robot brain fired. A record with a `kind` is not a pose. */
+export interface ObservedTransition {
+  kind: 'transition';
+  t: number;
+  robotId: string;
+  behaviourId: string;
+  transitionId: string;
+  /** The places (or states) the robot leaves and enters. */
+  from?: string | null;
+  to?: string | null;
+}
+
 export interface ObservationLog {
   header: ObservationHeader;
   samples: ObservationSample[];
+  transitions: ObservedTransition[];
 }
 
 export interface GeneratedFileTrace {
@@ -65,6 +78,21 @@ export interface TraceChain {
   prim: string;
   generatedFile?: string;
   template?: { id?: string; name: string };
+}
+
+/** A model element that has no prim, such as a behaviour, a state or a transition. */
+export interface ElementRef {
+  elementId: string;
+  elementName: string;
+  className: string;
+}
+
+export interface BehaviourStep {
+  t: number;
+  transition: ElementRef;
+  behaviour: ElementRef;
+  from?: ElementRef;
+  to?: ElementRef;
 }
 
 export interface PoseMm {
@@ -144,10 +172,13 @@ export interface TwinReport {
     runtimeRuleViolations: number;
     designViolationsNotObserved: number;
     designRuleIssues: number;
+    behaviourSteps: number;
   };
   deviations: DeviationFinding[];
   ruleFindings: RuleFinding[];
   motion: Array<{ trace: TraceChain; pathLengthMm: number }>;
+  /** The behaviour steps of each robot, in time order. Empty when the run log has no transition records. */
+  behaviour: Array<{ robot: TraceChain; steps: BehaviourStep[] }>;
   reconciliation: {
     patch: ModelPatchEntry[];
     /** Rule issues the model would gain or lose if the patch were accepted. */
@@ -175,13 +206,18 @@ export function readObservationLog(file: string): ObservationLog {
     throw new Error(`${file} is not a ${OBSERVATION_SCHEMA} log`);
   }
   const samples: ObservationSample[] = [];
+  const transitions: ObservedTransition[] = [];
   records.slice(1).forEach(record => {
+    if ('kind' in record) {
+      if (record.kind === 'transition') transitions.push(record as ObservedTransition);
+      return;
+    }
     const { t, ...pose } = record;
     if (samples.length === 0 || samples[samples.length - 1].t !== t) samples.push({ t, poses: new Map() });
     samples[samples.length - 1].poses.set(pose.elementId, pose as ObservedPose);
   });
   if (samples.length === 0) throw new Error(`${file} holds no samples`);
-  return { header: { ...header, controlledElementIds: header.controlledElementIds || [] }, samples };
+  return { header: { ...header, controlledElementIds: header.controlledElementIds || [] }, samples, transitions };
 }
 
 const designPose = (element: ModelElement): PoseMm => ({
@@ -341,6 +377,31 @@ export function analyzeRun(input: {
     return { trace: traceOf(element.id), pathLengthMm: round(pathLengthMm, 1) };
   });
 
+  const refOf = (elementId: string): ElementRef => {
+    const element = elements.get(elementId);
+    return {
+      elementId,
+      elementName: String(element?.name || element?.style?.name || elementId),
+      className: element ? classNames.get(element.modelElementId) || element.modelElementId : 'unknown',
+    };
+  };
+  const robotSteps = new Map<string, BehaviourStep[]>();
+  [...observations.transitions].sort((left, right) => left.t - right.t).forEach(record => {
+    const steps = robotSteps.get(record.robotId) || [];
+    steps.push({
+      t: record.t,
+      transition: refOf(record.transitionId),
+      behaviour: refOf(record.behaviourId),
+      ...(record.from ? { from: refOf(record.from) } : {}),
+      ...(record.to ? { to: refOf(record.to) } : {}),
+    });
+    robotSteps.set(record.robotId, steps);
+  });
+  const modelOrder = new Map(model.elements.map((element, index) => [element.id, index]));
+  const behaviour = [...robotSteps.entries()]
+    .sort(([left], [right]) => (modelOrder.get(left) ?? modelOrder.size) - (modelOrder.get(right) ?? modelOrder.size))
+    .map(([robotId, steps]) => ({ robot: traceOf(robotId), steps }));
+
   // The design-time rules, evaluated unchanged on the lifted model of every sample and
   // compared with the model's own verdicts sample by sample.
   type Span = { issue: ValidationIssue; firstSample: ObservationSample; lastT: number; samples: number };
@@ -442,10 +503,12 @@ export function analyzeRun(input: {
       runtimeRuleViolations: ruleFindings.filter(item => item.kind === 'runtime-rule-violation').length,
       designViolationsNotObserved: ruleFindings.filter(item => item.kind === 'design-violation-not-observed').length,
       designRuleIssues: designIssues.size,
+      behaviourSteps: observations.transitions.length,
     },
     deviations,
     ruleFindings,
     motion,
+    behaviour,
     reconciliation: {
       patch,
       ruleImpact: {
@@ -481,6 +544,7 @@ export function renderReport(title: string, report: TwinReport): string {
     `| Rule violations at runtime only | ${summary.runtimeRuleViolations} |`,
     `| Design-time rule issues not observed at runtime | ${summary.designViolationsNotObserved} |`,
     `| Design-time rule issues | ${summary.designRuleIssues} |`,
+    `| Behaviour steps (fired transitions) | ${summary.behaviourSteps} |`,
     '',
   ];
   if (report.deviations.length > 0) {
@@ -505,6 +569,17 @@ export function renderReport(title: string, report: TwinReport): string {
     lines.push('## Driven elements', '', '| Element | Path length (mm) |', '| --- | ---: |');
     report.motion.forEach(item => lines.push(`| ${item.trace.elementName} | ${item.pathLengthMm} |`));
     lines.push('');
+  }
+  if (report.behaviour.length > 0) {
+    const place = (ref?: ElementRef): string => ref?.elementName ?? 'unknown';
+    lines.push('## Behaviour steps', '', 'Each step is a transition of the robot\'s behaviour that the robot brain fired.', '');
+    report.behaviour.forEach(({ robot, steps }) => {
+      lines.push(`### ${robot.elementName}`, '', '| Time (s) | Transition | From | To | Transition element |', '| ---: | --- | --- | --- | --- |');
+      steps.forEach(step => lines.push(
+        `| ${step.t} | ${step.transition.elementName} | ${place(step.from)} | ${place(step.to)} | \`${step.transition.elementId}\` |`
+      ));
+      lines.push('');
+    });
   }
   lines.push('## Reconciliation proposal', '');
   if (report.reconciliation.patch.length === 0) {
