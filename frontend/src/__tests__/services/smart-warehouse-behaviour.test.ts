@@ -137,6 +137,20 @@ describe('Smart Warehouse behaviour models', () => {
     expect(failedChecks(copy, metamodel, named(reportedOn, copy))).toEqual([constraintName]);
   });
 
+  it('reports the deadlock and the transitions that never fire on the behaviour elements', () => {
+    const copy = JSON.parse(JSON.stringify(model)) as Model;
+    named('Charging', copy).style.Capacity = 0;
+    const issues = validate(copy, metamodel).filter(issue => issue.location?.startsWith('behaviourAnalysis'));
+
+    expect(issues.map(issue => [issue.severity, nameOf(issue.elementId), issue.location])).toEqual([
+      ['error', 'Shared charger', 'behaviourAnalysis.deadlock'],
+      ['error', 'Start charging', 'behaviourAnalysis.deadTransition'],
+      ['error', 'Release the charger', 'behaviourAnalysis.deadTransition'],
+    ]);
+    expect(issues[0].message).toContain('1 robot in "To charger"');
+    expect(issues[0].message).toContain('This check treats every guard as possibly true.');
+  });
+
   it('reports a net transition without an output arc and a state transition without a target', () => {
     const outputArc = model.elements.find(element => element.references.fromTransition === named('Start charging').id)!;
     const withoutOutput = JSON.parse(JSON.stringify(model)) as Model;
