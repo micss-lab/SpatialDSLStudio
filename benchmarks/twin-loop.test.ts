@@ -9,7 +9,7 @@ import { contentHash } from '../backend/src/services/lifecycle/canonical';
 import { codeGenerationEngine } from '../backend/src/services/pipeline/code-generation.engine';
 import { matchingSimulationModels, parseSimulationReport } from '../frontend/src/services/simulation-results.service';
 import { CodeGenerationProject, Metamodel, Model } from '../shared/types';
-import { TwinReport } from './lib/twin';
+import { OBSERVATION_SCHEMA, TwinReport, readObservationLog } from './lib/twin';
 
 const repo = path.resolve(__dirname, '..');
 const readJson = <T>(filename: string): T => JSON.parse(fs.readFileSync(path.join(repo, filename), 'utf8'));
@@ -76,4 +76,23 @@ test('checks the bundle recorded against a changed model and imports its report'
   const wrongGeneration = run();
   assert.equal(wrongGeneration.status, 1);
   assert.match(wrongGeneration.stderr, /different generation of the model; generated files that differ: warehouse_layout\.json/);
+});
+
+test('reads the behaviour steps of a run log and skips other records that are not poses', t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'spatialdsl-twin-log-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const header = { schema: OBSERVATION_SCHEMA, source: 'standin', controlledElementIds: ['robot'] };
+  const pose = (time: number) => ({ t: time, elementId: 'robot', prim: '/World/R', x: time, y: 0, z: 0, yaw: 0 });
+  const step = { kind: 'transition', t: 0.5, robotId: 'robot', behaviourId: 'cycle', transitionId: 'picked-up', from: 'a', to: 'b' };
+  const write = (name: string, records: object[]): string => {
+    const file = path.join(directory, name);
+    fs.writeFileSync(file, records.map(record => JSON.stringify(record)).join('\n'));
+    return file;
+  };
+
+  const old = readObservationLog(write('old.jsonl', [header, pose(0), pose(1)]));
+  const traced = readObservationLog(write('new.jsonl', [header, pose(0), step, { kind: 'later-record', t: 0.7 }, pose(1)]));
+  assert.deepEqual(old.transitions, []);
+  assert.deepEqual(traced.samples, old.samples);
+  assert.deepEqual(traced.transitions, [step]);
 });

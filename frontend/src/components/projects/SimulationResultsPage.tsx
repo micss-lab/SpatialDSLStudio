@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip,
-  CircularProgress, Container, MenuItem, Paper, Stack, TextField, Typography,
+  CircularProgress, Container, MenuItem, Paper, Stack, TextField, Tooltip, Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { reportSaveError, showError } from '../../services/common/error-notification.service';
@@ -14,7 +14,7 @@ import { metamodelService } from '../../services/metamodel';
 import { modelService } from '../../services/model';
 import viewpointService from '../../services/viewpoint.service';
 import {
-  matchingSimulationModels, parseSimulationReport, ReportPose, resolveSimulationElementId,
+  matchingSimulationModels, parseSimulationReport, ReportElementRef, ReportPose, resolveSimulationElementId,
   SimulationReport, simulationResultsService,
 } from '../../services/simulation-results.service';
 
@@ -38,6 +38,16 @@ function ReportFindings({ report, model, elementIds, projectId }: {
     return !representation?.kind || representation.kind === 'diagram';
   }) : [];
   const runtimeViolations = report.ruleFindings.filter(finding => finding.kind === 'runtime-rule-violation').length;
+  const behaviourSteps = report.behaviour.reduce((total, robot) => total + robot.steps.length, 0);
+  const durationS = report.provenance.observation.durationS;
+
+  const elementLink = (ref: ReportElementRef): string | undefined => {
+    const elementId = model ? resolveSimulationElementId(report, ref, model, metamodel, elementIds) : undefined;
+    const view = elementId ? visualViews.find(candidate => (
+      viewValidationService.findElementForIssue(candidate, { elementId, severity: 'info', message: '' })
+    )) : undefined;
+    return view && elementId ? `/projects/${projectId}/views/${view.id}?element=${encodeURIComponent(elementId)}` : undefined;
+  };
 
   const renderElement = (trace: Trace, comparison?: { designPose: ReportPose; observedPose: ReportPose }, at?: number) => {
     const elementId = model ? resolveSimulationElementId(report, trace, model, metamodel, elementIds) : undefined;
@@ -86,6 +96,7 @@ function ReportFindings({ report, model, elementIds, projectId }: {
           <Stack direction="row" gap={1} flexWrap="wrap">
             <Chip size="small" label={`${runtimeViolations} runtime rule violations`} color={runtimeViolations ? 'error' : 'default'} />
             <Chip size="small" label={`${report.deviations.length} placement findings`} />
+            {behaviourSteps > 0 && <Chip size="small" label={`${behaviourSteps} behaviour steps`} />}
           </Stack>
         </Stack>
       </Paper>
@@ -142,6 +153,48 @@ function ReportFindings({ report, model, elementIds, projectId }: {
               </AccordionDetails>
             </Accordion>
           ))}
+        </Box>
+      )}
+      {report.behaviour.length > 0 && (
+        <Box>
+          <Typography component="h2" variant="h6" gutterBottom>Behaviour steps</Typography>
+          <Stack spacing={2}>
+            {report.behaviour.map(({ robot, steps }) => (
+              <Paper key={robot.elementId} variant="outlined" sx={{ p: 2 }}>
+                <Typography component="h3" variant="subtitle1" fontWeight={600}>{robot.elementName}</Typography>
+                <Box role="img" aria-label={`Timeline of ${robot.elementName}: ${steps.length} steps in ${seconds(durationS)}`}
+                  sx={{ position: 'relative', height: 20, my: 1.5, borderBottom: 2, borderColor: 'divider' }}>
+                  {steps.map((step, index) => (
+                    <Tooltip key={`${step.t}:${index}`} title={`${seconds(step.t)} · ${step.transition.elementName}`}>
+                      <Box sx={{
+                        position: 'absolute', bottom: -6, width: 10, height: 10, borderRadius: '50%', bgcolor: 'primary.main',
+                        left: `calc(${durationS > 0 ? Math.min(100, (step.t / durationS) * 100) : 0}% - 5px)`,
+                      }} />
+                    </Tooltip>
+                  ))}
+                </Box>
+                <Stack spacing={1}>
+                  {steps.map((step, index) => {
+                    const link = elementLink(step.transition);
+                    return (
+                      <Stack key={`${step.t}:${index}`} direction={{ xs: 'column', sm: 'row' }} gap={1}
+                        alignItems={{ sm: 'center' }} justifyContent="space-between">
+                        <Box>
+                          <Typography variant="body2">{seconds(step.t)} · {step.transition.elementName}</Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {step.from?.elementName ?? 'Unknown state'} to {step.to?.elementName ?? 'unknown state'} · {step.behaviour.elementName}
+                          </Typography>
+                        </Box>
+                        {link
+                          ? <Button component={Link} size="small" variant="outlined" to={link}>Open transition</Button>
+                          : <Typography variant="caption" color="text.secondary">Transition unavailable in current views.</Typography>}
+                      </Stack>
+                    );
+                  })}
+                </Stack>
+              </Paper>
+            ))}
+          </Stack>
         </Box>
       )}
     </Stack>

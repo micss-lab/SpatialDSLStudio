@@ -31,6 +31,17 @@ it('reads legacy and current reports and rejects missing or invalid poses', () =
   expect(() => parseSimulationReport('{')).toThrow('invalid JSON');
 });
 
+it('reads the behaviour steps of a report, and none from a report without them', () => {
+  expect(parseSimulationReport(JSON.stringify(sample)).behaviour).toEqual([]);
+  const transition = { elementId: 'picked-up', elementName: 'Picked up', className: 'StateTransition' };
+  const robot = { elementId: 'robot', elementName: 'Robot', className: 'MobileRobot', prim: '/World/Robot' };
+  const step = { t: 35.7, transition, behaviour: { ...transition, elementId: 'cycle', className: 'StateMachine' } };
+  const behaviour = [{ robot, steps: [step] }];
+  expect(parseSimulationReport(JSON.stringify({ ...sample, behaviour })).behaviour).toEqual(behaviour);
+  expect(() => parseSimulationReport(JSON.stringify({ ...sample, behaviour: [{ robot, steps: [{ ...step, t: -1 }] }] })))
+    .toThrow('valid findings');
+});
+
 it('locates the reported rack in a remapped Smart Warehouse starter', () => {
   const report = parseSimulationReport(JSON.stringify(sample));
   const starter = exampleDataService.getSmartWarehouseBundle('test-project');

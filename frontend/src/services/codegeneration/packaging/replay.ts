@@ -30,7 +30,10 @@ export const REPLAY_FRAMES_PER_SECOND = 30;
 
 const MOVEMENT_TOLERANCE = 1e-6;
 
-/** Reads a run recording: a JSON header line, then one JSON sample per line. */
+/**
+ * Reads a run recording: a JSON header line, then one JSON sample per line.
+ * A line with a `kind`, such as a behaviour transition, is not a pose sample and is skipped.
+ */
 export const parseRunRecording = (text: string): RunRecording => {
   const lines = text.split(/\r?\n/).map((line, index) => ({ line: line.trim(), number: index + 1 })).filter(item => item.line);
   if (lines.length < 2) throw new Error('A run recording needs a header line and at least one sample');
@@ -47,20 +50,22 @@ export const parseRunRecording = (text: string): RunRecording => {
   if (units && (units.length !== 'm' || units.angle !== 'deg')) {
     throw new Error('The run recording must give lengths in metres and angles in degrees');
   }
-  const samples = lines.slice(1).map(({ line, number }) => {
+  const samples = lines.slice(1).flatMap(({ line, number }) => {
     let sample: RecordingSample;
     try {
       sample = JSON.parse(line);
     } catch {
       throw new Error(`Line ${number} of the run recording is not JSON`);
     }
+    if (sample !== null && typeof sample === 'object' && 'kind' in sample) return [];
     if (typeof sample?.elementId !== 'string' || [sample.t, sample.x, sample.y, sample.z, sample.yaw].some(value => (
       typeof value !== 'number' || !Number.isFinite(value)
     ))) {
       throw new Error(`Line ${number} of the run recording needs elementId, t, x, y, z and yaw`);
     }
-    return { t: sample.t, elementId: sample.elementId, x: sample.x, y: sample.y, z: sample.z, yaw: sample.yaw };
+    return [{ t: sample.t, elementId: sample.elementId, x: sample.x, y: sample.y, z: sample.z, yaw: sample.yaw }];
   });
+  if (samples.length === 0) throw new Error('A run recording needs a header line and at least one sample');
   return { header, samples };
 };
 

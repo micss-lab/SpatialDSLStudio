@@ -69,11 +69,18 @@ class DefaultBehaviourTests(unittest.TestCase):
 
     def test_the_brain_records_each_fired_transition(self):
         net = load_net("default_robot_cycle.json")
-        mas, trace = run(with_behaviour(make_layout(chargers=False), net), 400)
+        layout = with_behaviour(make_layout(chargers=False), net)
+        for index, robot in enumerate(layout["robots"]):
+            robot["id"] = "robot-%d" % index
+        mas, trace = run(layout, 400)
+        place = {p["name"]: p["id"] for p in net["places"]}
         picked_up = next(t["id"] for t in net["transitions"] if t["name"] == "Picked up")
         first = mas.fired[0]
-        self.assertEqual(sorted(first), ["robot", "t", "transition"])
+        self.assertEqual(sorted(first), ["behaviour", "from", "robot", "robotId", "t", "to", "transition"])
         self.assertEqual(first["transition"], picked_up)
+        self.assertEqual(first["behaviour"], net["id"])
+        self.assertEqual((first["from"], first["to"]), (place["to_pickup"], place["to_dropoff"]))
+        self.assertEqual(first["robotId"], next(r["id"] for r in layout["robots"] if r["name"] == first["robot"]))
         step = int(round(first["t"] / 0.1))
         self.assertEqual(trace[step][first["robot"]]["state"], "to_pickup")
         self.assertEqual(trace[step + 1][first["robot"]]["state"], "to_dropoff")

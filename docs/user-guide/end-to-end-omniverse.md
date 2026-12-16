@@ -363,6 +363,12 @@ In Studio, open the project and go to **Simulation Results**. Import
 `results/twin-loop/external/report.json` to see which elements moved and which
 spatial rules the run broke.
 
+If the log has behaviour steps, **Behaviour steps** shows a timeline for each
+robot with each transition that the robot brain fired, and the states the robot
+left and entered. Click **Open transition** to open a 2D view of the behaviour
+with the transition selected. Only the stand-in writes behaviour steps to its
+log at this time.
+
 ## Troubleshooting
 
 | What you see | Why | Fix |

@@ -106,10 +106,13 @@ describe('AR replay of a recorded run', () => {
     const text = [
       JSON.stringify({ schema: RECORDING_SCHEMA, source: 'standin', units: { length: 'm', angle: 'deg' } }),
       JSON.stringify({ t: 0, elementId: 'robot', prim: '/World/MobileRobot/R_0', layer: 'warehouse_layout.usda', x: 1, y: 2, z: 0, yaw: 90 }),
+      JSON.stringify({ kind: 'transition', t: 0, robotId: 'robot', behaviourId: 'cycle', transitionId: 'picked-up', from: 'a', to: 'b' }),
       '',
     ].join('\n');
 
     expect(parseRunRecording(text).samples).toEqual([{ t: 0, elementId: 'robot', x: 1, y: 2, z: 0, yaw: 90 }]);
+    expect(() => parseRunRecording(text.split('\n').filter((_, index) => index !== 1).join('\n')))
+      .toThrow('at least one sample');
     expect(() => parseRunRecording('{"provenance": {}}\n{}')).toThrow('This is not a run recording');
     expect(() => parseRunRecording(`${JSON.stringify({ schema: RECORDING_SCHEMA })}\n{"t": 0}`))
       .toThrow('Line 2 of the run recording needs elementId, t, x, y, z and yaw');

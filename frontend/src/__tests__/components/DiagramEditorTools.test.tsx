@@ -123,7 +123,7 @@ jest.mock('../../services/viewpoint.service', () => ({
 
 import DiagramEditor from '../../components/diagram/DiagramEditor';
 import { useDiagramData } from '../../components/diagram/shared/hooks';
-import { diagramService, diagramToolExecutionService } from '../../services/diagram';
+import { diagramService, diagramToolExecutionService, viewValidationService } from '../../services/diagram';
 import { viewpointService } from '../../services/viewpoint.service';
 
 const mockedUseDiagramData = useDiagramData as jest.Mock;
@@ -230,5 +230,20 @@ describe('DiagramEditor authored tool interactions', () => {
       expect.objectContaining({ id: 'tool-floor-delete' }),
       expect.objectContaining({ id: robot.id, type: 'node' })
     );
+  });
+});
+
+describe('DiagramEditor focus from a link', () => {
+  it('selects the model element that the link names when the view opens', async () => {
+    jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(1000);
+    const find = jest.spyOn(viewValidationService, 'findElementForIssue').mockReturnValue(robotNode);
+    render(
+      <MemoryRouter>
+        <DiagramEditor diagramId={diagram.id} focusElementId={robot.id} />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('button', { name: 'Remove from view' })).toBeInTheDocument();
+    expect(find).toHaveBeenCalledWith(diagram, expect.objectContaining({ elementId: robot.id }));
   });
 });

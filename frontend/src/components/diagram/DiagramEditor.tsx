@@ -50,11 +50,13 @@ import type { PinCreationOption } from '../../services/diagram/diagram.service';
 interface DiagramEditorProps {
   diagramId: string;
   canApplyQuickFix?: boolean;
+  /** The model element to select when the view opens. */
+  focusElementId?: string;
 }
 
 const NODE_LABEL_MIN_WIDTH = 140;
 
-const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickFix = false }) => {
+const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickFix = false, focusElementId }) => {
   // Load diagram data using shared hook
   const { diagram, setDiagram, metamodel, model } = useDiagramData(diagramId);
   
@@ -116,6 +118,14 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
     }
     requestAnimationFrame(() => stageRef.current?.batchDraw());
   }, [diagramId, scale, setSelectedElement, stageSize.height, stageSize.width]);
+
+  const focusedRequest = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const key = focusElementId && `${diagramId}:${focusElementId}`;
+    if (!key || !diagram || stageSize.width === 0 || focusedRequest.current === key) return;
+    focusedRequest.current = key;
+    handleValidationIssueSelect({ elementId: focusElementId, severity: 'info', message: '' });
+  }, [diagram, diagramId, focusElementId, handleValidationIssueSelect, stageSize.width]);
 
   const cancelActiveTool = useCallback(() => {
     setActiveTool(null);

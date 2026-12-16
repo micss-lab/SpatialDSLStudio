@@ -44,6 +44,7 @@ it('imports a warehouse report, displays its sampled poses, and links to the rem
       poses: [{ elementId: sourceRack.id, designPose, observedPose }],
     }],
     deviations: [],
+    behaviour: [],
   };
   jest.mocked(useProject).mockReturnValue({
     project: { id: projectId } as ReturnType<typeof useProject>['project'],
@@ -77,4 +78,56 @@ it('imports a warehouse report, displays its sampled poses, and links to the rem
   expect(list).toHaveBeenCalledWith(projectId);
   expect(store).toHaveBeenCalledWith(projectId, file, report, model, metamodel);
   expect(read).toHaveBeenCalledWith(projectId, 'saved-report');
+});
+
+it('shows the behaviour steps of each robot on a timeline and opens each transition in its view', async () => {
+  const projectId = 'project-1';
+  const starter = exampleDataService.getSmartWarehouseBundle(projectId);
+  const [model] = starter.models;
+  const [metamodel] = starter.metamodels;
+  const source = (name: string) => warehouse.elements.find(element => element.style.name === name)!;
+  const remapped = (name: string) => model.elements.find(element => element.style.name === name)!;
+  const ref = (name: string, className: string) => ({ elementId: source(name).id, elementName: name, className });
+  const machine = ref('Default robot cycle', 'StateMachine');
+  const robot = { ...ref('Mobile Robot Resource', 'MobileRobot'), prim: '/World/MobileRobot/Mobile_Robot_Resource' };
+  const view = { id: 'cycle-view', elements: [{ id: remapped('Picked up').id, type: 'edge' }] } as Diagram;
+  const report: SimulationReport = {
+    provenance: { modelId: warehouse.id, modelHash: 'sha256:warehouse', observation: { source: 'standin', durationS: 60, samples: 121 } },
+    ruleFindings: [],
+    deviations: [],
+    behaviour: [{
+      robot,
+      steps: [
+        { t: 35.7, transition: ref('Picked up', 'StateTransition'), behaviour: machine,
+          from: ref('to_pickup', 'State'), to: ref('to_dropoff', 'State') },
+        { t: 52, transition: ref('Dropped off', 'StateTransition'), behaviour: machine,
+          from: ref('to_dropoff', 'State'), to: ref('to_pickup', 'State') },
+      ],
+    }],
+  };
+  jest.mocked(useProject).mockReturnValue({
+    project: { id: projectId } as ReturnType<typeof useProject>['project'],
+    can: () => false,
+    refreshProject: jest.fn(),
+    openProject: jest.fn(),
+  });
+  jest.mocked(modelService.getModelById).mockReturnValue(model);
+  jest.mocked(metamodelService.getMetamodelById).mockReturnValue(metamodel);
+  jest.mocked(diagramService.getDiagramsByModelId).mockReturnValue([view]);
+  jest.spyOn(simulationResultsService, 'list').mockResolvedValue([{
+    id: 'saved-report', filename: 'report.json', metadata: { kind: 'spatialdsl.twin-report', modelId: model.id },
+  }]);
+  jest.spyOn(simulationResultsService, 'get').mockResolvedValue(report);
+
+  render(<SimulationResultsPage />);
+
+  expect(await screen.findByRole('heading', { name: 'Behaviour steps' })).toBeInTheDocument();
+  expect(screen.getByText('2 behaviour steps')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Mobile Robot Resource' })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Timeline of Mobile Robot Resource: 2 steps in 60 s' })).toBeInTheDocument();
+  expect(screen.getByText('35.7 s · Picked up')).toBeInTheDocument();
+  expect(screen.getByText('to_pickup to to_dropoff · Default robot cycle')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Open transition' }))
+    .toHaveAttribute('href', `/projects/${projectId}/views/${view.id}?element=${remapped('Picked up').id}`);
+  expect(screen.getByText('Transition unavailable in current views.')).toBeInTheDocument();
 });
