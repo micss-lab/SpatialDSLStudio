@@ -52,6 +52,14 @@ export interface GenerationRun {
   assets: SceneAssetChoice[];
 }
 
+const RUNTIME_IDS: Array<[className: string, key: string, prefix: string]> = [
+  ['MobileRobot', 'opcNodeId', 'Robot'],
+  ['Conveyor', 'opcNodeId', 'Conveyor'],
+  ['WarehouseController', 'controlId', 'Controller'],
+  ['Task', 'taskId', 'Task'],
+  ['Product', 'productId', 'Product'],
+];
+
 const safeFilename = (value: string): string => {
   const normalized = path.posix.normalize(value.replace(/\\/g, '/'));
   if (!normalized || normalized === '.' || path.posix.isAbsolute(normalized) || normalized.startsWith('../')) {
@@ -190,13 +198,21 @@ export class CodeGenerationEngine {
         else if (element.placement?.position) placedIds.add(element.id);
         return context;
       });
+    // The same stable runtime identifiers as the browser generator, so the
+    // Visual Components MAS config and the OPC UA nodes name the same robots.
+    RUNTIME_IDS.forEach(([className, key, prefix]) => elements
+      .filter(element => element.metaClassName === className)
+      .forEach((element, index) => { element[key] = `${prefix}${index + 1}`; }));
     // Like the browser generator, expose reference targets by name so
     // templates do not need hard-coded element IDs.
     const contextById = new Map(elements.map(element => [element.id, element]));
     const targetSummary = (targetId: string): Record<string, any> => {
       const target = contextById.get(targetId);
       return target
-        ? { id: target.id, name: target.name, className: target.metaClassName }
+        ? {
+          id: target.id, name: target.name, className: target.metaClassName,
+          opcNodeId: target.opcNodeId, controlId: target.controlId, taskId: target.taskId, productId: target.productId,
+        }
         : { id: targetId, unresolved: true };
     };
     elements.forEach(element => {

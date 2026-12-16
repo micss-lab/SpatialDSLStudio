@@ -292,6 +292,8 @@ describe('bundleSceneAssets', () => {
       'omniverse-assets/nvidia-f1tenth-amr/layers/visual.usda',
       'omniverse-assets/warehouse-kit/storage_rack.usda',
       'omniverse-assets/warehouse_sim/README.md',
+      'omniverse-assets/warehouse_sim/behaviour.py',
+      'omniverse-assets/warehouse_sim/dispatch.py',
       'omniverse-assets/warehouse_sim/layout.py',
       'omniverse-assets/warehouse_sim/nav.py',
       'omniverse-assets/warehouse_sim/observe.py',

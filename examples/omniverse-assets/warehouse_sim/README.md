@@ -16,6 +16,7 @@ simulator over OPC UA.
   `Target`.
 - **Planner** (`nav.py`): engine-independent A* + dynamic-window avoidance.
 - **Behaviour** (`behaviour.py`): the robot behaviour nets that the brain runs.
+- **Dispatch** (`dispatch.py`): gives each robot a task from the model.
 - **Layout** (`warehouse_layout.json`): the model data, produced by the
   "Generate Warehouse Layout" code generation template from a Smart Warehouse
   model. Both processes read the same file. Every spatial record carries
@@ -95,7 +96,7 @@ which is the cycle of the starter's `Default robot cycle`:
 1. `to_pickup`: drive to the pickup. When the robot arrives, it picks a
    product and goes `to_dropoff`.
 2. `to_dropoff`: drive to the drop-off. When the robot arrives, it drops the
-   product and goes `to_pickup` for the next pickup.
+   product and goes `to_pickup` for the next task or pickup.
 3. From `to_pickup` or `to_dropoff`, when `BatteryLevel` is at or below the
    robot's `lowBattery` threshold, the robot goes `to_charge`, to the nearest
    charging station.
@@ -105,7 +106,8 @@ which is the cycle of the starter's `Default robot cycle`:
 The brain runs the nets as follows:
 
 - Each robot is one token. The robot tokens start in the place with
-  `robotStart`. At the start, each robot drives to its first pickup.
+  `robotStart`. At the start, each robot drives to the pickup of its first
+  task, or else to its first pickup.
 - A place with `initialTokens` above 0 holds shared tokens, such as a free
   charger. Robots that use the same net share them. In the starter's `Shared
   charger` net, the place `Charger free` holds one token, so only one robot at a
@@ -133,13 +135,13 @@ The brain runs the nets as follows:
 
 | Action | What the robot does |
 | --- | --- |
-| `GoToPickup` | drives to the transition's `pickup`, else to its next pickup in turn |
-| `GoToDropoff` | drives to the transition's `dropoff`, else to the drop-off of its current pickup |
+| `GoToPickup` | drives to the transition's `pickup`, else to the pickup of the robot's task, else (with no tasks in the layout) to its next pickup in turn |
+| `GoToDropoff` | drives to the transition's `dropoff`, else to the drop-off of the robot's task, else to the drop-off of its current pickup |
 | `GoToCharger` | drives to the transition's `charger`, else to the nearest charger; with no charger in the layout, the transition cannot fire |
-| `Pick`, `Drop` | takes a product, or delivers it; `Drop` also moves the robot to its next pickup |
+| `Pick`, `Drop` | takes a product, or delivers it; `Drop` also ends the robot's task, or moves the robot to its next pickup |
 | `Charge` | stops and charges |
 | `Wait` | stops until the next `GoTo` action |
-| `GiveWay` | keeps the target; the avoidance in `nav.py` gives way to other robots |
+| `GiveWay` | gives way now if a robot with a lower `priority` is nearer than `collisionThresholdM` (see [Tasks and giving way](#tasks-and-giving-way)) |
 
 The brain refuses to start, with a message that names the element, if a
 transition has a guard or action outside these tables, if it goes to a pickup,
@@ -170,6 +172,50 @@ clear of it. The red marking has no collider or rigid body.
 
 If a trip cannot keep the walkway directions and avoid closed areas, the brain
 refuses to start and names the trip.
+
+### Tasks and giving way
+
+The layout carries the model's `Task` elements in `tasks`, in generation order,
+which is also the order of `TASKS` in the Visual Components `Config.java`.
+Each task has a `pickup`, a `dropoff`, a `priority` and an optional `robot`
+(from `assignedTo`), all as model element IDs. The `WarehouseController` is in
+`controllers`, with its `dispatchPolicy` and the `robots` it controls. The
+dispatcher in `dispatch.py` gives a robot a task when its `GoToPickup` action
+runs and it has no task:
+
+| `dispatchPolicy` | The robot takes |
+| --- | --- |
+| `nearest-first` (the default) | the waiting task with the pickup nearest to the robot |
+| `priority-first` | the waiting task with the lowest `priority` number |
+| `fifo` | the task that has waited longest |
+
+Ties go to the task that has waited longest. A task with a `robot` goes only to
+that robot; a task without one goes to a robot that the controller controls,
+or to any robot if it lists none. A robot keeps its task until a `Drop`
+action. Then the task waits at the end of the queue, and robots that already
+wait for a task ask first. A robot without a task stops, and its `Arrived`
+guard stays false, until a task is free. `WarehouseMAS.dispatch.dispatched`
+records each task a robot takes. The brain refuses to start, with a message
+that names the element, if the layout has more than one controller, an unknown
+`dispatchPolicy`, or a task whose pickup, drop-off or robot is not in the
+layout. A layout without tasks runs as before: each robot takes the pickups in
+turn.
+
+Robots give way by priority, as the Visual Components robot script does. Each
+robot has `priority` (from `Priority`), `collisionThresholdM` and
+`avoidanceOffsetM` (from `CollisionThreshold` and `AvoidanceOffset` in mm).
+Without them, the brain uses the script's values: 999, 2.8 m and 1.5 m. At
+each control step, before it plans the motion, the brain checks each moving
+robot. If a robot with a lower `priority` number is nearer than the robot's
+`collisionThresholdM`, the robot drives `avoidanceOffsetM` to the side, square
+to the line towards that robot and against its heading (`nav.side_step`). It
+waits there until no robot with a lower number is nearer than
+`collisionThresholdM`, and then continues to its target. While it gives way,
+its `Arrived` guard is false, and a `GoTo` action changes only the target it
+continues to. Robots with the same `priority` do not give way; the avoidance in
+`nav.py` keeps them apart. The Visual Components script continues when no
+robot is nearer than `SafeDistance`, and then can give way again at once; the
+brain waits until the robot with the higher priority is beyond the threshold.
 
 ## Run it
 
@@ -252,7 +298,7 @@ lifted back onto the model and checked against its spatial rules.
 Pure-Python, no Isaac Sim or OPC UA needed:
 
 ```bash
-python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_observe
+python3 -m unittest test_nav test_brain test_dispatch test_runtime_modes test_layout test_observe
 ```
 
 - `test_nav.py`: A* routes around obstacles / returns None when walled off;
@@ -265,6 +311,11 @@ python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_obse
   robots stay on the walkways and keep their directions and speed limits, a
   goal off every walkway, an unknown direction and a trip with no route are
   named, and each robot uses the speed and safe distance of the model.
+- `test_dispatch.py`: each dispatch policy, tasks assigned to one robot or
+  limited to the controlled robots, a robot that waits for a free task, the
+  messages for a controller or task the brain cannot use, and a robot with a
+  higher `priority` number that steps aside, does not arrive while it gives
+  way, and then continues.
 - `test_runtime_modes.py`: rigid/articulation control math, manifest-provided
   joint paths, mass and wheel geometry from the model, and the bundle's asset
   folder.

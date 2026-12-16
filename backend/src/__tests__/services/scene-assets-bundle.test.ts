@@ -125,6 +125,17 @@ describe('Self-contained Omniverse bundles', () => {
     expect(JSON.parse(files.get('omniverse-assets/asset-manifest.json')!.content).programs).toEqual(assets.programs);
   });
 
+  it('carries every module of the asset folder that a carried program imports', () => {
+    const imported = assets.programs!.filter(program => program.endsWith('.py')).flatMap(program => {
+      const source = fs.readFileSync(path.join(repoRoot, 'examples/omniverse-assets', program), 'utf8');
+      return [...source.matchAll(/^(?:from|import) (\w+)/gm)]
+        .map(([, module]) => path.posix.join(path.posix.dirname(program), `${module}.py`))
+        .filter(module => fs.existsSync(path.join(repoRoot, 'examples/omniverse-assets', module)));
+    });
+    expect(imported.length).toBeGreaterThan(0);
+    imported.forEach(module => expect(assets.programs).toContain(module));
+  });
+
   it('draws a new class with an uploaded 3D model from that model, with no template change', async () => {
     const { model, metamodel: extendedMetamodel } = extendedWarehouse();
     const readUploadedModel = jest.fn(async (fileId: string) => (fileId === 'forklift-model' ? { bytes: triangleGlb() } : undefined));

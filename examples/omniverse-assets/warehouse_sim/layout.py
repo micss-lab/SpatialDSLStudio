@@ -33,6 +33,8 @@ def load_layout(path):
         "noGoAreas": [conv(area) for area in data.get("noGoAreas", [])],
         "drones": [conv(d) for d in data.get("drones", [])],
         "behaviours": data.get("behaviours", []),
+        "controllers": data.get("controllers", []),
+        "tasks": data.get("tasks", []),
     }
 
 

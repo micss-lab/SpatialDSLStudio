@@ -28,6 +28,7 @@ import time
 
 import nav
 from behaviour import robot_behaviours
+from dispatch import Dispatcher
 from layout import load_layout, scene_bounds
 
 DRAIN_PER_M = 0.06          # battery percent consumed per metre travelled
@@ -35,6 +36,10 @@ DEFAULT_CAPACITY = 100.0
 DEFAULT_LOW = 20.0
 DEFAULT_CHARGE_RATE = 10.0  # percent per second while charging
 RESUME_FRACTION = 0.95      # leave the charger once battery reaches this fraction
+# The Visual Components robot script uses these when the model gives no value.
+DEFAULT_PRIORITY = 999.0
+DEFAULT_COLLISION_THRESHOLD = 2.8
+DEFAULT_AVOIDANCE_OFFSET = 1.5
 
 
 def check_on_walkways(layout, walkways):
@@ -92,6 +97,12 @@ class WarehouseMAS:
     most one transition at each check. `fired` records every fired transition
     with the model element IDs of the robot, the behaviour, the transition, and
     the places the robot token leaves and enters.
+    If the layout has tasks, the dispatcher (see dispatch.py) gives each robot
+    its pickup and drop-off, and `dispatch.dispatched` records each task a robot
+    takes. A robot without a task stops until a task is free.
+    A moving robot gives way to a robot with a lower Priority number that is
+    nearer than its CollisionThreshold: it drives AvoidanceOffset to the side
+    and waits there until no such robot is that near.
     At the start, each robot drives to its first pickup. When the layout
     has walkways, robots plan and avoid on the walkways only, and keep each
     walkway's direction and speed limit; a layout without walkways leaves the
@@ -129,6 +140,7 @@ class WarehouseMAS:
         self.lookahead = lookahead
         self.drain_per_m = drain_per_m
         self.behaviour = robot_behaviours(layout)
+        self.dispatch = Dispatcher(layout)
         self.robot_ids = {r["name"]: r.get("id") for r in layout["robots"]}
         self.steps = 0
         self.fired = []
@@ -139,6 +151,10 @@ class WarehouseMAS:
         self.low = {}
         self.crate = {}
         self.prev = {}
+        self.priority = {}
+        self.threshold = {}
+        self.offset = {}
+        self.yielding = {}
         for index, (robot, spec) in enumerate(zip(self.robots, layout["robots"])):
             self.state[robot.name] = {"phase": self.behaviour[robot.name].place_of(robot.name)["name"],
                                       "pickup": index % len(self.pickups), "has_product": False,
@@ -148,7 +164,15 @@ class WarehouseMAS:
             self.low[robot.name] = float(spec.get("lowBattery", DEFAULT_LOW) or DEFAULT_LOW)
             self.crate[robot.name] = float(spec.get("chargeRate", DEFAULT_CHARGE_RATE) or DEFAULT_CHARGE_RATE)
             self.prev[robot.name] = (robot.x, robot.y)
-            self.controller.set_goal(robot, self.pickups[index % len(self.pickups)])
+            self.priority[robot.name] = float(spec.get("priority") if spec.get("priority") not in (None, "")
+                                              else DEFAULT_PRIORITY)
+            self.threshold[robot.name] = spec.get("collisionThresholdM") or DEFAULT_COLLISION_THRESHOLD
+            self.offset[robot.name] = spec.get("avoidanceOffsetM") or DEFAULT_AVOIDANCE_OFFSET
+            self.yielding[robot.name] = None
+            if self.dispatch.tasks:
+                self._go_to_task(robot)
+            else:
+                self.controller.set_goal(robot, self.pickups[index % len(self.pickups)])
 
     def opc_names(self):
         """Robot{n} identifiers, matching the WarehouseMAS 1-indexed scheme."""
@@ -160,7 +184,7 @@ class WarehouseMAS:
     def _guard(self, robot, guard):
         st = self.state[robot.name]
         if guard == "Arrived":
-            return robot.arrived
+            return robot.arrived and not self.yielding[robot.name]
         if guard == "BatteryLow":
             return self.batt[robot.name] <= self.low[robot.name]
         if guard == "BatteryFull":
@@ -173,7 +197,51 @@ class WarehouseMAS:
 
     def _go(self, robot, goal):
         self.state[robot.name]["activity"] = "moving"
-        self.controller.set_goal(robot, goal)
+        if self.yielding[robot.name]:
+            self.yielding[robot.name]["goal"] = goal
+        else:
+            self.controller.set_goal(robot, goal)
+
+    def _go_to_task(self, robot):
+        task = self.dispatch.take(robot.name, robot.x, robot.y, round(self.steps * self.control_dt, 6))
+        self.state[robot.name]["awaiting_task"] = task is None
+        if task is None:
+            self._go(robot, None)
+            self.state[robot.name]["activity"] = "waiting"
+        else:
+            self._go(robot, task["pickup"])
+
+    def _finish_task(self, robot):
+        """Release the robot's task. Robots that already wait for a task ask before this robot asks again."""
+        if self.dispatch.task_of(robot.name) is None:
+            return
+        self.dispatch.finish(robot.name)
+        for other in self.robots:
+            if self.state[other.name].get("awaiting_task"):
+                self._go_to_task(other)
+
+    def _nearer_ranked(self, robot):
+        """The robots with a lower Priority number than this robot that are nearer than its CollisionThreshold."""
+        return [other for other in self.robots
+                if self.priority[other.name] < self.priority[robot.name]
+                and math.hypot(other.x - robot.x, other.y - robot.y) < self.threshold[robot.name]]
+
+    def _give_way(self, robot):
+        if self.yielding[robot.name] or self.state[robot.name]["activity"] != "moving":
+            return
+        ranked = self._nearer_ranked(robot)
+        if not ranked:
+            return
+        aside = nav.side_step(self.grid, robot, ranked[0], self.offset[robot.name])
+        if aside is not None:
+            self.yielding[robot.name] = {"goal": robot.goal}
+            self.controller.set_goal(robot, aside)
+
+    def _resume(self, robot):
+        if self.yielding[robot.name] and not self._nearer_ranked(robot):
+            goal = self.yielding[robot.name]["goal"]
+            self.yielding[robot.name] = None
+            self.controller.set_goal(robot, goal)
 
     def _act(self, robot, transition):
         st = self.state[robot.name]
@@ -183,18 +251,29 @@ class WarehouseMAS:
             elif action == "Drop":
                 st["has_product"] = False
                 st["pickup"] = (st["pickup"] + 1) % len(self.pickups)
+                self._finish_task(robot)
             elif action == "GoToPickup":
-                self._go(robot, self.pickup_by_id.get(transition.get("pickup")) or self.pickups[st["pickup"]])
+                if transition.get("pickup"):
+                    self._go(robot, self.pickup_by_id[transition["pickup"]])
+                elif self.dispatch.tasks:
+                    self._go_to_task(robot)
+                else:
+                    self._go(robot, self.pickups[st["pickup"]])
             elif action == "GoToDropoff":
-                self._go(robot, self.dropoff_by_id.get(transition.get("dropoff"))
-                         or self.dropoffs[st["pickup"] % len(self.dropoffs)])
+                if transition.get("dropoff"):
+                    self._go(robot, self.dropoff_by_id[transition["dropoff"]])
+                elif self.dispatch.task_of(robot.name):
+                    self._go(robot, self.dispatch.task_of(robot.name)["dropoff"])
+                else:
+                    self._go(robot, self.dropoffs[st["pickup"] % len(self.dropoffs)])
             elif action == "GoToCharger":
                 self._go(robot, self.charger_by_id.get(transition.get("charger")) or self._nearest_charger(robot))
             elif action == "Charge":
                 st["activity"] = "charging"
             elif action == "Wait":
                 st["activity"] = "waiting"
-            # GiveWay keeps the target: the avoidance in nav.py already gives way to other robots.
+            elif action == "GiveWay":
+                self._give_way(robot)
 
     def _step(self, robot):
         """Fire the first transition of the robot's place that its guard and the net allow."""
@@ -229,8 +308,13 @@ class WarehouseMAS:
             if self.state[robot.name]["activity"] == "charging":
                 self.batt[robot.name] = min(self.cap[robot.name],
                                             self.batt[robot.name] + self.crate[robot.name] * self.control_dt)
+            if self.state[robot.name].get("awaiting_task"):
+                self._go_to_task(robot)
             self._step(robot)
 
+        for robot in self.robots:
+            self._resume(robot)
+            self._give_way(robot)
         velocities = self.controller.plan_velocities(self.control_dt)
         result = {}
         for robot in self.robots:
