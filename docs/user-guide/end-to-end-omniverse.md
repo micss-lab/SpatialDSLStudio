@@ -126,6 +126,25 @@ To give one robot a different behaviour, set its `stateMachine` or
 target for each state transition, arcs that join a place and a transition,
 and only words from the table above.
 
+Validation also checks what each behaviour can do before a run. It counts
+the mobile robots that use the behaviour (at least 1) and follows every
+situation that the robots can reach, up to 10,000 situations. The check
+treats every guard as possibly true. It shows these issues on the behaviour
+elements:
+
+| Issue | Shown on | Severity |
+| --- | --- | --- |
+| Deadlock: no transition can fire, so the robots stop for good. The message names where the robots are and the transitions that lead there. | The state machine or Petri net | Error |
+| A transition that can never fire | The transition | Error |
+| A state that no robot can reach (state machines) | The state | Warning |
+| A place whose tokens can grow without end | The place | Warning |
+| The check stopped at 10,000 situations, so it can miss problems | The state machine or Petri net | Warning |
+| A net that the robot brain cannot run, for example a transition without one arc of weight 1 from a place that holds robots and one to such a place | The place or the transition | Error |
+
+The two starter behaviours show no issues. For example, if two robots each
+take one of two chargers and then wait for the other charger, validation
+reports a deadlock.
+
 Behaviours have no 3D position. The 3D view and the generated scene leave
 them out. The generated `warehouse_layout.json` holds each robot's behaviour,
 translated into a Petri net with the model element IDs, and the robot brain
@@ -386,6 +405,8 @@ spatial rules the run broke.
 | State machine | A set of states and the transitions between them; one robot is in one state at a time |
 | Petri net | Places that hold tokens, and transitions that move tokens when they fire; it can show robots that share a charger |
 | Guard, action | The condition that allows a transition, and what the robot does when it fires |
+| Deadlock | A situation where no transition can fire, so the robots stop for good |
+| Situation (marking) | Where each robot is and how many shared tokens each place holds, at one time |
 
 ## References
 
