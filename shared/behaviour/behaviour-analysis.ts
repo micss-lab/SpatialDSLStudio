@@ -36,7 +36,6 @@ export interface NetAnalysis {
   deadlocks: number[];
   /** Transition IDs. Empty when the search is not complete. */
   deadTransitions: string[];
-  /** Place IDs. */
   unboundedPlaces: string[];
   /** Place IDs that never hold a token. Empty when the search is not complete. */
   emptyPlaces: string[];
