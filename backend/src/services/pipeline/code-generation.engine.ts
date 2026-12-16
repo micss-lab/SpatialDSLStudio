@@ -53,6 +53,14 @@ export interface GenerationRun {
   assets: SceneAssetChoice[];
 }
 
+const RUNTIME_IDS: Array<[className: string, key: string, prefix: string]> = [
+  ['MobileRobot', 'opcNodeId', 'Robot'],
+  ['Conveyor', 'opcNodeId', 'Conveyor'],
+  ['WarehouseController', 'controlId', 'Controller'],
+  ['Task', 'taskId', 'Task'],
+  ['Product', 'productId', 'Product'],
+];
+
 const safeFilename = (value: string): string => {
   const normalized = path.posix.normalize(value.replace(/\\/g, '/'));
   if (!normalized || normalized === '.' || path.posix.isAbsolute(normalized) || normalized.startsWith('../')) {
@@ -68,14 +76,6 @@ const withoutPlacement = (presentation: ModelElementPresentation = {}): ModelEle
   delete layout.rotationZ;
   return layout;
 };
-
-const RUNTIME_IDS: Array<[className: string, key: string, prefix: string]> = [
-  ['MobileRobot', 'opcNodeId', 'Robot'],
-  ['Conveyor', 'opcNodeId', 'Conveyor'],
-  ['WarehouseController', 'controlId', 'Controller'],
-  ['Task', 'taskId', 'Task'],
-  ['Product', 'productId', 'Product'],
-];
 
 /** Placement fields are present only for elements of classes with placement 2D or 3D. */
 const elementContext = (element: ModelElement, className: string, placement: MetaClassPlacement): Record<string, any> => {
