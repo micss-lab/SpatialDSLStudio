@@ -229,11 +229,11 @@ return true;
 /**
  * Example 6: Spatial Placement Validation
  *
- * This constraint reads the element's persisted placement record
- * (exposed on self alongside its attribute values) and checks that
- * every placed element has a world-space position inside the
- * warehouse bounds. Spatial data such as position2D, position3D,
- * size3D and rotationZ are available to constraints directly.
+ * This constraint reads the element's placement (exposed on self
+ * alongside its attribute values) and checks that every placed element
+ * has a world-space position inside the warehouse bounds. Constraints
+ * can read position2D and size2D, and for elements of placed classes
+ * placement.position, placement.size and placement.rotationZ.
  */
 export const createSpatialPlacementConstraint = (
   metamodelId: string,
@@ -242,13 +242,14 @@ export const createSpatialPlacementConstraint = (
   const name = 'Placement Inside Warehouse Bounds';
   const expression = `
 // Elements that have not been placed in world space yet are skipped
-if (!self.position3D) {
+const position = self.placement && self.placement.position;
+if (!position) {
   return true;
 }
 
 // The world-space position must lie inside the warehouse bounds
-if (self.position3D.x < 0 || self.position3D.y < 0) {
-  return { valid: false, message: "Element '" + (self.name || self.id) + "' is placed outside the warehouse bounds at (" + self.position3D.x + ", " + self.position3D.y + ")" };
+if (position.x < 0 || position.y < 0) {
+  return { valid: false, message: "Element '" + (self.name || self.id) + "' is placed outside the warehouse bounds at (" + position.x + ", " + position.y + ")" };
 }
 
 return true;

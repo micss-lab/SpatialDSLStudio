@@ -39,6 +39,8 @@ interface DiagramElementPropertiesProps {
   onCreatePin?: (option: PinCreationOption) => void | Promise<void>;
   propertySections?: RepresentationPropertySection[];
   onReferenceChange?: (referenceName: string, value: string | string[] | null) => void | Promise<void>;
+  /** The view is a floor plan, so a placed element is drawn at its placement. */
+  floorPlan?: boolean;
 }
 
 const DiagramElementProperties: React.FC<DiagramElementPropertiesProps> = ({
@@ -50,11 +52,13 @@ const DiagramElementProperties: React.FC<DiagramElementPropertiesProps> = ({
   onCreatePin,
   propertySections,
   onReferenceChange,
+  floorPlan = false,
 }) => {
   const [model, setModel] = useState<Model | null>(null);
   const [modelElements, setModelElements] = useState<any[]>([]);
 
   const activeModelElement = model?.elements.find(e => e.id === element.id || e.id === element.style.linkedModelElementId);
+  const sizeFromPlacement = floorPlan && Boolean(element.placement?.position);
   const pinCreationOptions = diagramId && activeModelElement && element.type === 'node' && onCreatePin
     ? diagramService.getCompatiblePinCreationOptions(diagramId, activeModelElement.id)
     : [];
@@ -805,6 +809,7 @@ const DiagramElementProperties: React.FC<DiagramElementPropertiesProps> = ({
             type="number"
             value={element.width ?? 120}
             onChange={(e) => onChange('width', Number(e.target.value))}
+            disabled={sizeFromPlacement}
             fullWidth
             margin="dense"
             size="small"
@@ -814,11 +819,17 @@ const DiagramElementProperties: React.FC<DiagramElementPropertiesProps> = ({
             type="number"
             value={element.height ?? 80}
             onChange={(e) => onChange('height', Number(e.target.value))}
+            disabled={sizeFromPlacement}
             fullWidth
             margin="dense"
             size="small"
           />
         </Box>
+        {sizeFromPlacement && (
+          <Typography variant="caption" color="textSecondary">
+            This floor plan draws the element at its placement. Moving it moves the placement. Change its size in a 3D view.
+          </Typography>
+        )}
       </Box>
     </Box>
   );

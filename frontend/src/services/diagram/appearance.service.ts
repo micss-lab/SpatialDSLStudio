@@ -167,21 +167,18 @@ class AppearanceService {
    * @param element The diagram element
    * @param model Optional model to check for linked element appearance
    * @param lowPerformance Whether we're in low performance mode
+   * @param extentZMm A vertical extent to draw in place of the placement's
    * @returns The appropriate Three.js geometry
    */
-  getGeometry(element: DiagramElement, model?: Model | null, lowPerformance = false) {
+  getGeometry(element: DiagramElement, model?: Model | null, lowPerformance = false, extentZMm?: number) {
     const appearance = this.getAppearanceSettings(element, model);
     const shapeType = appearance.shape || 'rectangle';
-    
-    // Get dimensions from element's style or use defaults
-    const widthMm = element.style.widthMm ?? appearance.widthMm ?? 500;
-    const heightMm = element.style.heightMm ?? appearance.heightMm ?? 800;
-    const depthMm = element.style.depthMm ?? appearance.depthMm ?? (lowPerformance ? 100 : 200);
+    const size = element.placement?.size;
     
     // Convert to scene units (which are in millimeters)
-    const width = widthMm * mmToPixel(1);
-    const height = heightMm * mmToPixel(1);
-    const depth = depthMm * mmToPixel(1);
+    const width = (size?.extentXMm ?? appearance.widthMm ?? 500) * mmToPixel(1);
+    const height = (size?.extentYMm ?? appearance.heightMm ?? 800) * mmToPixel(1);
+    const depth = (extentZMm ?? size?.extentZMm ?? appearance.depthMm ?? (lowPerformance ? 100 : 200)) * mmToPixel(1);
     
     // Choose geometry based on shape type
     switch (shapeType) {

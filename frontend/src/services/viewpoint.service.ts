@@ -321,6 +321,14 @@ const normalizeRepresentationDescription = (
   if (propertySections?.length && kind !== 'diagram') {
     throw new Error(`representationDescriptions[${index}].propertySections are only supported on diagrams`);
   }
+  if (value.positions !== undefined) {
+    if (value.positions !== 'layout' && value.positions !== 'floorPlan') {
+      throw new Error(`representationDescriptions[${index}].positions must be layout or floorPlan`);
+    }
+    if (kind !== 'diagram') {
+      throw new Error(`representationDescriptions[${index}].positions are only supported on diagrams`);
+    }
+  }
   requireValidVerticalPlacementPolicies(validateRepresentationVerticalPlacementPolicies(
     value,
     `representationDescriptions[${index}]`
@@ -337,6 +345,7 @@ const normalizeRepresentationDescription = (
     ...(value.tableColumns !== undefined && {
       tableColumns: uniqueStringIds(value.tableColumns, `representationDescriptions[${index}].tableColumns`),
     }),
+    ...(value.positions !== undefined && { positions: value.positions }),
     ...(value.concreteSyntaxByMetaClassId !== undefined && { concreteSyntaxByMetaClassId: value.concreteSyntaxByMetaClassId }),
     ...(value.concreteSyntaxByReferenceId !== undefined && { concreteSyntaxByReferenceId: value.concreteSyntaxByReferenceId }),
     ...(containerMappings !== undefined && { containerMappings }),

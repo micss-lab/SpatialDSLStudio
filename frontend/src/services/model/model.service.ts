@@ -1,4 +1,5 @@
 import { 
+  ElementPlacement,
   Model, 
   ModelElement, 
   ModelElementPresentation,
@@ -13,7 +14,8 @@ import { modelReferenceService } from './model-reference.service';
 import { modelValidationService } from './model-validation.service';
 import { modelMigrationService } from './model-migration.service';
 import { modelApiSyncService } from './model-api-sync.service';
-import { normalizeModelElementSpatial } from '../spatial';
+import { metamodelService } from '../metamodel';
+import { migrateModelPlacement } from '../spatial';
 
 /**
  * Main service that orchestrates all model-related operations
@@ -71,10 +73,10 @@ class ModelService {
     window.dispatchEvent(new Event('storage'));
   }
 
-  useSavedSpatialQuickFix({ modelId, elementId, presentation }: SpatialQuickFixApplied): void {
+  useSavedSpatialQuickFix({ modelId, elementId, placement }: SpatialQuickFixApplied): void {
     const element = this.getModelById(modelId)?.elements.find(candidate => candidate.id === elementId);
     if (!element) return;
-    element.presentation = presentation;
+    element.placement = placement;
     this.notifyModelChanged(modelId);
   }
 
@@ -98,14 +100,14 @@ class ModelService {
       style.position = element.presentation.position2D;
     }
 
-    return normalizeModelElementSpatial({
+    return {
       ...element,
       id: element.id || `imported-element-${index}`,
       modelElementId: element.modelElementId || element.metaClassId || element.typeId,
       style,
       references: element.references || {},
       ...(element.presentation && { presentation: element.presentation }),
-    });
+    };
   }
 
   // Model CRUD operations
@@ -138,13 +140,14 @@ class ModelService {
       throw new Error('Imported model is missing conformsTo/metamodelId');
     }
 
-    const importedModel: Model = {
+    // A file from before placement had its own field keeps it in the presentation.
+    const importedModel: Model = migrateModelPlacement({
       ...modelData,
       metamodelId,
       conformsTo: metamodelId,
       elements: (modelData.elements || []).map((element, index) => this.normalizeImportedElement(element, index)),
       connections: modelData.connections || []
-    };
+    }, metamodelService.getMetamodelById(metamodelId));
 
     const models = modelCrudService.getModelsRef();
     const savedModel = await modelApiSyncService.upsertModelToAPI(importedModel);
@@ -277,6 +280,22 @@ class ModelService {
       model,
       elementId,
       presentation,
+      (id) => this.saveToStorage(id)
+    );
+  }
+
+  updateModelElementPlacement(
+    modelId: string,
+    elementId: string,
+    placement: ElementPlacement
+  ): boolean {
+    const model = this.getModelById(modelId);
+    if (!model) return false;
+
+    return modelElementCrudService.updateModelElementPlacement(
+      model,
+      elementId,
+      placement,
       (id) => this.saveToStorage(id)
     );
   }

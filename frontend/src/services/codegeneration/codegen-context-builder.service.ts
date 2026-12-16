@@ -4,13 +4,11 @@ import {
   Metamodel,
   Model,
   ModelElement,
-  ModelElementPresentation,
-  Size3D
 } from '../../models/types';
 import { metamodelService } from '../metamodel';
 import { modelService } from '../model';
 import { codegenInheritanceUtilsService } from './codegen-inheritance-utils.service';
-import { isPlaced, normalizePosition3D, placementLookup, resolvePlacement } from '../spatial';
+import { elementPlacement, isPlaced, placementLookup, resolvePlacement } from '../spatial';
 import { PlacementReadTracker } from './packaging/placement-reads';
 import {
   AssetBindings,
@@ -21,16 +19,6 @@ import {
   elementModelFileId,
   planSceneAssets,
 } from './packaging/scene-assets';
-
-const STYLE_PLACEMENT_KEYS = ['position3D', 'rotationZ', 'widthMm', 'heightMm', 'depthMm'];
-
-const withoutPlacement = (presentation: ModelElementPresentation): ModelElementPresentation => {
-  const layout = { ...presentation };
-  delete layout.position3D;
-  delete layout.size3D;
-  delete layout.rotationZ;
-  return layout;
-};
 
 /**
  * Service for building template contexts from diagram and model elements
@@ -71,7 +59,8 @@ export class CodegenContextBuilderService {
   /**
    * Prepares a context for a single model element. Placement fields (X, Y,
    * Z, RZ, sizes) are present only when the element's class has placement
-   * 2D or 3D, and come only from the 3D position, never from the 2D layout.
+   * 2D or 3D, and come only from the element's placement, never from the
+   * layout of a diagram.
    * @param element The model element or diagram element
    * @param metamodel The element's metamodel; when omitted, the metamodel of the model that holds the element
    * @param placementReads Records template reads of placement fields on unplaced elements
@@ -119,29 +108,6 @@ export class CodegenContextBuilderService {
     const placed = isPlaced(placement);
     const flat = placement === '2d';
 
-    const applyPosition3D = (rawPosition: unknown, override: boolean): void => {
-      if (!placed || !rawPosition || typeof rawPosition !== 'object') return;
-      const normalized = normalizePosition3D(rawPosition as { x: number; y: number; z?: number });
-      if (!normalized) return;
-      if (!override && context.position3D !== undefined) return;
-      const position = flat ? { ...normalized, z: 0 } : normalized;
-      context.position3D = position;
-      context.X = position.x;
-      context.Y = position.y;
-      context.Z = position.z;
-      context.BaseElevationMm = position.z;
-    };
-    const applySize3D = (size: Size3D): void => {
-      const extents = flat ? { ...size, depthMm: 0 } : size;
-      context.size3D = extents;
-      context.widthMm = context.widthMm ?? extents.widthMm;
-      context.heightMm = context.heightMm ?? extents.heightMm;
-      context.depthMm = context.depthMm ?? extents.depthMm;
-      context.Length = context.Length ?? extents.widthMm;
-      context.Width = context.Width ?? extents.heightMm;
-      context.Height = context.Height ?? extents.depthMm;
-    };
-    
     // Try to parse appearance object which may contain 3D properties
     let appearance: any = {};
     if (element.style?.appearance) {
@@ -162,28 +128,10 @@ export class CodegenContextBuilderService {
     if (element.style) {
       // Process all style properties
       Object.keys(element.style).forEach(key => {
-        if (!placed && STYLE_PLACEMENT_KEYS.includes(key)) return;
         context[key] = element.style[key];
         if (!placed) return;
-        
-        // Handle special 3D properties
-        if (key === 'position3D') {
-          // Diagram-local placement overrides the model presentation. Legacy
-          // two-coordinate values are accepted at this boundary as z = 0.
-          applyPosition3D(element.style.position3D, true);
-        } else if (key === 'rotationZ') {
-          // Extract rotation
-          context.RZ = element.style.rotationZ;
-        } else if (key === 'widthMm') {
-          // Extract width in mm (UI Length control → actual length)
-          context.Length = element.style.widthMm;
-        } else if (key === 'depthMm') {
-          // In 3D mode, depthMm is used for Height (Y-axis)
-          context.Height = flat ? 0 : element.style.depthMm;
-        } else if (key === 'heightMm') {
-          // In 3D mode, heightMm is used for Width (X-axis)
-          context.Width = element.style.heightMm;
-        } else if (['x', 'y', 'rz', 'width', 'height', 'length'].includes(key.toLowerCase())) {
+
+        if (['x', 'y', 'rz', 'width', 'height', 'length'].includes(key.toLowerCase())) {
           // Also add capitalized version for standard 2D properties
           const capitalizedKey = key.charAt(0).toUpperCase() + key.slice(1).toLowerCase();
           context[capitalizedKey] = element.style[key];
@@ -191,52 +139,33 @@ export class CodegenContextBuilderService {
       });
     }
 
-    // Model-only code generation reads projection-neutral presentation data from the model.
-    // Views may override how an element is displayed, but these values are the model's
-    // default concrete placement/dimensions used when no view is involved.
-    if (element.presentation) {
-      context.presentation = placed ? element.presentation : withoutPlacement(element.presentation);
-
-      // Model presentation is authoritative over legacy model style fields.
-      applyPosition3D(element.presentation.position3D, true);
-      if (element.presentation.position2D) {
-        context.position2D = element.presentation.position2D;
-      }
-
-      if (placed && element.presentation.rotationZ !== undefined && context.RZ === undefined) {
-        context.RZ = element.presentation.rotationZ;
-      }
-
-      if (element.presentation.size2D) {
-        context.size2D = element.presentation.size2D;
-      }
-
-      if (placed && element.presentation.size3D) {
-        applySize3D(element.presentation.size3D);
-      }
+    const presentation = element.presentation || resolvedModelElement?.presentation;
+    if (presentation) {
+      context.presentation = presentation;
+      if (presentation.position2D) context.position2D = presentation.position2D;
+      if (presentation.size2D) context.size2D = presentation.size2D;
     }
 
-    // Diagram elements can omit a local spatial override. In that case, use
-    // the linked model element's canonical presentation as the deterministic
-    // generation fallback.
-    if (resolvedModelElement?.presentation) {
-      const modelPresentation = resolvedModelElement.presentation;
-      context.presentation = context.presentation
-        ?? (placed ? modelPresentation : withoutPlacement(modelPresentation));
-      applyPosition3D(modelPresentation.position3D, false);
-
-      if (placed && context.RZ === undefined && modelPresentation.rotationZ !== undefined) {
-        context.RZ = modelPresentation.rotationZ;
+    if (placed) {
+      const fields = elementPlacement({ placement: element.placement || resolvedModelElement?.placement }, placement);
+      context.placement = fields;
+      if (fields.position) {
+        context.X = fields.position.x;
+        context.Y = fields.position.y;
+        context.Z = fields.position.z;
+        context.BaseElevationMm = fields.position.z;
       }
-      if (placed && context.size3D === undefined && modelPresentation.size3D) {
-        applySize3D(modelPresentation.size3D);
+      if (fields.rotationZ !== undefined) context.RZ = fields.rotationZ;
+      if (fields.size) {
+        context.Length = context.Length ?? fields.size.extentXMm;
+        context.Width = context.Width ?? fields.size.extentYMm;
+        context.Height = context.Height ?? fields.size.extentZMm;
       }
     }
 
     // If we resolved a model element, merge its style (attribute values) so inherited attributes are accessible
     if (resolvedModelElement && resolvedModelElement.style) {
       Object.keys(resolvedModelElement.style).forEach(attrName => {
-        if (!placed && STYLE_PLACEMENT_KEYS.includes(attrName)) return;
         if (context[attrName] === undefined) {
           context[attrName] = resolvedModelElement!.style[attrName];
         }
@@ -326,8 +255,7 @@ export class CodegenContextBuilderService {
       id: element.id,
       name: element.style?.name || element.id,
       className: classNames.get(element.modelElementId) || element.modelElementId,
-      placed: isPlaced(placementOf(element.modelElementId))
-        && Boolean((element as ModelElement).presentation?.position3D || element.style?.position3D),
+      placed: isPlaced(placementOf(element.modelElementId)) && Boolean(element.placement?.position),
       modelFileId: elementModelFileId(element as ModelElement),
       classModelFileId: classModelFileId(metamodel.classes, element.modelElementId),
       attributes: element.style || {},
@@ -390,7 +318,7 @@ export class CodegenContextBuilderService {
           elementsByClassName[metaclassName] = [];
         }
         elementsByClassName[metaclassName].push(elementContext);
-        if (elementContext.position3D) {
+        if (elementContext.placement?.position) {
           (placedElementsByClassName[metaclassName] ||= []).push(elementContext);
         }
       }

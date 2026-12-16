@@ -1,7 +1,7 @@
 import { ConcreteSyntax3D, Metamodel, Model, ModelElement, Size3D, SpatialRule, SpatialRuleKind, ValidationIssue, WalkwayReachabilityClasses } from '../../models/types';
 import { isFiniteNumber } from './spatial-presentation';
 import { elementPlacement, isPlaced, placementLookup, resolvePlacement } from './placement';
-import { GEOMETRY_EPSILON_MM, OrientedBox, PlanBounds, elementBox, isValidSize3D, planCenterDistance, planContains, planEnvelope, planGap, planOverlap, verticalContains, verticalGap, verticalOverlap, volumeCenterDistance, volumeGap } from './spatial-geometry';
+import { GEOMETRY_EPSILON_MM, OrientedBox, PlanBounds, elementBox, isValidSize3D, planCenterDistance, planContains, planEnvelope, planGap, planOverlap, sizeFromNotation, verticalContains, verticalGap, verticalOverlap, volumeCenterDistance, volumeGap } from './spatial-geometry';
 import { checkWalkwayReachability } from './walkway-reachability';
 
 // Mirrored by shared/spatial-rules.ts (backend) and
@@ -14,7 +14,7 @@ import { checkWalkwayReachability } from './walkway-reachability';
  * S is the set of placed instances of the rule's source class (subtypes
  * included) and T the same for the target class. An element is placed when
  * its class has placement 2D or 3D, and it has a valid
- * `presentation.position3D` and resolvable extents: `presentation.size3D`,
+ * `placement.position` and resolvable extents: `placement.size`,
  * otherwise the metaclass default `concreteSyntax.three_d.defaultSizeMm`
  * (inherited along `superTypes` the way the concrete-syntax resolver inherits
  * notation). Unplaced elements are skipped and never satisfy an "exists"
@@ -209,7 +209,7 @@ const nearestThreeDNotation = (
  */
 export function defaultSizeForClass(metamodel: Pick<Metamodel, 'classes'>, classId: string): Size3D | undefined {
   const notation = nearestThreeDNotation(metamodel, classId, {});
-  return notation && isValidSize3D(notation.defaultSizeMm) ? notation.defaultSizeMm : undefined;
+  return notation ? sizeFromNotation(notation.defaultSizeMm) : undefined;
 }
 
 interface PlacedElement {
@@ -280,10 +280,10 @@ export function evaluateSpatialRules(metamodel: Metamodel, model: Model, movedEl
     if (!isPlaced(placement)) return;
     if (!(element.modelElementId in defaultSizes)) {
       const size = defaultSizeForClass(metamodel, element.modelElementId);
-      defaultSizes[element.modelElementId] = size && placement === '2d' ? { ...size, depthMm: 0 } : size;
+      defaultSizes[element.modelElementId] = size && placement === '2d' ? { ...size, extentZMm: 0 } : size;
     }
     const box = elementBox(
-      { ...element, presentation: elementPlacement(element, placement) },
+      { placement: elementPlacement(element, placement) },
       defaultSizes[element.modelElementId]
     );
     if (box) placed.push({ index: placed.length, element, box, envelope: planEnvelope(box), flat: placement === '2d' });

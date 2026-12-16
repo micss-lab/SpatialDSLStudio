@@ -3,8 +3,7 @@
  * placement None has none of them.
  */
 export const PLACEMENT_TEMPLATE_FIELDS = [
-  'X', 'Y', 'Z', 'RZ', 'Length', 'Width', 'Height', 'BaseElevationMm',
-  'position3D', 'size3D', 'rotationZ', 'widthMm', 'heightMm', 'depthMm',
+  'X', 'Y', 'Z', 'RZ', 'Length', 'Width', 'Height', 'BaseElevationMm', 'placement',
 ];
 
 /**

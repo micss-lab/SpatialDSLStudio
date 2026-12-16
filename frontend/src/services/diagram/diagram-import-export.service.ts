@@ -1,28 +1,7 @@
 import { Diagram } from '../../models/types';
+import { metamodelService } from '../metamodel';
 import { modelService } from '../model';
-import { normalizePosition3D } from '../spatial';
-
-const finiteStyleFields = ['widthMm', 'heightMm', 'depthMm', 'rotationZ'];
-
-const normalizeSpatialStyle = (style: Record<string, any>, path: string): Record<string, any> => {
-  const normalized = { ...style };
-  if (style.position3D !== undefined) {
-    const position3D = normalizePosition3D(style.position3D);
-    if (!position3D) {
-      throw new Error(`${path}.position3D must contain finite X, Y, and optional Z numbers`);
-    }
-    normalized.position3D = position3D;
-  }
-  finiteStyleFields.forEach(field => {
-    if (
-      style[field] !== undefined
-      && (typeof style[field] !== 'number' || !Number.isFinite(style[field]))
-    ) {
-      throw new Error(`${path}.${field} must be a finite number`);
-    }
-  });
-  return normalized;
-};
+import { isLegacyView, migrateLegacyViews } from '../spatial';
 
 /**
  * Service for importing and exporting diagrams
@@ -34,33 +13,7 @@ export class DiagramImportExportService {
   exportDiagramToJSON(diagram: Diagram): string | null {
     if (!diagram) return null;
     
-    // Create a deep copy of the diagram to avoid reference issues
-    const diagramCopy = JSON.parse(JSON.stringify(diagram));
-    
-    // Remap 3D dimension properties to match UI labels for clarity in export
-    try {
-      diagramCopy.elements.forEach((element: any, index: number) => {
-        if (element.style) {
-          element.style = normalizeSpatialStyle(element.style, `elements[${index}].style`);
-          // Persisted extents are X=widthMm, Y=heightMm, Z=depthMm. Keep the
-          // friendlier legacy aliases in exported diagram JSON.
-          if (element.style.heightMm !== undefined) {
-            element.style.width = element.style.heightMm;
-          }
-          if (element.style.widthMm !== undefined) {
-            element.style.length = element.style.widthMm;
-          }
-          if (element.style.depthMm !== undefined) {
-            element.style.height = element.style.depthMm;
-          }
-        }
-      });
-    } catch (error) {
-      console.error('Cannot export malformed diagram spatial data:', error);
-      return null;
-    }
-    
-    return JSON.stringify(diagramCopy, null, 2);
+    return JSON.stringify(diagram, null, 2);
   }
 
   /**
@@ -88,22 +41,24 @@ export class DiagramImportExportService {
           return { diagram: null, diagrams: [] };
         }
 
-        // Check if model exists
-        const modelExists = modelService.getModelById(importedDiagram.modelId);
-        if (!modelExists) {
+        const model = modelService.getModelById(importedDiagram.modelId);
+        if (!model) {
           console.error('Referenced model does not exist:', importedDiagram.modelId);
           return { diagram: null, diagrams: [] };
         }
 
+        let view: Diagram = importedDiagram;
+        if (isLegacyView(importedDiagram)) {
+          const migrated = migrateLegacyViews(model, metamodelService.getMetamodelById(model.conformsTo), [view]);
+          modelService.updateModel(model.id, { elements: migrated.model.elements });
+          view = migrated.views[0];
+        }
+
         const normalizedDiagram: Diagram = {
-          ...importedDiagram,
-          elements: (importedDiagram.elements || []).map((element: any, index: number) => ({
-            ...element,
-            style: normalizeSpatialStyle(element.style || {}, `elements[${index}].style`),
-          })),
-          includedElementIds: importedDiagram.includedElementIds || [],
-          schemaVersion: importedDiagram.schemaVersion || 2,
-          migrationWarnings: importedDiagram.migrationWarnings || []
+          ...view,
+          includedElementIds: view.includedElementIds || [],
+          schemaVersion: view.schemaVersion || 2,
+          migrationWarnings: view.migrationWarnings || []
         };
 
         diagrams.push(normalizedDiagram);
