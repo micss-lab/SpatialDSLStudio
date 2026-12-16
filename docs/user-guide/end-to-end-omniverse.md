@@ -106,9 +106,43 @@ Each transition has a `Guard` and an `Action`:
 | `Guard` | Empty (always), `Arrived` (at the target), `BatteryLow` (`BatteryLevel` at or below `LowBatteryThreshold`), `BatteryFull`, `HasProduct`, `NoProduct` |
 | `Action` | A list, separated by commas, of `GoToPickup`, `GoToDropoff`, `GoToCharger`, `Pick`, `Drop`, `Charge`, `Wait`, `GiveWay` |
 
-`GoToPickup` goes to the robot's next pickup in turn, `GoToDropoff` to the
-drop-off of that pickup, and `GoToCharger` to the nearest charger. Set the
-transition's `pickup`, `dropoff` or `charger` to choose one.
+`GoToPickup` goes to the pickup of the robot's task, `GoToDropoff` to the
+drop-off of that task, and `GoToCharger` to the nearest charger. Set the
+transition's `pickup`, `dropoff` or `charger` to choose one. If the model has
+no `Task` elements, `GoToPickup` goes to the robot's next pickup in turn, and
+`GoToDropoff` to the drop-off of that pickup.
+
+### Tasks and giving way
+
+A `Task` names a `pickup` (a conveyor), a `dropoff` (an output location), a
+`Priority`, and optionally the robot that does it (`assignedTo`). The
+`DispatchPolicy` of the `WarehouseController` chooses the task for each robot
+that needs one:
+
+| `DispatchPolicy` | The robot takes |
+| --- | --- |
+| `nearest-first` (the default) | the waiting task with the pickup nearest to the robot |
+| `priority-first` | the waiting task with the lowest `Priority` number |
+| `fifo` | the task that has waited longest |
+
+A task with `assignedTo` goes only to that robot. A task without it goes to a
+robot that the controller `controls`. A robot keeps its task until it drops
+the product. Then the task waits for a robot again, because the conveyors keep
+producing. A robot without a task stops until a task is free. The brain runs
+one controller and stops before the run if the model has more.
+
+The starter has one controller with `nearest-first` and two tasks, one for
+each robot. `Mobile Robot Resource` takes `Task 1` and `Mobile Robot Resource
+#2` takes `Task 2`, in the order of the tasks in the Visual Components
+`Config.java`.
+
+Robots also give way by priority, as in the Visual Components robot script.
+If a robot with a lower `Priority` number comes nearer than the robot's
+`CollisionThreshold` (mm), the robot drives `AvoidanceOffset` (mm) to the side
+and waits there. It continues to its target when no such robot is that near.
+Robots with the same `Priority` do not give way. The `GiveWay` action does the
+same check at once. In the starter, `Mobile Robot Resource #2` (`Priority` 2)
+gives way to `Mobile Robot Resource` (`Priority` 1) within 2.8 m.
 
 The behaviour with `DefaultForMobileRobots` set applies to every mobile robot.
 To give one robot a different behaviour, set its `stateMachine` or
@@ -401,6 +435,8 @@ log at this time.
 | Guard, action | The condition that allows a transition, and what the robot does when it fires |
 | Deadlock | A situation where no transition can fire, so the robots stop for good |
 | Situation (marking) | Where each robot is and how many shared tokens each place holds, at one time |
+| Task dispatch | The choice of which robot does which task |
+| Give way | A robot drives to the side and waits, so that a robot with a higher priority can pass |
 
 ## References
 
