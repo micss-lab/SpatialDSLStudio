@@ -39,7 +39,7 @@ const VISUAL_COMPONENTS_FILES = [
 ];
 
 const classNames = new Map(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
-const isPlaced = (element: ModelElement): boolean => Boolean(element.presentation?.position3D && element.presentation?.size3D);
+const isPlaced = (element: ModelElement): boolean => Boolean(element.placement?.position && element.placement?.size);
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
 // Uploads the starter's 3D models as a new project does, with the file name as the file ID.
@@ -73,13 +73,13 @@ const expectedPoses = (model: Model) => model.elements.filter(isPlaced).map(elem
   id: element.id,
   name: String(element.style?.name || element.name || element.id),
   className: classNames.get(element.modelElementId) || element.modelElementId,
-  x: element.presentation!.position3D!.x,
-  y: element.presentation!.position3D!.y,
-  z: element.presentation!.position3D!.z,
-  rotationZ: element.presentation!.rotationZ ?? 0,
-  widthMm: element.presentation!.size3D!.widthMm,
-  heightMm: element.presentation!.size3D!.heightMm,
-  depthMm: element.presentation!.size3D!.depthMm,
+  x: element.placement!.position!.x,
+  y: element.placement!.position!.y,
+  z: element.placement!.position!.z,
+  rotationZ: element.placement!.rotationZ ?? 0,
+  widthMm: element.placement!.size!.extentXMm,
+  heightMm: element.placement!.size!.extentYMm,
+  depthMm: element.placement!.size!.extentZMm,
 }));
 
 const writeOutputs = (directory: string, model: Model, outputs: GeneratedOutputs): void => {
@@ -128,23 +128,23 @@ const main = async (): Promise<void> => {
 
   for (let index = 1; index <= editCount; index += 1) {
     const element = placed[Math.floor(random() * placed.length)];
-    const presentation = element.presentation!;
-    const before = { ...presentation.position3D!, rotationZ: presentation.rotationZ ?? 0 };
+    const placement = element.placement!;
+    const before = { ...placement.position!, rotationZ: placement.rotationZ ?? 0 };
     const roll = random();
     let kind: string;
     if (roll < 1 / 3) {
       kind = 'move';
-      presentation.position3D = {
-        ...presentation.position3D!,
-        x: round3(presentation.position3D!.x + (random() * 6000 - 3000)),
-        y: round3(presentation.position3D!.y + (random() * 6000 - 3000)),
+      placement.position = {
+        ...placement.position!,
+        x: round3(placement.position!.x + (random() * 6000 - 3000)),
+        y: round3(placement.position!.y + (random() * 6000 - 3000)),
       };
     } else if (roll < 2 / 3) {
       kind = 'rotate';
-      presentation.rotationZ = round3(random() * 360 - 180);
+      placement.rotationZ = round3(random() * 360 - 180);
     } else {
       kind = 'elevate';
-      presentation.position3D = { ...presentation.position3D!, z: round3(random() * 3000) };
+      placement.position = { ...placement.position!, z: round3(random() * 3000) };
     }
     edits.push({
       index,
@@ -152,7 +152,7 @@ const main = async (): Promise<void> => {
       element: element.style?.name,
       className: classNames.get(element.modelElementId),
       before,
-      after: { ...presentation.position3D!, rotationZ: presentation.rotationZ ?? 0 },
+      after: { ...placement.position!, rotationZ: placement.rotationZ ?? 0 },
     });
     writeOutputs(path.join(outDir, `edit-${String(index).padStart(3, '0')}`), model, await generateAll(model));
   }

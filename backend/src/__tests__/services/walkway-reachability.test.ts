@@ -51,10 +51,10 @@ function modelFor(layout: TestLayout): Model {
       modelElementId: classForGroup[group],
       style: { name: item.name, ...(item.direction && { Direction: item.direction }) },
       references: {},
-      presentation: {
-        position3D: { x: item.x * 1000, y: item.y * 1000, z: 0 },
+      placement: {
+        position: { x: item.x * 1000, y: item.y * 1000, z: 0 },
         rotationZ: item.yaw,
-        size3D: { widthMm: (item.length ?? 1) * 1000, heightMm: (item.width ?? 1) * 1000, depthMm: 100 },
+        size: { extentXMm: (item.length ?? 1) * 1000, extentYMm: (item.width ?? 1) * 1000, extentZMm: 100 },
       },
     }))),
   };

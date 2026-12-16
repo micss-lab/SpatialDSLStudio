@@ -24,6 +24,15 @@ jest.mock('../../services/model', () => ({
   },
 }));
 
+jest.mock('../../services/metamodel', () => ({
+  metamodelService: {
+    getMetamodelById: () => ({
+      id: 'metamodel-1',
+      classes: [{ id: 'InspectionDrone', name: 'InspectionDrone', placement: '3d', superTypes: [] }],
+    }),
+  },
+}));
+
 const mockedApiClient = apiClient as any;
 const mockedModelService = modelService as jest.Mocked<typeof modelService>;
 
@@ -84,7 +93,7 @@ describe('siriusInteropService', () => {
     ]));
   });
 
-  it('restores canonical 3D presentation from a project ZIP sidecar', async () => {
+  it('restores the placement from a project ZIP sidecar', async () => {
     mockedApiClient.post.mockResolvedValue({
       viewpoints: [{ id: 'viewpoint-1' }],
       report: {
@@ -135,8 +144,10 @@ describe('siriusInteropService', () => {
         id: 'drone-1',
         presentation: {
           position2D: { x: 10, y: 20 },
-          position3D: { x: 12000, y: 6000, z: 4500 },
-          size3D: { widthMm: 1200, heightMm: 1200, depthMm: 400 },
+        },
+        placement: {
+          position: { x: 12000, y: 6000, z: 4500 },
+          size: { extentXMm: 1200, extentYMm: 1200, extentZMm: 400 },
           rotationZ: 15,
         },
       })],

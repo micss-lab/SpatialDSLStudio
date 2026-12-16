@@ -41,8 +41,9 @@ jest.mock('../../services/metamodel/exampleData.service', () => ({
         elements: [{
           id: 'drone-1',
           modelElementId: 'drone',
-          style: { name: 'Drone', position3D: { x: 10, y: 20 } },
+          style: { name: 'Drone' },
           references: {},
+          placement: { position: { x: 10, y: 20, z: 0 } },
         }],
         connections: [],
       }],
@@ -214,7 +215,7 @@ describe('Smart Warehouse project starter import', () => {
       id: 'model-1',
       elements: [expect.objectContaining({
         style: { name: 'Drone' },
-        presentation: { position3D: { x: 10, y: 20, z: 0 } },
+        placement: { position: { x: 10, y: 20, z: 0 } },
       })],
     }));
     expect(mockApiClient.post).toHaveBeenCalledWith('/viewpoints', expect.objectContaining({ id: 'viewpoint-1' }));

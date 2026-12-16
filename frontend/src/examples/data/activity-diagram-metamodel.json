@@ -12,6 +12,7 @@
       "name": "Activity",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [],
       "attributes": [
         {
@@ -60,6 +61,7 @@
       "name": "FlowNode",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": true,
+      "placement": "none",
       "superTypes": [],
       "attributes": [
         {
@@ -123,6 +125,7 @@
       "name": "InitialNode",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [
         "a1100000-0000-4000-8000-000000000102"
       ],
@@ -139,6 +142,7 @@
       "name": "ActivityFinalNode",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [
         "a1100000-0000-4000-8000-000000000102"
       ],
@@ -155,6 +159,7 @@
       "name": "Action",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [
         "a1100000-0000-4000-8000-000000000102"
       ],
@@ -205,6 +210,7 @@
       "name": "DecisionNode",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [
         "a1100000-0000-4000-8000-000000000102"
       ],
@@ -221,6 +227,7 @@
       "name": "MergeNode",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [
         "a1100000-0000-4000-8000-000000000102"
       ],
@@ -237,6 +244,7 @@
       "name": "ForkNode",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [
         "a1100000-0000-4000-8000-000000000102"
       ],
@@ -253,6 +261,7 @@
       "name": "JoinNode",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [
         "a1100000-0000-4000-8000-000000000102"
       ],
@@ -269,6 +278,7 @@
       "name": "Pin",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": true,
+      "placement": "none",
       "superTypes": [
         "a1100000-0000-4000-8000-000000000102"
       ],
@@ -300,6 +310,7 @@
       "name": "InputPin",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [
         "a1100000-0000-4000-8000-000000000110"
       ],
@@ -316,6 +327,7 @@
       "name": "OutputPin",
       "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
       "abstract": false,
+      "placement": "none",
       "superTypes": [
         "a1100000-0000-4000-8000-000000000110"
       ],

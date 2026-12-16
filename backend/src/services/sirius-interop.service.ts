@@ -330,7 +330,7 @@ class SiriusInteropService {
       viewpoints.find(viewpoint => viewpoint.id === diagram.viewpointId)
     ));
     const content = this.buildAirdXml(model, preparedDiagrams, report);
-    if (model.elements.some(element => element.presentation?.position3D)) {
+    if (model.elements.some(element => element.placement?.position)) {
       this.addWarning(report, 'warnings', {
         severity: 'warning',
         code: 'SPATIALDSL_AIRD_3D_PRESENTATION_NOT_LOSSLESS',
@@ -441,16 +441,20 @@ class SiriusInteropService {
   }
 
   private buildSpatialDslPresentationSidecar(model: Model, diagrams: Diagram[]): string {
+    // The sidecar keeps its version 1 names: position3D, size3D with widthMm,
+    // heightMm and depthMm, and rotationZ carry the placement.
     const elements = Object.fromEntries(model.elements.flatMap(element => {
-      const presentation = element.presentation;
-      if (!presentation) return [];
-      const position3D = normalizePosition3D(presentation.position3D);
+      const presentation = element.presentation || {};
+      const placement = element.placement || {};
+      const position3D = normalizePosition3D(placement.position);
       const spatialPresentation = {
         ...(presentation.position2D && { position2D: presentation.position2D }),
         ...(position3D && { position3D }),
         ...(presentation.size2D && { size2D: presentation.size2D }),
-        ...(presentation.size3D && { size3D: presentation.size3D }),
-        ...(typeof presentation.rotationZ === 'number' && { rotationZ: presentation.rotationZ }),
+        ...(placement.size && {
+          size3D: { widthMm: placement.size.extentXMm, heightMm: placement.size.extentYMm, depthMm: placement.size.extentZMm },
+        }),
+        ...(typeof placement.rotationZ === 'number' && { rotationZ: placement.rotationZ }),
       };
       return Object.keys(spatialPresentation).length > 0
         ? [[element.id, spatialPresentation] as const]

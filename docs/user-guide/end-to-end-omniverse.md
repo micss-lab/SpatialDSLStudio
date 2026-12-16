@@ -40,21 +40,31 @@ metamodel.
 
 See [Metamodels](metamodels.md) and [Models](models.md) for details.
 
-## Step 2: Check the Layout in a 3D View
+## Step 2: Check the Placement in a 3D View
 
-**Why:** the scene is generated from the positions in the model. A view shows
-you that layout before you generate, and moving an element there changes the
-model, so you can fix placement in one place.
+**Why:** the scene is generated from the placement of each element: its
+position, size and rotation in the warehouse. The placement belongs to the
+model element, so every view shows the element at the same place, and moving
+it in one view changes the model.
 
 **Steps:**
 
-1. Open `Views`. With the starter, open its view; otherwise click `Create View`,
+1. Open `Metamodels`, open the Smart Warehouse metamodel, and select the class
+   `MobileRobot`. In the **Properties** tab, the **Placement** setting is 3D,
+   and the built-in fields are listed below it with the mark "built in". The
+   behaviour classes, such as `StateMachine`, have placement None.
+2. Open `Models`, open `WarehouseModel`, and select a robot. The read-only
+   **Placement** section shows its position, base elevation, rotation and size
+   in millimetres and degrees.
+3. Open `Views`. With the starter, open its view; otherwise click `Create View`,
    select `WarehouseModel`, and click `Add all`.
-2. Click `3D Mode` and check that elements sit where you expect.
-3. Drag an element to move it. Its new position is saved to the model.
+4. Click `3D Mode` and check that elements sit where you expect.
+5. Drag an element to move it. Its new placement is saved to the model. The
+   starter's `Warehouse View` is a floor plan: in 2D mode it draws placed
+   elements from the same placement, seen from above, so it shows the move too.
 
 This step is optional: you can generate straight from the model. See
-[Views (2D and 3D)](diagrams.md).
+[Placement](metamodels.md#placement) and [Views (2D and 3D)](diagrams.md).
 
 ## Step 3: Check the 3D Models and Robot Values
 
@@ -417,6 +427,8 @@ log at this time.
 | --- | --- |
 | Metamodel | The warehouse language: the kinds of things (classes) a warehouse model can hold |
 | Model | One warehouse built in that language |
+| Placement | The position, size and rotation of an element in the warehouse; it belongs to the model element, not to a view |
+| Floor plan | A 2D view that draws placed elements at their placement, seen from above |
 | Generator configuration | A set of templates in Code Generation that together write one output, here the Isaac Sim scene |
 | OpenUSD, `.usda` | The 3D scene format Isaac Sim opens; `.usda` is its text form |
 | Layer | One OpenUSD file that adds part of a scene; the scene stacks the layers |

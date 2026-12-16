@@ -12,16 +12,36 @@ import {
   SiriusProjectExportResult,
   SiriusSourceFormat,
   ModelElementPresentation,
+  Position3D,
 } from '../../models/types';
 import { apiClient, API_ENDPOINTS } from '../core';
+import { metamodelService } from '../metamodel';
 import { modelService } from '../model';
-import { normalizePosition3D, validatePresentation } from '../spatial';
+import { isPlaced, legacyElementPlacement, normalizePosition3D, resolvePlacement, validatePresentation } from '../spatial';
+
+/**
+ * One element in the sidecar. Version 1 keeps the placement under the old
+ * presentation names: position3D, size3D with widthMm (X), heightMm (Y) and
+ * depthMm (Z), and rotationZ.
+ */
+interface SidecarElement extends ModelElementPresentation {
+  position3D?: Position3D;
+  size3D?: { widthMm: number; heightMm: number; depthMm: number };
+  rotationZ?: number;
+}
 
 interface SpatialDslPresentationSidecar {
   schemaVersion: 1;
   model: { id: string; name?: string; metamodelId?: string };
-  elements: Record<string, ModelElementPresentation>;
+  elements: Record<string, SidecarElement>;
 }
+
+const isValidSidecarElement = ({ position3D, size3D, rotationZ, ...layout }: SidecarElement): boolean => (
+  validatePresentation(layout).length === 0
+  && (!position3D || (Boolean(normalizePosition3D(position3D)) && typeof position3D.z === 'number'))
+  && (size3D === undefined || Boolean(legacyElementPlacement({ presentation: { size3D } }).size))
+  && (rotationZ === undefined || Number.isFinite(rotationZ))
+);
 
 interface SiriusProjectBundle {
   odesignContent?: string;
@@ -246,14 +266,8 @@ class SiriusInteropService {
         const parsed = JSON.parse(await sidecars[0].async('text')) as SpatialDslPresentationSidecar;
         const presentationsAreCanonical = parsed.elements && typeof parsed.elements === 'object'
           && !Array.isArray(parsed.elements)
-          && Object.entries(parsed.elements).every(([elementId, presentation]) => (
-            Boolean(elementId)
-            && validatePresentation(presentation).length === 0
-            && (
-              !presentation.position3D
-              || (Boolean(normalizePosition3D(presentation.position3D))
-                && typeof presentation.position3D.z === 'number')
-            )
+          && Object.entries(parsed.elements).every(([elementId, entry]) => (
+            Boolean(elementId) && isValidSidecarElement(entry)
           ));
         if (parsed.schemaVersion !== 1 || !parsed.model?.id || !presentationsAreCanonical) {
           throw new Error('unsupported or malformed sidecar schema');
@@ -344,6 +358,7 @@ class SiriusInteropService {
       return;
     }
 
+    const metamodel = metamodelService.getMetamodelById(metamodelId);
     let restored = 0;
     const restoredElements = [...model.elements];
     Object.entries(sidecar.elements).forEach(([elementId, sidecarPresentation]) => {
@@ -360,13 +375,14 @@ class SiriusInteropService {
         return;
       }
 
-      const position3D = normalizePosition3D(sidecarPresentation.position3D);
-      const presentation: ModelElementPresentation = {
-        ...(element.presentation || {}),
-        ...sidecarPresentation,
-        ...(position3D && { position3D }),
+      const { position3D: _position, size3D: _size, rotationZ: _rotation, ...layout } = sidecarPresentation;
+      const placement = legacyElementPlacement({ presentation: sidecarPresentation });
+      const placed = Boolean(metamodel) && isPlaced(resolvePlacement(metamodel!, element.modelElementId));
+      restoredElements[elementIndex] = {
+        ...element,
+        presentation: { ...(element.presentation || {}), ...layout },
+        ...(placed && Object.keys(placement).length > 0 && { placement: { ...(element.placement || {}), ...placement } }),
       };
-      restoredElements[elementIndex] = { ...element, presentation };
       restored += 1;
     });
 

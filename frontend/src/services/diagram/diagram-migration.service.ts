@@ -50,8 +50,7 @@ export class DiagramMigrationService {
   pruneDiagramElementStyles(diagrams: Diagram[]): void {
     // Visualization/UI attributes that are always preserved
     const visualizationAttributes = new Set<string>([
-      'position', 'appearance', 'position3D', 'color', 'size', 'linkedModelElementId', 'modelElementRefId',
-      'widthMm', 'heightMm', 'depthMm', 'rotationZ' // 3D-specific properties
+      'position', 'appearance', 'color', 'size', 'linkedModelElementId', 'modelElementRefId',
     ]);
 
     for (const diagram of diagrams) {

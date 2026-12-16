@@ -16,8 +16,10 @@ function makeModel(): Model {
         references: {},
         presentation: {
           position2D: { x: 100, y: 200 },
-          position3D: { x: 1000, y: -500, z: 4500 },
-          size3D: { widthMm: 3000, heightMm: 800, depthMm: 300 },
+        },
+        placement: {
+          position: { x: 1000, y: -500, z: 4500 },
+          size: { extentXMm: 3000, extentYMm: 800, extentZMm: 300 },
         },
       },
     ],
@@ -25,8 +27,13 @@ function makeModel(): Model {
   };
 }
 
-describe('ModelElementCrudService spatial presentation updates', () => {
-  it('moves existing 3D/codegen position by the 2D edit delta', () => {
+const metamodel = {
+  id: 'metamodel-1',
+  classes: [{ id: 'Conveyor', name: 'Conveyor', placement: '3d', superTypes: [], attributes: [], references: [] }],
+} as unknown as Metamodel;
+
+describe('ModelElementCrudService layout and placement updates', () => {
+  it('changes only the layout when the 2D position changes', () => {
     const model = makeModel();
     const service = new ModelElementCrudService();
     const saveCallback = jest.fn();
@@ -40,48 +47,43 @@ describe('ModelElementCrudService spatial presentation updates', () => {
 
     expect(updated).toBe(true);
     expect(model.elements[0].presentation?.position2D).toEqual({ x: 130, y: 175 });
-    expect(model.elements[0].presentation?.position3D).toEqual({ x: 1030, y: -525, z: 4500 });
+    expect(model.elements[0].placement?.position).toEqual({ x: 1000, y: -500, z: 4500 });
     expect(saveCallback).toHaveBeenCalledWith('model-1');
   });
 
-  it('lets explicit 3D updates take precedence over 2D delta sync', () => {
+  it('changes only the given placement fields and keeps the layout', () => {
     const model = makeModel();
     const service = new ModelElementCrudService();
+    const saveCallback = jest.fn();
 
-    service.updateModelElementPresentation(
+    const updated = service.updateModelElementPlacement(
       model,
       'conveyor-1',
-      {
-        position2D: { x: 130, y: 175 },
-        position3D: { x: 2500, y: 3000, z: 3000 },
-      },
-      jest.fn()
+      { position: { x: 2500, y: 3000, z: 3000 } },
+      saveCallback
     );
 
-    expect(model.elements[0].presentation?.position3D).toEqual({ x: 2500, y: 3000, z: 3000 });
+    expect(updated).toBe(true);
+    expect(model.elements[0].placement).toEqual({
+      position: { x: 2500, y: 3000, z: 3000 },
+      size: { extentXMm: 3000, extentYMm: 800, extentZMm: 300 },
+    });
+    expect(model.elements[0].presentation?.position2D).toEqual({ x: 100, y: 200 });
+    expect(saveCallback).toHaveBeenCalledWith('model-1');
   });
 
-  it('exposes the synced 3D position to code generation context', () => {
+  it('gives code generation the placement, not the layout', () => {
     const model = makeModel();
     const crudService = new ModelElementCrudService();
     const contextBuilder = new CodegenContextBuilderService();
 
-    crudService.updateModelElementPresentation(
-      model,
-      'conveyor-1',
-      { position2D: { x: 75, y: 260 } },
-      jest.fn()
-    );
-
-    const metamodel = {
-      id: 'metamodel-1',
-      classes: [{ id: 'Conveyor', name: 'Conveyor', placement: '3d', superTypes: [], attributes: [], references: [] }],
-    } as unknown as Metamodel;
+    crudService.updateModelElementPresentation(model, 'conveyor-1', { position2D: { x: 75, y: 260 } }, jest.fn());
     const context = contextBuilder.prepareSingleElementContext(model.elements[0], metamodel);
 
-    expect(context.X).toBe(975);
-    expect(context.Y).toBe(-440);
+    expect(context.X).toBe(1000);
+    expect(context.Y).toBe(-500);
     expect(context.Z).toBe(4500);
     expect(context.BaseElevationMm).toBe(4500);
+    expect(context.placement.size).toEqual({ extentXMm: 3000, extentYMm: 800, extentZMm: 300 });
   });
 });

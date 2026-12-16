@@ -228,7 +228,7 @@ describe('POST /api/diagrams', () => {
           id: 'elem-1',
           type: 'node',
           modelElementId: 'cls-1',
-          style: { position3D: { x: 1, y: 2, z: '4500' } },
+          placement: { position: { x: 1, y: 2, z: '4500' } },
         }],
       });
 
@@ -259,7 +259,7 @@ describe('PUT /api/diagrams/:id', () => {
     expect(res.status).toBe(400);
   });
 
-  it('returns 400 when a bulk view update contains malformed 3D extents', async () => {
+  it('returns 400 when a bulk view update contains a malformed placement size', async () => {
     const res = await request(buildApp())
       .put('/api/diagrams/f47ac10b-58cc-4372-a567-0e02b2c3d479')
       .set('Authorization', `Bearer ${makeToken()}`)
@@ -268,7 +268,7 @@ describe('PUT /api/diagrams/:id', () => {
           id: 'elem-1',
           type: 'node',
           modelElementId: 'cls-1',
-          style: { widthMm: 1200, heightMm: null, depthMm: 400 },
+          placement: { size: { extentXMm: 1200, extentYMm: null, extentZMm: 400 } },
         }],
       });
 
@@ -339,6 +339,7 @@ describe('POST /api/diagrams/:id/model-elements/create', () => {
         metaClassId: 'cls-1',
         presentation: { position2D: { x: 100, y: 120 } },
         style: { name: 'Robot 1' },
+        placement: { position: { x: 2000, y: 2400, z: 0 } },
       });
 
     expect(res.status).toBe(201);
@@ -350,8 +351,19 @@ describe('POST /api/diagrams/:id/model-elements/create', () => {
       'user-uuid-1',
       'DSL_DESIGNER',
       { position2D: { x: 100, y: 120 } },
-      { name: 'Robot 1' }
+      { name: 'Robot 1' },
+      { position: { x: 2000, y: 2400, z: 0 } }
     );
+  });
+
+  it('returns 400 when the placement is malformed', async () => {
+    const res = await request(buildApp())
+      .post('/api/diagrams/a1b2c3d4-e5f6-7890-abcd-ef1234567890/model-elements/create')
+      .set('Authorization', `Bearer ${makeToken()}`)
+      .send({ metaClassId: 'cls-1', placement: { rotationZ: 'north' } });
+
+    expect(res.status).toBe(400);
+    expect(diagramServiceMock.createModelElementInView).not.toHaveBeenCalled();
   });
 
   it('returns 400 when metaClassId is missing', async () => {
@@ -383,29 +395,29 @@ describe('POST /api/diagrams/:id/model-elements/create', () => {
 describe('PUT /api/diagrams/:id/model-elements/:elementId/presentation', () => {
   const diagramId = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
 
-  it('round-trips a valid elevated pose through the view endpoint', async () => {
+  it('round-trips a layout position through the view endpoint', async () => {
     diagramServiceMock.updateModelPresentation.mockResolvedValue(mockDiagram);
 
     const res = await request(buildApp())
       .put(`/api/diagrams/${diagramId}/model-elements/elem-1/presentation`)
       .set('Authorization', `Bearer ${makeToken()}`)
-      .send({ position3D: { x: 1200, y: 800, z: 4500 } });
+      .send({ position2D: { x: 1200, y: 800 } });
 
     expect(res.status).toBe(200);
     expect(diagramServiceMock.updateModelPresentation).toHaveBeenCalledWith(
       diagramId,
       'elem-1',
-      { position3D: { x: 1200, y: 800, z: 4500 } },
+      { position2D: { x: 1200, y: 800 } },
       'user-uuid-1',
       'DSL_DESIGNER'
     );
   });
 
   it.each([
-    { position3D: { x: 1200, y: '800', z: 4500 } },
+    { position3D: { x: 1200, y: 800, z: 4500 } },
     { position2D: { x: 1 } },
-    { size3D: { widthMm: 1200, heightMm: null, depthMm: 400 } },
-  ])('returns 400 for malformed view presentation data: %j', async presentation => {
+    { size3D: { widthMm: 1200, heightMm: 800, depthMm: 400 } },
+  ])('returns 400 for malformed view layout data and placement fields: %j', async presentation => {
     const res = await request(buildApp())
       .put(`/api/diagrams/${diagramId}/model-elements/elem-1/presentation`)
       .set('Authorization', `Bearer ${makeToken()}`)

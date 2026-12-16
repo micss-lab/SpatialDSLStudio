@@ -13,8 +13,7 @@ import {
 import { sharingService } from './sharing.service';
 import { canPerformOperation } from '../middleware/permissions';
 import {
-  normalizeModelElementSpatial,
-  normalizePresentation,
+  normalizePlacement,
   validatePresentation,
 } from '../../../shared/spatial';
 import { spatialElementErrors } from '../middleware/presentationValidation';
@@ -25,7 +24,7 @@ class ModelService {
   private normalizeElement(element: ModelElement, path = 'element'): ModelElement {
     const errors = spatialElementErrors(element, path);
     if (errors.length > 0) throw new ApiError(400, errors[0]);
-    return normalizeModelElementSpatial(element);
+    return element.placement ? { ...element, placement: normalizePlacement(element.placement) } : element;
   }
 
   private normalizeElements(elements: ModelElement[] = []): ModelElement[] {
@@ -352,44 +351,16 @@ class ModelService {
       throw new ApiError(404, 'Element not found in model');
     }
 
-    const currentPresentation = normalizePresentation(elements[elementIndex].presentation);
-    const normalizedUpdates = normalizePresentation(presentation);
-    const current2D = currentPresentation?.position2D;
-    const current3D = currentPresentation?.position3D;
-    const aligned = !current2D || !current3D
-      || (current2D.x === current3D.x && current2D.y === current3D.y);
-    let syncedUpdates = normalizedUpdates;
-
-    if (normalizedUpdates.position2D && !normalizedUpdates.position3D && current2D && current3D) {
-      syncedUpdates = {
-        ...normalizedUpdates,
-        position3D: {
-          x: current3D.x + (normalizedUpdates.position2D.x - current2D.x),
-          y: current3D.y + (normalizedUpdates.position2D.y - current2D.y),
-          z: current3D.z,
-        },
-      };
-    } else if (normalizedUpdates.position3D && !normalizedUpdates.position2D && aligned) {
-      syncedUpdates = {
-        ...normalizedUpdates,
-        position2D: {
-          x: normalizedUpdates.position3D.x,
-          y: normalizedUpdates.position3D.y,
-        },
-      };
-    }
-
+    const currentPresentation = elements[elementIndex].presentation;
     const candidate = {
       ...elements[elementIndex],
       presentation: {
         ...(currentPresentation || {}),
-        ...syncedUpdates,
-        position2D: syncedUpdates.position2D || currentPresentation?.position2D,
-        position3D: syncedUpdates.position3D || currentPresentation?.position3D,
-        size2D: syncedUpdates.size2D || currentPresentation?.size2D,
-        size3D: syncedUpdates.size3D || currentPresentation?.size3D,
-        appearance: Object.prototype.hasOwnProperty.call(syncedUpdates, 'appearance')
-          ? syncedUpdates.appearance
+        ...presentation,
+        position2D: presentation.position2D || currentPresentation?.position2D,
+        size2D: presentation.size2D || currentPresentation?.size2D,
+        appearance: Object.prototype.hasOwnProperty.call(presentation, 'appearance')
+          ? presentation.appearance
           : currentPresentation?.appearance,
       },
     };

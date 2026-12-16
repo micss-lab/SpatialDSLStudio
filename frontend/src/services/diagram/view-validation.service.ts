@@ -34,7 +34,7 @@ class ViewValidationService {
             || element.id;
           const semanticElement = model.elements.find(candidate => candidate.id === semanticId);
           if (!semanticElement) return;
-          const position = normalizePosition3D(semanticElement.presentation?.position3D);
+          const position = normalizePosition3D(semanticElement.placement?.position);
           if (!position || position.z === 0) return;
           const appearance = concreteSyntaxResolver.resolve3D(
             semanticElement,
@@ -46,7 +46,7 @@ class ViewValidationService {
             issues.push({
               severity: 'warning',
               elementId: semanticElement.id,
-              location: 'presentation.position3D.z',
+              location: 'placement.position.z',
               message: `Stored base elevation ${position.z} mm is preserved even though this representation is grounded.`,
             });
           }

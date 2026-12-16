@@ -145,6 +145,76 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
     expect(await placements(forked.id)).toEqual(expected);
   });
 
+  it('moves the placement of a checkpoint from before the placement field into it, and its old views to version 2, on restore and fork', async () => {
+    const metamodelData = readExample('smart-warehouse-metamodel.json');
+    const example = readExample('smart-warehouse-model.json');
+    const robot = example.elements.find((element: any) => element.style.name === 'Mobile Robot Resource');
+    const legacy = (element: any) => {
+      const { placement, presentation, ...rest } = element;
+      if (!placement) return element;
+      return {
+        ...rest,
+        presentation: {
+          ...presentation,
+          ...(placement.position && { position3D: placement.position }),
+          ...(placement.size && {
+            size3D: { widthMm: placement.size.extentXMm, heightMm: placement.size.extentYMm, depthMm: placement.size.extentZMm },
+          }),
+          ...(placement.rotationZ !== undefined && { rotationZ: placement.rotationZ }),
+        },
+      };
+    };
+    const projectId = await makeProject('Warehouse before the placement field');
+    const ePackage = await makePackage(projectId, 'Core package');
+    const metamodel = await prisma.metamodel.create({
+      data: {
+        name: metamodelData.name, prefix: metamodelData.prefix, uri: metamodelData.uri, conformsToId: ePackage.id,
+        projectId, userId: owners[0], classes: metamodelData.classes, spatialRules: metamodelData.spatialRules,
+      },
+    });
+    const model = await prisma.model.create({
+      data: {
+        name: example.name, metamodelId: metamodel.id, conformsToId: metamodel.id, projectId, userId: owners[0],
+        elements: example.elements.map(legacy), connections: example.connections,
+      },
+    });
+    const view = await prisma.diagram.create({
+      data: {
+        name: 'Old robot view', modelId: model.id, projectId, userId: owners[0], schemaVersion: 1, includedElementIds: [],
+        elements: [
+          { id: 'robot-node', type: 'node', modelElementId: robot.modelElementId, x: 1, y: 2, width: 3, height: 4,
+            style: { linkedModelElementId: robot.id, position3D: { x: 0, y: 0, z: 0 } } },
+          { id: 'robot-edge', type: 'edge', sourceId: 'robot-node', targetId: 'robot-node', style: {} },
+        ],
+      },
+    });
+    const beforeField = await projectCheckpointService.create(projectId, owners[0]);
+    await prisma.model.update({ where: { id: model.id }, data: { name: 'Renamed later' } });
+
+    const review = await projectCheckpointService.previewRestore(projectId, beforeField.id);
+    await projectCheckpointService.restoreWithRecovery(projectId, beforeField.id, review.diff.toHash, review.diff.fromHash, owners[0]);
+
+    const expectRestored = async (modelId: string, viewId: string) => {
+      const elements = (await prisma.model.findUniqueOrThrow({ where: { id: modelId } })).elements as any[];
+      expect(elements.map(element => element.placement)).toEqual(example.elements.map((element: any) => element.placement));
+      expect(elements.filter(element => ['position3D', 'size3D', 'rotationZ'].some(field => field in (element.presentation || {}))))
+        .toEqual([]);
+      expect(await prisma.diagram.findUniqueOrThrow({ where: { id: viewId } })).toMatchObject({
+        elements: [],
+        includedElementIds: [robot.id],
+        schemaVersion: 2,
+        migrationWarnings: ['Edges left out: 1. The view now shows the links of the model.'],
+      });
+    };
+    await expectRestored(model.id, view.id);
+
+    const fork = await projectCheckpointService.fork(projectId, beforeField.id, 'Forked warehouse', beforeField.contentHash, owners[0]);
+    projects.push(fork.projectId);
+    const forkedModel = await prisma.model.findFirstOrThrow({ where: { projectId: fork.projectId } });
+    const forkedView = await prisma.diagram.findFirstOrThrow({ where: { projectId: fork.projectId } });
+    await expectRestored(forkedModel.id, forkedView.id);
+  });
+
   it('rolls back the recovery checkpoint and local writes when an artifact ID belongs to another project', async () => {
     const projectId = await makeProject('Source project');
     const otherProjectId = await makeProject('Separate project');
@@ -195,7 +265,8 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
         elements: [{
           id: 'rack-01', modelElementId: 'rack', references: {},
           style: { label: file.id },
-          presentation: { appearance: { modelFileId: file.id }, position3D: { x: 1, y: 2, z: 3 } },
+          presentation: { appearance: { modelFileId: file.id } },
+          placement: { position: { x: 1, y: 2, z: 3 } },
         }],
       },
     });
@@ -260,7 +331,8 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
       name: 'Approved floor', metamodelId: byType.metamodel.id, conformsToId: byType.metamodel.id,
       elements: [{
         id: 'rack-01', style: { label: file.id },
-        presentation: { appearance: { modelFileId: byType.file.id }, position3D: { x: 1, y: 2, z: 3 } },
+        presentation: { appearance: { modelFileId: byType.file.id } },
+        placement: { position: { x: 1, y: 2, z: 3 } },
       }],
     });
     expect(byType.view.data).toMatchObject({

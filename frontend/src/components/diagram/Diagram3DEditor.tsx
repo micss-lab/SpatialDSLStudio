@@ -14,11 +14,11 @@ import DiagramElementProperties from './DiagramElementProperties';
 import ViewValidationPanel from './ViewValidationPanel';
 import { useViewValidation } from './shared/hooks/useViewValidation';
 import { modelInheritanceUtilsService, modelService } from '../../services/model';
-import Node3D, { Element3D } from './Node3D';
+import Node3D, { Element3D, elementPosition3D } from './Node3D';
 import { useElementSelection } from './shared/hooks';
 import { StatusOverlay3D, GridControls } from './3d/components';
 import { useProject } from '../../contexts/ProjectContext';
-import { domainToRenderPosition, isPlaced, normalizePosition3D, placementLookup, renderToDomainPosition } from '../../services/spatial';
+import { domainToRenderPosition, isPlaced, placementLookup, renderToDomainPosition, sizeFromNotation } from '../../services/spatial';
 
 // A 2D element has no height. It is drawn as a thin plate at z = 0 so that it can be seen and picked.
 const FLAT_RENDER_DEPTH_MM = 20;
@@ -29,23 +29,7 @@ interface Diagram3DEditorProps {
   canApplyQuickFix?: boolean;
 }
 
-const canonicalElementPosition3D = (element: DiagramElement): { x: number; y: number; z: number } => (
-  normalizePosition3D(
-    element.style?.position3D || (element as Element3D).position3D || {
-      x: element.x ?? 0,
-      y: element.y ?? 0,
-    }
-  ) || { x: 0, y: 0, z: 0 }
-);
-
-const asElement3D = (element: DiagramElement): Element3D => ({
-  ...element,
-  rotationZ: element.style.rotationZ ?? 0,
-  position3D: canonicalElementPosition3D(element),
-  widthMm: element.style.widthMm,
-  heightMm: element.style.heightMm,
-  depthMm: element.style.depthMm,
-});
+const asElement3D = (element: DiagramElement): Element3D => ({ ...element });
 
 // Controls and scene setup
 const SceneSetup = React.memo(({ onPlaneClick, gridSizeX, gridSizeY, controlsEnabled, sceneElevation, focusNode }: {
@@ -91,10 +75,11 @@ const SceneSetup = React.memo(({ onPlaneClick, gridSizeX, gridSizeY, controlsEna
 
   useEffect(() => {
     if (!focusNode) return;
-    const position = canonicalElementPosition3D(focusNode);
-    const height = focusNode.depthMm || 0;
+    const position = elementPosition3D(focusNode);
+    const size = focusNode.placement?.size;
+    const height = size?.extentZMm || 0;
     const target = new THREE.Vector3(...domainToRenderPosition({ ...position, z: position.z + height / 2 }));
-    const distance = Math.max(2200, 1.8 * Math.max(focusNode.widthMm || 0, focusNode.heightMm || 0, height));
+    const distance = Math.max(2200, 1.8 * Math.max(size?.extentXMm || 0, size?.extentYMm || 0, height));
     const offset = new THREE.Vector3(1, 0.8, 1).normalize().multiplyScalar(distance);
     camera.position.copy(target).add(offset);
     camera.lookAt(target);
@@ -266,13 +251,7 @@ const useElementMovement = (diagramId: string, element: Element3D | null, onTran
     
     console.log('Dragging element to:', newPosition, 'delta:', { deltaX, deltaZ });
     
-    // Update element position in real-time
-    diagramService.updateElement(diagramId, element.id, {
-      style: {
-        ...element.style,
-        position3D: newPosition
-      }
-    });
+    diagramService.updateElement(diagramId, element.id, { placement: { position: newPosition } });
     
     // Trigger transform callback for UI updates
     onTransform();
@@ -321,10 +300,7 @@ const useElementMovement = (diagramId: string, element: Element3D | null, onTran
     setIsDragging(true);
     setDragStartMousePos({ x: mouseX, y: mouseY });
     
-    const currentPos = normalizePosition3D(
-      element.style.position3D || element.position3D || { x: element.x || 0, y: element.y || 0 }
-    ) || { x: 0, y: 0, z: 0 };
-    setDragStartElementPosition(currentPos);
+    setDragStartElementPosition(elementPosition3D(element));
     
     // Set cursor to indicate dragging
     document.body.style.cursor = 'grabbing';
@@ -471,7 +447,6 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
       
       // Update local state with the refreshed diagram
       if (updatedDiagram) {
-        // Convert to 3D elements - use position3D from style if available
         const elements3D = updatedDiagram.elements.map(asElement3D);
         
         setDiagram({
@@ -504,27 +479,15 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
       const { id, x, y } = event.detail;
       
       if (id && diagram) {
-        // Store 3D position in style rather than affecting the actual x,y coordinates
         const updatedElement = diagram.elements.find(e => e.id === id);
         if (updatedElement) {
-          const currentPosition = canonicalElementPosition3D(updatedElement);
-          const nextPosition = { x, y, z: currentPosition.z };
-          diagramService.updateElement(diagramId, id, { 
-            style: {
-              ...updatedElement.style,
-              position3D: nextPosition,
-            }
-          });
-        
-          // Update the selected element if it's the one that was moved
+          const nextPosition = { x, y, z: elementPosition3D(updatedElement).z };
+          diagramService.updateElement(diagramId, id, { placement: { position: nextPosition } });
+
           if (selectedElement && selectedElement.id === id) {
             setSelectedElement({
               ...selectedElement,
-              style: {
-                ...selectedElement.style,
-                position3D: nextPosition,
-              },
-              position3D: nextPosition,
+              placement: { ...selectedElement.placement, position: nextPosition },
             });
           }
         
@@ -728,9 +691,8 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
 
   const maxSceneElevation = React.useMemo(() => (
     Math.max(0, ...(diagram?.elements || []).map(element => {
-      const position = canonicalElementPosition3D(element);
-      const height = element.style.depthMm ?? (element as Element3D).depthMm ?? 0;
-      return position.z + height;
+      const position = elementPosition3D(element);
+      return position.z + (element.placement?.size?.extentZMm ?? 0);
     }))
   ), [diagram]);
   const selectedSemanticElement = React.useMemo(() => {
@@ -752,7 +714,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
   ), [metamodel, selectedSemanticElement, viewContext.representationDescription, viewContext.viewpoint]);
   const selectedIsFlat = selectedElement ? placementOf(selectedElement.modelElementId) === '2d' : false;
   const verticalPlacement = (!selectedIsFlat && selected3DAppearance?.verticalPlacement) || { mode: 'grounded' as const };
-  const selectedBaseZ = selectedElement && !selectedIsFlat ? canonicalElementPosition3D(selectedElement).z : 0;
+  const selectedBaseZ = selectedElement && !selectedIsFlat ? elementPosition3D(selectedElement).z : 0;
   const { issues: validationIssues, validate: validateView } = useViewValidation(diagram, isDragging || isElevationDragging);
   const handleValidationIssueSelect = useCallback((issue: ValidationIssue) => {
     const currentDiagram = diagramService.getDiagramById(diagramId);
@@ -832,8 +794,6 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
       const createOrAddElement = async () => {
         try {
           let newElement = null;
-          let resolved3D = { widthMm: 500, heightMm: 800, depthMm: 200 };
-          let baseZ = 0;
 
           if (draggingPaletteItem.kind === 'existing-model-element') {
             const modelElement = draggingPaletteItem.modelElement;
@@ -843,10 +803,9 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
               viewContext.representationDescription,
               viewContext.viewpoint
             );
-            resolved3D = resolvedAppearance;
-            baseZ = placementOf(modelElement.modelElementId) === '2d'
+            const baseZ = placementOf(modelElement.modelElementId) === '2d'
               ? 0
-              : normalizePosition3D(modelElement.presentation?.position3D)?.z
+              : modelElement.placement?.position?.z
                 ?? (resolvedAppearance.verticalPlacement.mode === 'adjustable'
                   ? resolvedAppearance.verticalPlacement.defaultBaseZMm ?? 0
                   : 0);
@@ -860,13 +819,13 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
               modelElement.presentation?.size2D?.height || 50,
               undefined,
               undefined,
+              modelElement.style || {},
+              {},
+              undefined,
               {
-                ...(modelElement.style || {}),
-                rotationZ: 0,
-                widthMm: resolved3D.widthMm,
-                heightMm: resolved3D.heightMm,
-                depthMm: resolved3D.depthMm,
-                position3D: { x: position.x, y: position.y, z: baseZ },
+                position: { x: position.x, y: position.y, z: baseZ },
+                size: modelElement.placement?.size || sizeFromNotation(resolvedAppearance),
+                rotationZ: modelElement.placement?.rotationZ ?? 0,
               }
             );
           } else {
@@ -883,27 +842,25 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
               viewContext.representationDescription,
               viewContext.viewpoint
             );
-            resolved3D = resolvedAppearance;
-            baseZ = placementOf(draggingPaletteItem.metaClass.id) !== '2d'
+            const baseZ = placementOf(draggingPaletteItem.metaClass.id) !== '2d'
               && resolvedAppearance.verticalPlacement.mode === 'adjustable'
               ? resolvedAppearance.verticalPlacement.defaultBaseZMm ?? 0
               : 0;
             const presentation = {
               position2D: { x: position.x, y: position.y },
               size2D: resolved2D.defaultSize || { width: 120, height: 80 },
-              position3D: { x: position.x, y: position.y, z: baseZ },
-              size3D: {
-                widthMm: resolved3D.widthMm,
-                heightMm: resolved3D.heightMm,
-                depthMm: resolved3D.depthMm,
-              },
+            };
+            const placement = {
+              position: { x: position.x, y: position.y, z: baseZ },
+              size: sizeFromNotation(resolvedAppearance),
               rotationZ: 0,
             };
             if (draggingPaletteItem.tool) {
               const result = await diagramToolExecutionService.executeCreateNodeTool(
                 diagramId,
                 draggingPaletteItem.tool,
-                presentation
+                presentation,
+                placement
               );
               newElement = result.value || null;
             } else {
@@ -911,20 +868,14 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                 diagramId,
                 draggingPaletteItem.metaClass.id,
                 presentation,
-                { name: `${draggingPaletteItem.metaClass.name} 1` }
+                { name: `${draggingPaletteItem.metaClass.name} 1` },
+                placement
               );
             }
           }
 
           if (newElement) {
-            setSelectedElement({
-              ...newElement,
-              rotationZ: 0,
-              widthMm: resolved3D.widthMm,
-              heightMm: resolved3D.heightMm,
-              depthMm: resolved3D.depthMm,
-              position3D: { x: position.x, y: position.y, z: baseZ },
-            });
+            setSelectedElement(asElement3D(newElement));
 
             checkAndExpandGrid(position.x, position.y);
             saveChanges();
@@ -968,26 +919,25 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
       return;
     }
     
-    // Special handling for rotationZ property - save it as a property in the stored style
     if (propertyName === 'rotationZ') {
-      diagramService.updateElement(diagramId, selectedElement.id, {
-        style: {
-          ...selectedElement.style,
-          rotationZ: value
-        }
-      });
-      
-      // Update local state
+      diagramService.updateElement(diagramId, selectedElement.id, { placement: { rotationZ: value } });
       setSelectedElement({
         ...selectedElement,
-        style: {
-          ...selectedElement.style,
-          rotationZ: value
-        }
+        placement: { ...selectedElement.placement, rotationZ: value },
+      });
+    } else if (propertyName === 'extentXMm' || propertyName === 'extentYMm' || propertyName === 'extentZMm') {
+      const current = selectedElement.placement?.size
+        || sizeFromNotation(selected3DAppearance)
+        || { extentXMm: 500, extentYMm: 800, extentZMm: 200 };
+      const size = { ...current, [propertyName]: value };
+      diagramService.updateElement(diagramId, selectedElement.id, { placement: { size } });
+      setSelectedElement({
+        ...selectedElement,
+        placement: { ...selectedElement.placement, size },
       });
     } else if (propertyName === 'x' || propertyName === 'y' || propertyName === 'z') {
       if (propertyName === 'z' && verticalPlacement.mode !== 'adjustable') return;
-      const position3D = canonicalElementPosition3D(selectedElement);
+      const position3D = elementPosition3D(selectedElement);
       const updatedPosition = {
         ...position3D,
         [propertyName]: value
@@ -1003,21 +953,10 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
         }
       }
       
-      diagramService.updateElement(diagramId, selectedElement.id, {
-        style: {
-          ...selectedElement.style,
-          position3D: updatedPosition
-        },
-      });
-      
-      // Update local state
+      diagramService.updateElement(diagramId, selectedElement.id, { placement: { position: updatedPosition } });
       setSelectedElement({
         ...selectedElement,
-        style: {
-          ...selectedElement.style,
-          position3D: updatedPosition
-        },
-        position3D: updatedPosition,
+        placement: { ...selectedElement.placement, position: updatedPosition },
       });
       
       // Check if grid needs to be expanded
@@ -1394,11 +1333,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                 const metaClass = metamodel?.classes.find(c => c.id === element.modelElementId);
                 if (!metaClass) return null;
                 
-                // Prioritize position3D from style, then from element property, then fall back to x,y
                 const flat = placementOf(element.modelElementId) === '2d';
-                const position3D = flat
-                  ? { ...canonicalElementPosition3D(element), z: 0 }
-                  : canonicalElementPosition3D(element);
                 
                 // Calculate render order based on index in the sorted array
                 // Later elements (higher in the array) should have higher render order
@@ -1411,9 +1346,8 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                     key={element.id}
                     ref={isSelected ? selectedElementRef : undefined}
                     element={{
-                      ...element as Element3D,
-                      ...(flat && { style: { ...element.style, depthMm: FLAT_RENDER_DEPTH_MM } }),
-                      position3D: position3D
+                      ...element,
+                      ...(flat && { renderExtentZMm: FLAT_RENDER_DEPTH_MM }),
                     }}
                     model={model}
                     metamodel={metamodel}
@@ -1556,7 +1490,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                   <TextField
                     label="X (3D)"
                     type="number"
-                    value={Math.round(canonicalElementPosition3D(selectedElement).x)}
+                    value={Math.round(elementPosition3D(selectedElement).x)}
                     onChange={(e) => {
                       const value = Number(e.target.value);
                       handlePropertyChange('x', value);
@@ -1570,7 +1504,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                   <TextField
                     label="Y (3D)"
                     type="number"
-                    value={Math.round(canonicalElementPosition3D(selectedElement).y)}
+                    value={Math.round(elementPosition3D(selectedElement).y)}
                     onChange={(e) => {
                       const value = Number(e.target.value);
                       handlePropertyChange('y', value);
@@ -1619,7 +1553,7 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                 <TextField
                   label="Rotation Z (degrees)"
                   type="number"
-                  value={selectedElement.style.rotationZ ?? 0}
+                  value={selectedElement.placement?.rotationZ ?? 0}
                   onChange={(e) => handlePropertyChange('rotationZ', Number(e.target.value))}
                   fullWidth
                   margin="dense"
@@ -1646,11 +1580,11 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                 <TextField
                   label="Length X"
                   type="number"
-                  value={selectedElement.style.widthMm ?? selectedElement.widthMm ?? 500}
+                  value={selectedElement.placement?.size?.extentXMm ?? selected3DAppearance?.widthMm ?? 500}
                   onChange={(e) => {
                     const value = Number(e.target.value);
                     if (value > 0) {
-                      handlePropertyChange('widthMm', value);
+                      handlePropertyChange('extentXMm', value);
                     }
                   }}
                   fullWidth
@@ -1665,11 +1599,11 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                 <TextField
                   label="Width Y"
                   type="number"
-                  value={selectedElement.style.heightMm ?? selectedElement.heightMm ?? 800}
+                  value={selectedElement.placement?.size?.extentYMm ?? selected3DAppearance?.heightMm ?? 800}
                   onChange={(e) => {
                     const value = Number(e.target.value);
                     if (value > 0) {
-                      handlePropertyChange('heightMm', value);
+                      handlePropertyChange('extentYMm', value);
                     }
                   }}
                   fullWidth
@@ -1689,11 +1623,11 @@ const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusEleme
                 <TextField
                   label="Height Z"
                   type="number"
-                  value={selectedElement.style.depthMm ?? selectedElement.depthMm ?? 200}
+                  value={selectedElement.placement?.size?.extentZMm ?? selected3DAppearance?.depthMm ?? 200}
                   onChange={(e) => {
                     const value = Number(e.target.value);
                     if (value > 0) {
-                      handlePropertyChange('depthMm', value);
+                      handlePropertyChange('extentZMm', value);
                     }
                   }}
                   fullWidth

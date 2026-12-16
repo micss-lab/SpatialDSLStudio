@@ -26,6 +26,7 @@ import {
 } from '../../../shared/spatial';
 
 const REPRESENTATION_KINDS = new Set(['diagram', 'table', 'tree']);
+const REPRESENTATION_POSITIONS = new Set(['layout', 'floorPlan']);
 const ATTACHMENT_SIDES = new Set(['top', 'right', 'bottom', 'left']);
 const PIN_DIRECTIONS = new Set(['input', 'output', 'inout']);
 const TOOL_TYPES = new Set(['create-node', 'create-edge', 'delete', 'direct-edit', 'reconnect']);
@@ -724,6 +725,14 @@ class ViewpointService {
       ) {
         throw new ApiError(400, 'layers, filters, and conditionalStyles are only supported on diagram representations');
       }
+      if (candidate.positions !== undefined) {
+        if (!REPRESENTATION_POSITIONS.has(candidate.positions)) {
+          throw new ApiError(400, 'Representation description positions must be layout or floorPlan');
+        }
+        if (candidate.kind !== 'diagram') {
+          throw new ApiError(400, 'positions are only supported on diagram representations');
+        }
+      }
       if (candidate.concreteSyntaxByMetaClassId !== undefined) {
         this.assertValidConcreteSyntaxMap(
           candidate.concreteSyntaxByMetaClassId,
@@ -742,6 +751,7 @@ class ViewpointService {
         ...(candidate.tableColumns !== undefined && {
           tableColumns: this.uniqueStringIds(candidate.tableColumns, 'tableColumns'),
         }),
+        ...(candidate.positions !== undefined && { positions: candidate.positions }),
         ...(candidate.concreteSyntaxByMetaClassId !== undefined && {
           concreteSyntaxByMetaClassId: candidate.concreteSyntaxByMetaClassId,
         }),

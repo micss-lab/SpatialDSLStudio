@@ -13,7 +13,7 @@ const rule: SpatialRule = {
 };
 const element = (id: string, x: number, y: number, z = 0, rotationZ = 0): ModelElement => ({
   id, modelElementId: 'rack', style: { name: id }, references: {},
-  presentation: { position3D: { x, y, z }, rotationZ, size3D: { widthMm: 600, heightMm: 600, depthMm: 200 } },
+  placement: { position: { x, y, z }, rotationZ, size: { extentXMm: 600, extentYMm: 600, extentZMm: 200 } },
 });
 const classDef = (id: string) => ({ id, name: id, eClass: '', abstract: false, placement: '3d' as const, superTypes: [], attributes: [], references: [] });
 const metamodel: Metamodel = {
@@ -25,8 +25,8 @@ const model: Model = {
   elements: [element('Rack A', 0, 0, 500), element('Rack B', 550, 0)],
 };
 const request: SpatialQuickFixRequest = { ruleId: rule.id, elementId: 'Rack A', relatedElementId: 'Rack B', moveElementId: 'Rack A' };
-const movedModel = (model: Model, id: string, position3D: NonNullable<ModelElement['presentation']>['position3D']): Model => ({
-  ...model, elements: model.elements.map(item => item.id === id ? { ...item, presentation: { ...item.presentation, position3D } } : item),
+const movedModel = (model: Model, id: string, position: NonNullable<ModelElement['placement']>['position']): Model => ({
+  ...model, elements: model.elements.map(item => item.id === id ? { ...item, placement: { ...item.placement, position } } : item),
 });
 
 const relationship = (kind: 'within' | 'maxDistance' | 'adjacentTo', distanceMm: number, mode: 'plan' | 'volume' = 'plan'): SpatialRule => ({
@@ -57,9 +57,9 @@ it('resolves an overlap between rotated elements and preserves their yaw', () =>
   expect(result.status).toBe('ready');
   if (result.status !== 'ready') return;
   const next = movedModel(rotated, 'Rack B', result.plan.after);
-  expect(next.elements[1].presentation?.rotationZ).toBe(-23);
+  expect(next.elements[1].placement?.rotationZ).toBe(-23);
   expect(evaluateSpatialRules(language, next)).toHaveLength(0);
-  expect(rotated.elements[1].presentation?.position3D).toEqual({ x: 220, y: 130, z: 0 });
+  expect(rotated.elements[1].placement?.position).toEqual({ x: 220, y: 130, z: 0 });
 });
 
 it('omits a move when every candidate would introduce a containment violation', () => {
@@ -75,8 +75,8 @@ it('clears a rack aisle violation in the Smart Warehouse starter', () => {
   const warehouse: Model = JSON.parse(readFileSync(path.join(fixtures, 'smart-warehouse-model.json'), 'utf8'));
   const language: Metamodel = JSON.parse(readFileSync(path.join(fixtures, 'smart-warehouse-metamodel.json'), 'utf8'));
   const rack = warehouse.elements.find(item => item.style.name === 'Storage Rack #2')!;
-  const position3D = rack.presentation!.position3D!;
-  const disturbed = movedModel(warehouse, rack.id, { ...position3D, x: position3D.x - 1200 });
+  const position = rack.placement!.position!;
+  const disturbed = movedModel(warehouse, rack.id, { ...position, x: position.x - 1200 });
   const issue = evaluateSpatialRules(language, disturbed).find(issue => issue.message.startsWith('Storage rack aisle width'))!;
   const result = planSpatialQuickFix(language, disturbed, {
     ruleId: issue.constraintId!, elementId: issue.elementId!, relatedElementId: issue.relatedElementIds![0], moveElementId: rack.id,
@@ -90,7 +90,7 @@ it('moves a rotated source inside an oriented target while keeping the required 
   const within = relationship('within', 150);
   const language = { ...metamodel, spatialRules: [within] };
   const target = zone('Receiving zone', 1500, 1000, 0, 30);
-  target.presentation!.size3D = { widthMm: 1800, heightMm: 1400, depthMm: 300 };
+  target.placement!.size = { extentXMm: 1800, extentYMm: 1400, extentZMm: 300 };
   const placed = { ...model, elements: [element('Rack A', 0, 0, 25, -30), target] };
   const planned = planSpatialQuickFix(language, placed, sourceRequest(within));
   expect(planned.status).toBe('ready');
@@ -98,7 +98,7 @@ it('moves a rotated source inside an oriented target while keeping the required 
   const updated = movedModel(placed, 'Rack A', planned.plan.after);
   expect(planned.plan.targetElementName).toBe('Receiving zone');
   expect(planned.plan.after.z).toBe(25);
-  expect(updated.elements[0].presentation?.rotationZ).toBe(-30);
+  expect(updated.elements[0].placement?.rotationZ).toBe(-30);
   expect(evaluateSpatialRules(language, updated)).toEqual([]);
 });
 
@@ -161,26 +161,29 @@ describe('applying a scoped placement fix', () => {
   const projectId = 'project-1';
   const revision = new Date('2026-11-25T17:00:00Z');
   const modelRow = { ...model, projectId, conformsToId: metamodel.id, updatedAt: revision };
-  const setup = (position2D = { x: 0, y: 0 }) => {
+  const setup = (position2D = { x: 20, y: 30 }) => {
     mockReset(prismaMock);
     prismaMock.diagram.findFirst.mockResolvedValue({ id: 'view', projectId, modelId: model.id, includedElementIds: ['Rack A'], updatedAt: revision } as any);
     prismaMock.model.findFirst.mockResolvedValue({ ...modelRow, elements: [
-      { ...model.elements[0], presentation: { ...model.elements[0].presentation, position2D } }, model.elements[1],
+      { ...model.elements[0], presentation: { position2D } }, model.elements[1],
     ] } as any);
     prismaMock.metamodel.findFirst.mockResolvedValue({ ...metamodel, projectId, conformsToId: 'core', updatedAt: revision } as any);
     (prismaMock.$transaction as jest.Mock).mockImplementation(async operation => operation(prismaMock));
   };
 
-  it.each([true, false])('persists a confirmed move and preserves the 2D alignment policy (aligned: %s)', async aligned => {
-    const schematic = { x: 20, y: 30 };
-    setup(aligned ? undefined : schematic);
+  it('persists a confirmed move in the placement and keeps the layout', async () => {
+    setup();
     const preview = await diagramService.previewSpatialQuickFix(projectId, 'view', request);
     expect(prismaMock.model.update).not.toHaveBeenCalled();
     const persisted = await diagramService.applySpatialQuickFix(projectId, 'view', request, preview.previewHash);
-    expect(persisted).toMatchObject({ modelId: model.id, elementId: 'Rack A', presentation: { position3D: preview.after } });
-    expect(persisted.presentation.position2D).toEqual(aligned ? { x: preview.after.x, y: preview.after.y } : schematic);
+    expect(persisted).toEqual({
+      modelId: model.id,
+      elementId: 'Rack A',
+      placement: { ...model.elements[0].placement, position: preview.after },
+    });
     expect(prismaMock.model.update).toHaveBeenCalledWith({ where: { id: model.id }, data: { elements: [
-      expect.objectContaining({ id: 'Rack A', presentation: persisted.presentation }), model.elements[1],
+      expect.objectContaining({ id: 'Rack A', presentation: { position2D: { x: 20, y: 30 } }, placement: persisted.placement }),
+      model.elements[1],
     ] } });
   });
 

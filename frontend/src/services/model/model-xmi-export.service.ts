@@ -2,7 +2,7 @@ import { MetaClass, MetaReference, Metamodel, Model, ModelConnection, ModelEleme
 import { metamodelService } from '../metamodel';
 
 export interface ModelXmiWarning {
-  type: 'dropped-reference-attributes' | 'dropped-bend-points' | 'dropped-presentation' | 'missing-metamodel' | 'unresolved-reference';
+  type: 'dropped-reference-attributes' | 'dropped-bend-points' | 'dropped-presentation' | 'dropped-placement' | 'missing-metamodel' | 'unresolved-reference';
   message: string;
   details?: string[];
 }
@@ -206,6 +206,7 @@ class ModelXmiExportService {
       .filter((connection: ModelConnection) => connection.bendPoints2D && connection.bendPoints2D.length > 0)
       .map(connection => connection.referenceName || connection.referenceId || connection.id);
     const hasPresentation = model.elements.some(element => element.presentation && Object.keys(element.presentation).length > 0);
+    const hasPlacement = model.elements.some(element => element.placement && Object.keys(element.placement).length > 0);
     const warnings: ModelXmiWarning[] = [];
 
     if (droppedReferenceAttributes.length > 0) {
@@ -226,6 +227,12 @@ class ModelXmiExportService {
       warnings.push({
         type: 'dropped-presentation',
         message: 'Presentation/layout data is not part of core Ecore XMI and was dropped.'
+      });
+    }
+    if (hasPlacement) {
+      warnings.push({
+        type: 'dropped-placement',
+        message: 'Placement data is not part of core Ecore XMI and was dropped.'
       });
     }
 

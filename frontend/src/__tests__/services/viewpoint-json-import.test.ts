@@ -125,6 +125,21 @@ describe('viewpoint JSON import parsing', () => {
       });
   });
 
+  it('keeps the Positions setting of a visual view and rejects it elsewhere', () => {
+    const parse = (kind: string, positions: unknown) => viewpointService.parseViewpointsJson(JSON.stringify({
+      id: 'viewpoint-positions',
+      name: 'Plan',
+      metamodelId,
+      representationDescriptions: [{ name: 'Plan', kind, positions }],
+    }), metamodelId);
+
+    expect(parse('diagram', 'floorPlan')[0].representationDescriptions[0].positions).toBe('floorPlan');
+    expect(parse('diagram', 'layout')[0].representationDescriptions[0].positions).toBe('layout');
+    expect(parse('diagram', undefined)[0].representationDescriptions[0]).not.toHaveProperty('positions');
+    expect(() => parse('diagram', 'map')).toThrow('positions must be layout or floorPlan');
+    expect(() => parse('table', 'floorPlan')).toThrow('positions are only supported on diagrams');
+  });
+
   it('rejects JSON for a different metamodel', () => {
     expect(() => viewpointService.parseViewpointsJson(JSON.stringify({
       id: 'viewpoint-2',

@@ -153,7 +153,8 @@ describe('diagram tool execution', () => {
       diagram.id,
       'robot',
       { position2D: { x: 20, y: 30 } },
-      { name: 'MobileRobot 1', BatteryLevel: 100, HasProduct: false }
+      { name: 'MobileRobot 1', BatteryLevel: 100, HasProduct: false },
+      undefined
     );
   });
 

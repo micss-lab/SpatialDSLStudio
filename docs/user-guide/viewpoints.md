@@ -66,6 +66,7 @@ Core fields:
 - default marker
 - visible metaclasses
 - creatable metaclasses
+- positions (`diagram` only): **Layout** or **Floor plan**
 
 Current executable behavior:
 
@@ -76,7 +77,19 @@ Current executable behavior:
 
 Visible metaclasses control which model elements appear in a view. Creatable metaclasses control which new-instance entries appear in the view palette. Creatable classes must be concrete and visible.
 
-`tableColumns` is currently SpatialDSL-specific representation metadata. Sirius `.odesign` import/export has no mapping for it in the supported subset.
+The **Positions** setting tells where 2D mode draws each element:
+
+- **Layout** (the default): every element is drawn at its layout position. All
+  views share the same layout.
+- **Floor plan**: elements of placed classes are drawn at their placement, seen
+  from above, at 20 mm per pixel. Moving one moves its placement. Elements of
+  classes with placement None use the layout. See
+  [Views](diagrams.md#floor-plans).
+
+The setting is stored as `positions: "layout" | "floorPlan"`. Other values, and
+the setting on a table or tree, are refused.
+
+`tableColumns` and `positions` are currently SpatialDSL-specific representation metadata. Sirius `.odesign` import/export has no mapping for them in the supported subset.
 
 ## Property Sections
 
@@ -242,7 +255,9 @@ Omniverse configuration binds to it (`frontend/public/models/library`), so the
 3D view and the generated scene show the same models. A new Smart Warehouse
 project also uploads a model for the `ChargingStation` class and one for the
 `Conveyor #2` element; both win over the library models, in the view and in the
-generated scene.
+generated scene. Its `Warehouse Floor Plan` representation sets **Positions**
+to **Floor plan**, so its 2D view draws the warehouse from the same placements
+as the 3D view and the generated scene.
 
 The Smart Warehouse example also has a `Robot Behaviour` viewpoint:
 
@@ -261,7 +276,7 @@ view does not draw them.
 
 The UML Activity example includes a `UML Activity` viewpoint with an executable `Activity Diagram` representation, containment-driven activity containers, semantic input/output pins, object flows, and an editable `Activity Node Inventory` table. Its notation draws decision and merge nodes as diamonds, fork and join nodes as thin vertical bars (a black rectangle with a 10 x 100 default size), action names inside the action, and only guard labels on flows. The bundled views are laid out left to right without edge crossings.
 
-The Smart Home example includes a `Home Layout` viewpoint with a `Floor Plan` diagram (rooms, devices, and dashed links to the hub), a `Device Placement 3D` diagram in which rooms are grounded floor slabs and devices have adjustable mounting heights, and an editable `Device Inventory` table.
+The Smart Home example includes a `Home Layout` viewpoint with a `Floor Plan` diagram (rooms, devices, and dashed links to the hub; **Positions** is **Floor plan**), a `Device Placement 3D` diagram in which rooms are grounded floor slabs and devices have adjustable mounting heights, and an editable `Device Inventory` table.
 
 New projects can start from any of these examples: the project dialog offers "Include Smart Warehouse starter", "Include Smart Home starter", and "Include UML Activity starter".
 

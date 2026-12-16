@@ -24,10 +24,10 @@ const { validateBytes } = require('gltf-validator') as {
 const robotClass = metamodel.classes.find(metaClass => metaClass.name === 'MobileRobot')!;
 const [mover, idle] = warehouse.elements.filter(element => element.modelElementId === robotClass.id);
 const start = {
-  x: mover.presentation!.position3D!.x / 1000,
-  y: mover.presentation!.position3D!.y / 1000,
-  z: mover.presentation!.position3D!.z / 1000,
-  yaw: mover.presentation!.rotationZ ?? 0,
+  x: mover.placement!.position!.x / 1000,
+  y: mover.placement!.position!.y / 1000,
+  z: mover.placement!.position!.z / 1000,
+  yaw: mover.placement!.rotationZ ?? 0,
 };
 const wrap = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
 const heading = (matrix: number[]) => Math.atan2(matrix[1], matrix[0]) * 180 / Math.PI;
@@ -37,7 +37,7 @@ const recording = (): RunRecording => ({
   header: { schema: RECORDING_SCHEMA, source: 'test' },
   samples: Array.from({ length: 21 }, (_, index) => index / 2).flatMap(t => [
     { t, elementId: mover.id, x: start.x + t, y: start.y, z: start.z, yaw: wrap(start.yaw + 36 * t) },
-    { t, elementId: idle.id, x: idle.presentation!.position3D!.x / 1000, y: idle.presentation!.position3D!.y / 1000, z: 0, yaw: 0 },
+    { t, elementId: idle.id, x: idle.placement!.position!.x / 1000, y: idle.placement!.position!.y / 1000, z: 0, yaw: 0 },
     { t, elementId: 'not-in-the-model', x: t, y: 0, z: 0, yaw: 0 },
   ]),
 });

@@ -50,27 +50,27 @@ describe('Smart Home example language', () => {
   it('reports a smoke detector moved out of its room or too close to its walls', () => {
     const moved = copy();
     // Onto the wall between the living room and the hallway.
-    byName(moved, 'SD-LIV').presentation!.position3D = { x: -2000, y: 500, z: 2600 };
+    byName(moved, 'SD-LIV').placement!.position = { x: -2000, y: 500, z: 2600 };
     expect(evaluateSpatialRules(metamodel, moved).map(issue => issue.message)).toEqual([
       'Device inside a room: SD-LIV is not inside any Room.',
       'Smoke detector away from walls: SD-LIV must be at least 300 mm inside a room.',
     ]);
 
     // Still inside the living room, but 140 mm from that wall.
-    byName(moved, 'SD-LIV').presentation!.position3D = { x: -2000, y: 700, z: 2600 };
+    byName(moved, 'SD-LIV').placement!.position = { x: -2000, y: 700, z: 2600 };
     expect(evaluateSpatialRules(metamodel, moved).map(issue => [issue.constraintId, issue.elementId])).toEqual([
       [metamodel.spatialRules![2].id, byName(moved, 'SD-LIV').id],
     ]);
 
     // Exactly 300 mm from the wall is allowed.
-    byName(moved, 'SD-LIV').presentation!.position3D = { x: -2000, y: 860, z: 2600 };
+    byName(moved, 'SD-LIV').placement!.position = { x: -2000, y: 860, z: 2600 };
     expect(evaluateSpatialRules(metamodel, moved)).toEqual([]);
   });
 
   it('reports a device moved out of hub range', () => {
     const moved = copy();
     // Outside, north of the living room: 11.6 m from the hub (centre to centre, in 3D).
-    byName(moved, 'CAM-LIV').presentation!.position3D = { x: -4850, y: 9000, z: 2200 };
+    byName(moved, 'CAM-LIV').placement!.position = { x: -4850, y: 9000, z: 2200 };
     expect(evaluateSpatialRules(metamodel, moved).map(issue => issue.message)).toEqual([
       'Device inside a room: CAM-LIV is not inside any Room.',
       'Device in hub range: CAM-LIV has no Hub within 10000 mm; the nearest is 11585.5 mm away.',
@@ -104,14 +104,14 @@ describe('Smart Home example language', () => {
     expect(output.devices).toHaveLength(13);
     output.devices.forEach((device: any) => {
       const element = byName(model, device.deviceId);
-      const position = element.presentation!.position3D!;
+      const position = element.placement!.position!;
       expect(Object.keys(device)).toEqual(['deviceId', 'type', 'room', 'x', 'y', 'z', 'yaw']);
       expect(device.type).toBe(metamodel.classes.find(metaClass => metaClass.id === element.modelElementId)!.name);
       expect(device.room).toBe(model.elements.find(candidate => candidate.id === element.references.room)!.style.name);
       expect(device.x).toBeCloseTo(position.x / 1000, 9);
       expect(device.y).toBeCloseTo(position.y / 1000, 9);
       expect(device.z).toBeCloseTo(position.z / 1000, 9);
-      expect(device.yaw).toBe(element.presentation!.rotationZ || 0);
+      expect(device.yaw).toBe(element.placement!.rotationZ || 0);
     });
     expect(output.devices.find((device: any) => device.deviceId === 'SD-LIV')).toEqual({
       deviceId: 'SD-LIV', type: 'SmokeDetector', room: 'Living room', x: -2, y: 3.5, z: 2.6, yaw: 0,

@@ -34,8 +34,8 @@ describe('Smart Warehouse validation sample', () => {
     const airborne = model.elements.find(candidate => candidate.style?.name === 'Inspection Drone Alpha')!;
     const landed = model.elements.find(candidate => candidate.style?.name === 'Inspection Drone Beta')!;
 
-    expect(airborne.presentation?.position3D?.z).toBe(4500);
-    expect(landed.presentation?.position3D?.z).toBe(0);
+    expect(airborne.placement?.position?.z).toBe(4500);
+    expect(landed.placement?.position?.z).toBe(0);
     expect(droneClass.constraints).toHaveLength(3);
 
     for (const constraint of droneClass.constraints as JSConstraint[]) {
@@ -44,13 +44,13 @@ describe('Smart Warehouse validation sample', () => {
     }
   });
 
-  it('backfills z = 0 on every existing physical warehouse element', () => {
+  it('gives every placed warehouse element a base elevation', () => {
     const model = smartWarehouseModelJson as unknown as Model;
-    const spatialElements = model.elements.filter(element => element.presentation?.position3D);
+    const spatialElements = model.elements.filter(element => element.placement?.position);
 
     expect(spatialElements.length).toBeGreaterThan(0);
     spatialElements.forEach(element => {
-      expect(Number.isFinite(element.presentation!.position3D!.z)).toBe(true);
+      expect(Number.isFinite(element.placement!.position!.z)).toBe(true);
     });
   });
 });

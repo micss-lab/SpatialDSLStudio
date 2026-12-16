@@ -1,5 +1,5 @@
 import { reportSaveError } from '../common/error-notification.service';
-import { Diagram, ModelElement, ModelElementPresentation } from '../../models/types';
+import { Diagram, ElementPlacement, ModelElement, ModelElementPresentation } from '../../models/types';
 import { apiClient, API_ENDPOINTS } from '../core';
 
 /**
@@ -132,7 +132,8 @@ export class DiagramApiSyncService {
     diagramId: string,
     metaClassId: string,
     presentation?: ModelElementPresentation,
-    style?: Record<string, any>
+    style?: Record<string, any>,
+    placement?: ElementPlacement
   ): Promise<{ diagram: Diagram; modelElement: ModelElement }> {
     const result = await apiClient.post<{ diagram: Diagram; modelElement: ModelElement }>(
       `${API_ENDPOINTS.DIAGRAMS}/${diagramId}/model-elements/create`,
@@ -140,6 +141,7 @@ export class DiagramApiSyncService {
         metaClassId,
         ...(presentation ? { presentation } : {}),
         ...(style ? { style } : {}),
+        ...(placement ? { placement } : {}),
       }
     );
     this.syncedToDb.add(result.diagram.id);

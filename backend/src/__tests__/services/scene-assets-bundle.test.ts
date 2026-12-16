@@ -66,7 +66,7 @@ const extendedWarehouse = (): { model: Model; metamodel: Metamodel } => {
   );
   const placed = (id: string, modelElementId: string, name: string, x: number) => ({
     id, modelElementId, style: { name }, references: {},
-    presentation: { position3D: { x, y: 2000, z: 0 }, rotationZ: 0, size3D: { widthMm: 1200, heightMm: 800, depthMm: 1500 } },
+    placement: { position: { x, y: 2000, z: 0 }, rotationZ: 0, size: { extentXMm: 1200, extentYMm: 800, extentZMm: 1500 } },
   });
   const model = JSON.parse(JSON.stringify(warehouse)) as Model;
   model.elements.push(

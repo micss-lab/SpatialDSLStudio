@@ -80,14 +80,14 @@ const randomModel = (seed: number, count: number): Model => {
       modelElementId: classId,
       style: { name: `${classId} ${index}` },
       references: {},
-      presentation: {
-        position3D: { x: Math.round(random() * 20000), y: Math.round(random() * 15000), z: Math.round(random() * 2000) },
+      placement: {
+        position: { x: Math.round(random() * 20000), y: Math.round(random() * 15000), z: Math.round(random() * 2000) },
         rotationZ: [0, 90, 180, 270, 30, 45, -60][Math.floor(random() * 7)],
         ...(sized ? {
-          size3D: {
-            widthMm: 300 + Math.round(random() * 3000),
-            heightMm: 300 + Math.round(random() * 2000),
-            depthMm: 100 + Math.round(random() * 2000),
+          size: {
+            extentXMm: 300 + Math.round(random() * 3000),
+            extentYMm: 300 + Math.round(random() * 2000),
+            extentZMm: 100 + Math.round(random() * 2000),
           },
         } : {}),
       },
@@ -117,8 +117,8 @@ describe('spatial geometry and rules parity between shared/ and the frontend mir
   it.each([1, 2, 3])('computes identical geometry for seeded random element pairs (seed %i)', seed => {
     const model = randomModel(seed, 40);
     const boxes = model.elements.map(element => ({
-      shared: sharedGeometry.elementBox(element, { widthMm: 1000, heightMm: 1000, depthMm: 1000 }),
-      frontend: frontendGeometry.elementBox(element, { widthMm: 1000, heightMm: 1000, depthMm: 1000 }),
+      shared: sharedGeometry.elementBox(element, { extentXMm: 1000, extentYMm: 1000, extentZMm: 1000 }),
+      frontend: frontendGeometry.elementBox(element, { extentXMm: 1000, extentYMm: 1000, extentZMm: 1000 }),
     }));
     boxes.forEach(({ shared, frontend }) => expect(frontend).toEqual(shared));
     for (let i = 0; i < boxes.length; i += 1) {
@@ -161,7 +161,7 @@ describe('spatial geometry and rules parity between shared/ and the frontend mir
     expect(frontendRules.evaluateSpatialRules(exampleMetamodel as any, exampleModel as any)).toEqual([]);
 
     const rack = exampleModel.elements.find(element => element.style.name === 'Storage Rack #2')!;
-    rack.presentation!.position3D = { x: 12500, y: 12000, z: 0 };
+    rack.placement!.position = { x: 12500, y: 12000, z: 0 };
     const sharedIssues = sharedRules.evaluateSpatialRules(exampleMetamodel, exampleModel);
     expect(sharedIssues.length).toBeGreaterThan(0);
     expect(frontendRules.evaluateSpatialRules(exampleMetamodel as any, exampleModel as any)).toEqual(sharedIssues);

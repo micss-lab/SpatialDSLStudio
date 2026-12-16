@@ -1,4 +1,4 @@
-import { ConcreteSyntax, MetaClass, MetaClassPlacement, Metamodel, ModelElement, Position3D, RepresentationDescription, Size3D, SpatialRule } from './types';
+import { ConcreteSyntax, Diagram, DiagramElement, ElementPlacement, MetaClass, MetaClassPlacement, Metamodel, Model, ModelElement, RepresentationDescription, SpatialRule } from './types';
 import { isFiniteNumber, normalizePosition3D } from './spatial';
 import { isValidSize3D } from './spatial-geometry';
 
@@ -13,6 +13,10 @@ import { isValidSize3D } from './spatial-geometry';
  * z = 0. A 3D class also has a base elevation and a vertical extent. All
  * values are in millimetres and degrees, with Z up.
  */
+
+const isRecord = (value: unknown): value is Record<string, unknown> => (
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+);
 
 export const METACLASS_PLACEMENTS: MetaClassPlacement[] = ['none', '2d', '3d'];
 
@@ -91,31 +95,99 @@ export function placementLookup(metamodel: Pick<Metamodel, 'classes'> | undefine
   };
 }
 
-export interface ElementPlacement {
-  position3D?: Position3D;
-  size3D?: Size3D;
-  rotationZ?: number;
-}
-
 /**
  * The placement fields of an element under its class's placement. None gives
  * no fields. 2D keeps the plan values and sets the base elevation and the
  * vertical extent to 0.
  */
 export function elementPlacement(
-  element: Pick<ModelElement, 'presentation'>,
+  element: Pick<ModelElement, 'placement'>,
   placement: MetaClassPlacement
 ): ElementPlacement {
   if (placement === 'none') return {};
-  const presentation = element.presentation || {};
-  const position = normalizePosition3D(presentation.position3D);
+  const stored = element.placement || {};
+  const position = normalizePosition3D(stored.position);
   const fields: ElementPlacement = {};
-  if (position) fields.position3D = placement === '2d' ? { ...position, z: 0 } : position;
-  if (isValidSize3D(presentation.size3D)) {
-    fields.size3D = placement === '2d' ? { ...presentation.size3D, depthMm: 0 } : presentation.size3D;
+  if (position) fields.position = placement === '2d' ? { ...position, z: 0 } : position;
+  if (isValidSize3D(stored.size)) {
+    fields.size = placement === '2d' ? { ...stored.size, extentZMm: 0 } : stored.size;
+  }
+  if (isFiniteNumber(stored.rotationZ)) fields.rotationZ = stored.rotationZ;
+  return fields;
+}
+
+const LEGACY_PRESENTATION_FIELDS = ['position3D', 'size3D', 'rotationZ'];
+
+/**
+ * The placement that an element kept in its presentation (`position3D`,
+ * `size3D` with widthMm for X, heightMm for Y and depthMm for Z, and
+ * `rotationZ`) or in its style (`position3D`) before placement had its own
+ * field. Invalid values are left out.
+ */
+export function legacyElementPlacement(element: unknown): ElementPlacement {
+  if (!isRecord(element)) return {};
+  const presentation = isRecord(element.presentation) ? element.presentation : {};
+  const style = isRecord(element.style) ? element.style : {};
+  const fields: ElementPlacement = {};
+  const position = normalizePosition3D(presentation.position3D) || normalizePosition3D(style.position3D);
+  if (position) fields.position = position;
+  if (isRecord(presentation.size3D)) {
+    const size = {
+      extentXMm: presentation.size3D.widthMm,
+      extentYMm: presentation.size3D.heightMm,
+      extentZMm: presentation.size3D.depthMm,
+    };
+    if (isValidSize3D(size)) fields.size = size;
   }
   if (isFiniteNumber(presentation.rotationZ)) fields.rotationZ = presentation.rotationZ;
   return fields;
+}
+
+const hasLegacyPlacementFields = (element: ModelElement): boolean => (
+  (isRecord(element.presentation) && LEGACY_PRESENTATION_FIELDS.some(field => field in element.presentation!))
+  || (isRecord(element.style) && 'position3D' in element.style)
+);
+
+/**
+ * Moves the placement fields that an element kept in its presentation or
+ * style (see `legacyElementPlacement`) out of them. An element of a placed
+ * class without a placement gets them as its placement; an element of a class
+ * with placement none loses them. The database migration
+ * `move_element_placement` applies the same rule.
+ */
+export function migrateElementPlacement<T extends ModelElement>(element: T, placement: MetaClassPlacement): T {
+  if (!isRecord(element) || !hasLegacyPlacementFields(element)) return element;
+  const migrated: T = { ...element };
+  const legacy = legacyElementPlacement(element);
+  if (isRecord(element.presentation)) {
+    const presentation: Record<string, unknown> = { ...element.presentation };
+    LEGACY_PRESENTATION_FIELDS.forEach(field => { delete presentation[field]; });
+    migrated.presentation = presentation;
+  }
+  if (isRecord(element.style) && 'position3D' in element.style) {
+    const { position3D: _legacy, ...style } = element.style;
+    migrated.style = style;
+  }
+  if (isPlaced(placement) && !isRecord(element.placement) && Object.keys(legacy).length > 0) {
+    migrated.placement = legacy;
+  }
+  return migrated;
+}
+
+/** `migrateElementPlacement` for each element of a model, with the placement of its class. */
+export function migrateModelPlacement<T extends Pick<Model, 'elements'>>(
+  model: T,
+  metamodel: Pick<Metamodel, 'classes'> | undefined
+): T {
+  if (!Array.isArray(model.elements)) return model;
+  const placementOf = placementLookup(metamodel);
+  let changed = false;
+  const elements = model.elements.map(element => {
+    const migrated = migrateElementPlacement(element, placementOf(element?.modelElementId));
+    if (migrated !== element) changed = true;
+    return migrated;
+  });
+  return changed ? { ...model, elements } : model;
 }
 
 export interface PlacementEvidence {
@@ -125,10 +197,6 @@ export interface PlacementEvidence {
     representationDescriptions?: Array<Pick<RepresentationDescription, 'concreteSyntaxByMetaClassId'>>;
   }>;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => (
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-);
 
 const hasThreeDNotation = (syntax: unknown): boolean => (
   isRecord(syntax) && isRecord(syntax.three_d) && Object.keys(syntax.three_d).length > 0
@@ -144,7 +212,8 @@ const ruleClassIds = (rule: SpatialRule): string[] => [
 
 /**
  * The placement that the stored data gives a class with no setting:
- * 1. 3D if an element of the class or of a subclass, in any model, has a 3D position.
+ * 1. 3D if an element of the class or of a subclass, in any model, has a
+ *    placement position, or a 3D position from before placement had its own field.
  * 2. Otherwise 3D if a spatial rule of the metamodel names the class.
  * 3. Otherwise 3D if no model has an element of the class or of a subclass,
  *    and the class or a subclass has 3D notation in the metamodel or in a
@@ -171,7 +240,11 @@ export function inferPlacement(
   const elements = (evidence.models || [])
     .flatMap(model => (Array.isArray(model.elements) ? model.elements : []))
     .filter(element => isRecord(element) && family.has(element.modelElementId));
-  if (elements.some(element => isRecord(element.presentation?.position3D) || isRecord(element.style?.position3D))) {
+  if (elements.some(element => (
+    isRecord(element.placement?.position)
+    || isRecord((element.presentation as Record<string, unknown> | undefined)?.position3D)
+    || isRecord(element.style?.position3D)
+  ))) {
     return '3d';
   }
   if ((metamodel.spatialRules || []).some(rule => isRecord(rule) && ruleClassIds(rule).indexOf(classId) >= 0)) {
@@ -207,5 +280,112 @@ export function migrateMetamodelPlacement<T extends Pick<Metamodel, 'classes' | 
     classes: metamodel.classes.map(metaClass => (
       unset(metaClass) ? { ...metaClass, placement: inferPlacement(metamodel, metaClass.id, evidence) } : metaClass
     )),
+  };
+}
+
+const viewNodePlacement = (style: unknown): ElementPlacement => {
+  if (!isRecord(style)) return {};
+  const fields: ElementPlacement = {};
+  const position = normalizePosition3D(style.position3D);
+  if (position) fields.position = position;
+  const size = { extentXMm: style.widthMm, extentYMm: style.heightMm, extentZMm: style.depthMm };
+  if (isValidSize3D(size)) fields.size = size;
+  if (isFiniteNumber(style.rotationZ)) fields.rotationZ = style.rotationZ;
+  return fields;
+};
+
+const viewNodeElementId = (node: Record<string, unknown>): string | undefined => {
+  const style = isRecord(node.style) ? node.style : {};
+  return [style.linkedModelElementId, style.modelElementRefId, node.id]
+    .find((id): id is string => typeof id === 'string' && id.length > 0);
+};
+
+type StoredView = Pick<Diagram, 'elements' | 'includedElementIds' | 'schemaVersion' | 'migrationWarnings'>;
+
+/**
+ * A stored view of schema version 1: it lists no elements in
+ * `includedElementIds` and keeps its own nodes, with their own positions.
+ */
+export const isLegacyView = (view: Partial<StoredView>): boolean => (
+  !(Array.isArray(view.includedElementIds) && view.includedElementIds.length > 0)
+  && Array.isArray(view.elements)
+  && view.elements.some(element => isRecord(element) && element.type === 'node')
+);
+
+/**
+ * Turns the views of schema version 1 of one model into views of schema
+ * version 2, which store only the elements they show:
+ * - Each node that shows a model element adds that element to the view.
+ * - A model element without a layout position or size gets the one of its
+ *   node. An element of a placed class without a placement gets the placement
+ *   of its node. The first view in ID order, then the first node, wins.
+ * - The view keeps no nodes and no edges. Edges come from the model. The
+ *   migration warnings of the view count what was left out.
+ * Run `migrateModelPlacement` on the model first. The database migration
+ * `move_element_placement` applies the same rule.
+ */
+export function migrateLegacyViews<M extends Pick<Model, 'elements'>, V extends StoredView & { id: string }>(
+  model: M,
+  metamodel: Pick<Metamodel, 'classes'> | undefined,
+  views: V[]
+): { model: M; views: V[] } {
+  const legacyViews = views.filter(isLegacyView).sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+  if (legacyViews.length === 0 || !Array.isArray(model.elements)) return { model, views };
+
+  const placementOf = placementLookup(metamodel);
+  const elements = model.elements.map(element => (isRecord(element) ? { ...element } : element));
+  const elementsById = new Map<string, ModelElement>();
+  elements.forEach(element => {
+    if (isRecord(element) && typeof element.id === 'string' && !elementsById.has(element.id)) elementsById.set(element.id, element);
+  });
+  const migratedViews = new Map<V, V>();
+
+  legacyViews.forEach(view => {
+    const included: string[] = [];
+    let unresolvedNodes = 0;
+    let edges = 0;
+    (view.elements as unknown[]).forEach(item => {
+      if (!isRecord(item)) return;
+      if (item.type === 'edge') {
+        edges += 1;
+        return;
+      }
+      if (item.type !== 'node') return;
+      const elementId = viewNodeElementId(item);
+      const element = elementId === undefined ? undefined : elementsById.get(elementId);
+      if (!element) {
+        unresolvedNodes += 1;
+        return;
+      }
+      if (included.indexOf(element.id) < 0) included.push(element.id);
+      const presentation = isRecord(element.presentation) ? element.presentation : {};
+      if (!isRecord(presentation.position2D) && isFiniteNumber(item.x) && isFiniteNumber(item.y)) {
+        element.presentation = { ...presentation, position2D: { x: item.x, y: item.y } };
+      }
+      const current = isRecord(element.presentation) ? element.presentation : {};
+      if (!isRecord(current.size2D) && isFiniteNumber(item.width) && isFiniteNumber(item.height)) {
+        element.presentation = { ...current, size2D: { width: item.width, height: item.height } };
+      }
+      if (isPlaced(placementOf(element.modelElementId)) && !isRecord(element.placement)) {
+        const placement = viewNodePlacement(item.style);
+        if (Object.keys(placement).length > 0) element.placement = placement;
+      }
+    });
+
+    const warnings = Array.isArray(view.migrationWarnings) ? [...view.migrationWarnings] : [];
+    if (unresolvedNodes > 0) warnings.push(`Nodes left out: ${unresolvedNodes}. They showed no element of the model.`);
+    if (edges > 0) warnings.push(`Edges left out: ${edges}. The view now shows the links of the model.`);
+    migratedViews.set(view, {
+      ...view,
+      elements: [] as DiagramElement[],
+      includedElementIds: included,
+      schemaVersion: 2,
+      migrationWarnings: warnings,
+    });
+  });
+
+  return {
+    model: { ...model, elements },
+    views: views.map(view => migratedViews.get(view) || view),
   };
 }

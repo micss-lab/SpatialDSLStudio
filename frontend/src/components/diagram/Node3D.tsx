@@ -7,15 +7,15 @@ import { domainToRenderPosition, normalizePosition3D } from '../../services/spat
 import ShapeIndicator3D from './ShapeIndicator3D';
 import { isHitWithin } from './3d/utils/selection';
 
-// Represents a 3D element with position and rotation information
 export interface Element3D extends DiagramElement {
-  rotationZ?: number;
-  // New optional dimensions in mm
-  widthMm?: number;
-  heightMm?: number;
-  depthMm?: number;
-  position3D?: Position3D;
+  /** A vertical extent to draw in place of the placement's, for elements of 2D classes. */
+  renderExtentZMm?: number;
 }
+
+/** The placement position of a node, or its layout position at z = 0 when it has none. */
+export const elementPosition3D = (element: DiagramElement): Position3D => (
+  normalizePosition3D(element.placement?.position || { x: element.x ?? 0, y: element.y ?? 0 }) || { x: 0, y: 0, z: 0 }
+);
 
 interface Node3DProps {
   element: Element3D;
@@ -71,19 +71,12 @@ const Node3D = forwardRef<THREE.Group, Node3DProps>(({
     ? 'custom-3d-model'
     : (appearance.fallbackShape === 'box' ? 'rectangle' : appearance.fallbackShape || 'rectangle');
   
-  // Get dimensions from style first (for persistence) or fallback to direct props
-  const widthMm = element.style.widthMm ?? element.widthMm ?? appearance.widthMm ?? 500;
-  const heightMm = element.style.heightMm ?? element.heightMm ?? appearance.heightMm ?? 800;
-  const depthMm = element.style.depthMm ?? element.depthMm ?? appearance.depthMm ?? (lowPerformance ? 100 : 200);
-  const position3D = normalizePosition3D(
-    element.style.position3D || element.position3D || {
-      x: element.x ?? 0,
-      y: element.y ?? 0,
-    }
-  ) || { x: 0, y: 0, z: 0 };
-  
-  // Apply rotation (in radians)
-  const rotationZ = ((element.style.rotationZ ?? element.rotationZ ?? 0) * Math.PI) / 180;
+  const size = element.placement?.size;
+  const extentXMm = size?.extentXMm ?? appearance.widthMm ?? 500;
+  const extentYMm = size?.extentYMm ?? appearance.heightMm ?? 800;
+  const extentZMm = element.renderExtentZMm ?? size?.extentZMm ?? appearance.depthMm ?? (lowPerformance ? 100 : 200);
+  const position3D = elementPosition3D(element);
+  const rotationZ = ((element.placement?.rotationZ ?? 0) * Math.PI) / 180;
 
   // Load 3D model if needed - using shared model instances
   useEffect(() => {
@@ -124,9 +117,9 @@ const Node3D = forwardRef<THREE.Group, Node3DProps>(({
               instanceModel.position.sub(originalCenter);
               
               // Convert element dimensions from mm to Three.js units
-              const targetWidth = widthMm * mmToPixel(1);
-              const targetHeight = depthMm * mmToPixel(1);
-              const targetDepth = heightMm * mmToPixel(1);
+              const targetWidth = extentXMm * mmToPixel(1);
+              const targetHeight = extentZMm * mmToPixel(1);
+              const targetDepth = extentYMm * mmToPixel(1);
               
               // Calculate scale factors to exactly match target dimensions
               const scaleX = originalSize.x > 0 ? targetWidth / originalSize.x : 1;
@@ -169,7 +162,7 @@ const Node3D = forwardRef<THREE.Group, Node3DProps>(({
     } else {
       setLoadedModel(null);
     }
-  }, [shapeType, element, appearance, widthMm, heightMm, depthMm, lowPerformance]);
+  }, [shapeType, element, appearance, extentXMm, extentYMm, extentZMm, lowPerformance]);
 
   // Expose groupRef to parent when this element is selected
   useImperativeHandle(ref, () => groupRef.current as THREE.Group, []);
@@ -239,11 +232,11 @@ const Node3D = forwardRef<THREE.Group, Node3DProps>(({
   
   // Get the geometry for this element based on shape type
   const geometry = React.useMemo(() => {
-    return appearanceService.getGeometry(element, model, lowPerformance);
+    return appearanceService.getGeometry(element, model, lowPerformance, element.renderExtentZMm);
   // Width/height/depth are resolved inside the service, but retaining them as
   // dependencies refreshes geometry when representation defaults change.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [element, model, lowPerformance, widthMm, heightMm, depthMm]);
+  }, [element, model, lowPerformance, extentXMm, extentYMm, extentZMm]);
   
   // Get the material for this element
   const material = React.useMemo(() => {
@@ -255,28 +248,28 @@ const Node3D = forwardRef<THREE.Group, Node3DProps>(({
 
   // Calculate position adjustments for different shapes to ensure proper separation from plane
   const positionAdjustment: [number, number, number] = React.useMemo(() => {
-    const halfDepth = (depthMm * mmToPixel(1)) * 0.5;
+    const halfDepth = (extentZMm * mmToPixel(1)) * 0.5;
     
     return [0, halfDepth, 0];
-  }, [depthMm]);
+  }, [extentZMm]);
 
   // Calculate text positioning
   const textPosition: [number, number, number] = React.useMemo(() => {
     const textOffset = 50; // Offset from the object in mm
-    const halfWidth = (widthMm * mmToPixel(1)) * 0.5;
-    const halfDepth = (depthMm * mmToPixel(1)) * 0.5;
+    const halfWidth = (extentXMm * mmToPixel(1)) * 0.5;
+    const halfDepth = (extentZMm * mmToPixel(1)) * 0.5;
     
     // Position text to the right side of the object (X-axis)
     return [halfWidth + textOffset, halfDepth, 0];
-  }, [widthMm, depthMm]);
+  }, [extentXMm, extentZMm]);
 
   // Calculate text size based on element size
   const textSize = React.useMemo(() => {
-    const baseSize = Math.max(heightMm, widthMm) * 0.1; // Base size proportional to element (heightMm for X-axis, widthMm for Z-axis)
+    const baseSize = Math.max(extentYMm, extentXMm) * 0.1; // Base size proportional to element 
     return {
       nameSize: Math.max(Math.min(baseSize, 80), 20), // Clamp between 20 and 80
     };
-  }, [heightMm, widthMm]);
+  }, [extentYMm, extentXMm]);
   const validationColor = validationSeverity === 'error'
     ? '#d32f2f'
     : validationSeverity === 'warning'
@@ -366,10 +359,10 @@ const Node3D = forwardRef<THREE.Group, Node3DProps>(({
             gapSize={60}
           />
           <mesh position={[0, -position3D.z + 1, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[Math.max(50, Math.min(widthMm, heightMm) * 0.12), Math.max(70, Math.min(widthMm, heightMm) * 0.18), 32]} />
+            <ringGeometry args={[Math.max(50, Math.min(extentXMm, extentYMm) * 0.12), Math.max(70, Math.min(extentXMm, extentYMm) * 0.18), 32]} />
             <meshBasicMaterial color="#0288d1" transparent opacity={0.75} side={THREE.DoubleSide} />
           </mesh>
-          <Billboard position={[0, Math.max(120, depthMm * 0.2), 0]} follow>
+          <Billboard position={[0, Math.max(120, extentZMm * 0.2), 0]} follow>
             <Text fontSize={Math.max(24, textSize.nameSize * 0.75)} color="#01579b">
               {`Base Z ${Math.round(position3D.z)} mm`}
             </Text>
@@ -391,8 +384,8 @@ const Node3D = forwardRef<THREE.Group, Node3DProps>(({
           </mesh>
           <Billboard
             position={[
-              heightMm * mmToPixel(1) * 0.5,
-              depthMm * mmToPixel(1) + 15,
+              extentYMm * mmToPixel(1) * 0.5,
+              extentZMm * mmToPixel(1) + 15,
               0,
             ]}
             follow={true}
@@ -428,7 +421,7 @@ const Node3D = forwardRef<THREE.Group, Node3DProps>(({
           element={element} 
           model={model}
           lowPerformance={lowPerformance}
-          position={[0, depthMm * mmToPixel(1) + 5, 0]}
+          position={[0, extentZMm * mmToPixel(1) + 5, 0]}
           scale={0.8}
         />
       )}

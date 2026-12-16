@@ -1,24 +1,33 @@
 import { spatialElementErrors } from '../../middleware/presentationValidation';
 
-describe('spatial presentation validation', () => {
-  it('accepts the legacy X/Y shape so it can normalize to ground elevation', () => {
+describe('spatial element validation', () => {
+  it('accepts an X/Y placement position so it can normalize to ground elevation', () => {
     expect(spatialElementErrors({
-      presentation: { position3D: { x: 10, y: 20 } },
+      placement: { position: { x: 10, y: 20 } },
     })).toEqual([]);
   });
 
-  it('rejects NaN and infinities before persistence', () => {
+  it('rejects NaN and infinities in the placement before persistence', () => {
     expect(spatialElementErrors({
-      presentation: {
-        position3D: { x: Number.NaN, y: 20, z: Number.POSITIVE_INFINITY },
+      placement: {
+        position: { x: Number.NaN, y: 20, z: Number.POSITIVE_INFINITY },
+        size: { extentXMm: Number.POSITIVE_INFINITY, extentYMm: 1, extentZMm: 1 },
         rotationZ: Number.NEGATIVE_INFINITY,
       },
-      style: { widthMm: Number.POSITIVE_INFINITY },
     })).toEqual([
-      'element.presentation.position3D.x must be a finite number',
-      'element.presentation.position3D.z must be a finite number',
-      'element.presentation.rotationZ must be a finite number',
-      'element.style.widthMm must be a finite number',
+      'element.placement.position.x must be a finite number',
+      'element.placement.position.z must be a finite number',
+      'element.placement.size.extentXMm must be a finite number',
+      'element.placement.rotationZ must be a finite number',
+    ]);
+  });
+
+  it('rejects placement fields sent in the layout', () => {
+    expect(spatialElementErrors({
+      presentation: { position3D: { x: 10, y: 20, z: 0 }, rotationZ: 15 },
+    })).toEqual([
+      'element.presentation.position3D is not a layout field. Send the placement as placement.position, placement.size and placement.rotationZ',
+      'element.presentation.rotationZ is not a layout field. Send the placement as placement.position, placement.size and placement.rotationZ',
     ]);
   });
 

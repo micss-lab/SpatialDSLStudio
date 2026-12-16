@@ -89,15 +89,19 @@ The Smart Warehouse model already stores useful 3D scene data:
 
 - model class, through `modelElementId`
 - element name, through `style.name`
-- 3D position, through `presentation.position3D = { x, y, z }`; Z is base
+- 3D position, through `placement.position = { x, y, z }`; Z is base
   elevation above the project datum
-- Z rotation, through `presentation.rotationZ`
-- size in millimeters, through `presentation.size3D`
+- Z rotation, through `placement.rotationZ`
+- size in millimeters, through `placement.size`
+
+These values are the placement of the model element (see
+[Placement](metamodels.md#placement)). The 2D layout of a view does not change
+the scene.
 
 SpatialDSL coordinates are right-handed, Z-up millimetres. OpenUSD translations
 are `[x/1000, y/1000, z/1000]` metres and `rotationZ` remains yaw about Z.
-Persisted extents map X=`widthMm`, Y=`heightMm`, Z=`depthMm`. Fitted/fallback
-geometry is centered at `(baseZMm + depthMm / 2) / 1000`; a base-normalized
+Placement extents map X=`extentXMm`, Y=`extentYMm`, Z=`extentZMm`. Fitted/fallback
+geometry is centered at `(baseZMm + extentZMm / 2) / 1000`; a base-normalized
 referenced asset is translated to `baseZMm / 1000`.
 
 The template maps those values into OpenUSD transforms. Which 3D asset each

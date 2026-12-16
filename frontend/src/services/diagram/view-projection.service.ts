@@ -11,7 +11,9 @@ import {
 import { metamodelService } from '../metamodel';
 import { modelInheritanceUtilsService, modelService } from '../model';
 import { viewpointService } from '../viewpoint.service';
+import { elementPlacement, isPlaced, placementLookup } from '../spatial';
 import { concreteSyntaxResolver } from './concrete-syntax.resolver';
+import { floorPlanBox, isFloorPlan } from './floor-plan';
 
 const DEFAULT_SIZE_2D = { width: 120, height: 80 };
 
@@ -58,15 +60,18 @@ export class ViewProjectionService {
     const { viewpoint, representationDescription } = viewpointService.resolveRepresentationDescription(diagram);
     const includedElementIds = this.getIncludedElementIds(diagram);
     const includedSet = new Set(includedElementIds);
+    const placementOf = placementLookup(metamodel);
+    const floorPlanIds = new Set<string>();
     const nodes = model.elements
       .filter(element => includedSet.has(element.id))
       .filter(element => this.isMetaClassVisible(element.modelElementId, representationDescription))
-      .map(element => this.materializeNode(element, metamodel, representationDescription, viewpoint));
+      .map(element => this.materializeNode(element, placementOf, floorPlanIds, metamodel, representationDescription, viewpoint));
 
-    const positionedNodes = this.positionAttachedNodes(nodes, model, metamodel, representationDescription);
+    const positionedNodes = this.positionAttachedNodes(nodes, model, floorPlanIds, metamodel, representationDescription);
     const nestedNodes = this.applyContainerMappings(
       positionedNodes,
       model,
+      floorPlanIds,
       metamodel,
       representationDescription
     );
@@ -100,8 +105,14 @@ export class ViewProjectionService {
       .filter((id): id is string => typeof id === 'string' && id.length > 0);
   }
 
+  /**
+   * A placed node on a floor plan is drawn at its placement, and its id is
+   * added to floorPlanIds. Other nodes are drawn at their layout position.
+   */
   private materializeNode(
     element: ModelElement,
+    placementOf: ReturnType<typeof placementLookup>,
+    floorPlanIds: Set<string>,
     metamodel?: Metamodel,
     representationDescription?: RepresentationDescription,
     viewpoint?: Viewpoint
@@ -121,25 +132,28 @@ export class ViewProjectionService {
         }
       : resolvedAppearance;
     const size2D = presentation.size2D || effectiveAppearance.defaultSize || DEFAULT_SIZE_2D;
-    const size3D = presentation.size3D;
     const appearance = stringifyAppearance(effectiveAppearance);
+    const placementKind = placementOf(element.modelElementId);
+    const placement = isPlaced(placementKind) ? elementPlacement(element, placementKind) : undefined;
+    const box = placement && isFloorPlan(representationDescription)
+      ? floorPlanBox(placement, size2D)
+      : undefined;
+    if (box) floorPlanIds.add(element.id);
 
     return {
       id: element.id,
       type: 'node',
       modelElementId: element.modelElementId,
-      x: position2D.x,
-      y: position2D.y,
-      width: size2D.width,
-      height: size2D.height,
+      x: box ? box.x : position2D.x,
+      y: box ? box.y : position2D.y,
+      width: box ? box.width : size2D.width,
+      height: box ? box.height : size2D.height,
+      ...(placement && { placement }),
       ...(containerMapping && { containerMappingId: containerMapping.id }),
       style: {
         ...element.style,
         linkedModelElementId: element.id,
         name: element.style?.name || element.name,
-        ...(presentation.position3D ? { position3D: presentation.position3D } : {}),
-        ...(typeof presentation.rotationZ === 'number' ? { rotationZ: presentation.rotationZ } : {}),
-        ...(size3D ? size3D : {}),
         ...(appearance ? { appearance } : {}),
       },
     };
@@ -268,6 +282,7 @@ export class ViewProjectionService {
   private applyContainerMappings(
     nodes: DiagramElement[],
     model: Model,
+    floorPlanIds: Set<string>,
     metamodel?: Metamodel,
     representationDescription?: RepresentationDescription
   ): DiagramElement[] {
@@ -330,11 +345,12 @@ export class ViewProjectionService {
       }
     }
 
-    this.keepChildrenInsideContainers(nextNodes);
+    this.keepChildrenInsideContainers(nextNodes, floorPlanIds);
     return this.sortNodesByContainment(nextNodes);
   }
 
-  private keepChildrenInsideContainers(nodes: DiagramElement[]): void {
+  /** A child drawn at its placement on a floor plan keeps its position and size. */
+  private keepChildrenInsideContainers(nodes: DiagramElement[], floorPlanIds: Set<string>): void {
     const nodesById = new Map(nodes.map(node => [node.id, node]));
     const childrenByParent = new Map<string, DiagramElement[]>();
     nodes.forEach(node => {
@@ -357,6 +373,10 @@ export class ViewProjectionService {
       const header = 28;
 
       for (const child of childrenByParent.get(parent.id) || []) {
+        if (floorPlanIds.has(child.id)) {
+          positionChildren(child);
+          continue;
+        }
         const childWidth = Math.min(child.width ?? DEFAULT_SIZE_2D.width, Math.max(1, parentWidth - padding * 2));
         const childHeight = Math.min(child.height ?? DEFAULT_SIZE_2D.height, Math.max(1, parentHeight - header - padding));
         const minX = parentX + padding;
@@ -431,12 +451,14 @@ export class ViewProjectionService {
   private positionAttachedNodes(
     nodes: DiagramElement[],
     model: Model,
+    floorPlanIds: Set<string>,
     metamodel?: Metamodel,
     representationDescription?: RepresentationDescription
   ): DiagramElement[] {
     const nodesById = new Map(nodes.map(node => [node.id, node]));
 
     return nodes.map(node => {
+      if (floorPlanIds.has(node.id)) return node;
       const modelElement = model.elements.find(element => element.id === node.id);
       const presentation = modelElement?.presentation;
       const pinMapping = modelElement

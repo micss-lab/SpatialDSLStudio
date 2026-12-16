@@ -26,10 +26,15 @@ The model stores:
 
 - instance identity
 - attributes and references
-- canonical 2D/3D positions, sizes, rotation, and appearance overrides
+- the layout: the 2D position and size of each element, shared by all views
+- the placement of elements of placed classes: position, size and rotation in
+  the world (see [Placement](metamodels.md#placement))
+- appearance overrides
 - connection metadata
 
-Changing a model element through one view updates the model and therefore affects every view that includes that element.
+Changing a model element through one view updates the model and therefore
+affects every view that includes that element. Two views that show the same
+element show it at the same place.
 
 Views may also be linked to a viewpoint and representation description. The representation description controls which metaclasses are visible, which metaclasses can be created from the palette, and which notation overrides apply.
 
@@ -85,12 +90,27 @@ Inside a diagram view you can switch modes using:
 - 2D Mode button
 - 3D Mode button
 
-Both modes edit the same semantic presentation with different interaction
-styles. Spatial elements use a right-handed, Z-up pose in millimetres:
-`position3D = { x, y, z }`, where `z` is base elevation. An aligned 2D move
-updates X/Y while preserving Z; changing Z never changes 2D X/Y. Legacy views
-whose schematic 2D coordinates deliberately differ from physical X/Y remain
-independent.
+The two modes edit different data of the model:
+
+- 2D mode edits the layout. A move in 2D mode does not change the placement.
+- 3D mode edits the placement. A move in 3D mode does not change the layout.
+
+The placement uses a right-handed, Z-up frame in millimetres:
+`placement.position = { x, y, z }`, where `z` is the base elevation.
+
+### Floor plans
+
+If the representation sets **Positions** to **Floor plan** (see
+[Viewpoints](viewpoints.md#representation-descriptions)), 2D mode draws each
+element of a placed class at its placement, seen from above:
+
+- One pixel is 20 mm. Screen Y points down, so world Y points up on the screen.
+- The box shows the footprint of the element, turned by its rotation. Without
+  a placement size, the box uses the layout size.
+- If you move the element, its placement moves. Z stays the same.
+- The Width and Height fields of the element are not available. Change the
+  size in a 3D view.
+- Elements of classes with placement None use the layout as usual.
 
 ## 2D editor workflow
 
@@ -213,8 +233,8 @@ Pin behavior:
 ### Select and move
 
 - Click element to select.
-- Drag selected element directly across the ground plane to change X/Y without
-  losing elevation.
+- Drag selected element directly across the ground plane to change the
+  placement X/Y without losing elevation. The layout does not change.
 - For adjustable notation, edit `Base elevation Z`, use the vertical handle, or
   choose `Snap to ground`. Step snapping is applied by the editor; configured
   limits are shown as feedback without overwriting an out-of-range stored pose.
@@ -266,8 +286,10 @@ formats, 3D model assets, default sizes, grounded/adjustable vertical
 placement, and reference edge styling. A node label format such as
 `[{Guard}] {Action}` shows attribute values in the label. If the 3D fallback
 shape of a class is `none`, the 3D view does not draw its elements unless they
-have a 3D model. Persisted 3D extents are `widthMm` on X, `heightMm` on Y, and
-`depthMm` on Z; the editor labels these `Length X`, `Width Y`, and `Height Z`.
+have a 3D model. The placement size is `extentXMm`, `extentYMm` and
+`extentZMm`; the editor labels these `Length X`, `Width Y`, and `Height Z`. The
+notation default size keeps the names `widthMm` (X), `heightMm` (Y) and
+`depthMm` (Z).
 
 The palette uses the active representation description: existing elements are filtered by visible metaclasses. Authored creation tools supply the create-new-instance entries when present; otherwise those entries are filtered by creatable metaclasses.
 
@@ -325,6 +347,11 @@ Fix: update the representation description pin mapping and visible/creatable met
 Cause: invalid JSON or missing referenced model.
 
 Fix: ensure referenced model exists and JSON format is correct.
+
+An imported view file of schema version 1 keeps its own nodes. On import it
+becomes a view of schema version 2: it lists the elements of its nodes, and
+the model gets the layout and placement of each node where the element has
+none. The migration warnings of the view count the nodes and edges it left out.
 
 ## Recommended workflow
 

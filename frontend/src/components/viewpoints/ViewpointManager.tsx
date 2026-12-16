@@ -12,6 +12,7 @@ import {
   DialogTitle,
   FormControl,
   FormControlLabel,
+  FormHelperText,
   IconButton,
   InputLabel,
   LinearProgress,
@@ -48,6 +49,7 @@ import {
   RepresentationEdgeMapping,
   RepresentationFilter,
   RepresentationKind,
+  RepresentationPositions,
   RepresentationLayer,
   RepresentationPropertySection,
   ToolDefinition,
@@ -1578,11 +1580,13 @@ const RepresentationEditor: React.FC<RepresentationEditorProps> = ({
               disabled={readOnly}
               onChange={event => {
                 const kind = event.target.value as RepresentationKind;
+                const { positions, ...rest } = draft;
                 onChange({
-                  ...draft,
+                  ...rest,
                   kind,
                   containerMappings: kind === 'diagram' ? draft.containerMappings : [],
                   propertySections: kind === 'diagram' ? draft.propertySections : [],
+                  ...(kind === 'diagram' && positions !== undefined && { positions }),
                 });
               }}
             >
@@ -1591,6 +1595,27 @@ const RepresentationEditor: React.FC<RepresentationEditorProps> = ({
               <MenuItem value="tree">tree</MenuItem>
             </Select>
           </FormControl>
+          {draft.kind === 'diagram' && (
+            <FormControl size="small">
+              <InputLabel id="representation-positions-label">Positions</InputLabel>
+              <Select
+                labelId="representation-positions-label"
+                id="representation-positions"
+                label="Positions"
+                value={draft.positions || 'layout'}
+                disabled={readOnly}
+                onChange={event => onChange({ ...draft, positions: event.target.value as RepresentationPositions })}
+              >
+                <MenuItem value="layout">Layout</MenuItem>
+                <MenuItem value="floorPlan">Floor plan</MenuItem>
+              </Select>
+              <FormHelperText>
+                {draft.positions === 'floorPlan'
+                  ? 'Placed elements are drawn at their placement, seen from above. Moving one moves its placement. Other elements use the layout.'
+                  : 'Every element is drawn at its layout position. All views share the same layout.'}
+              </FormHelperText>
+            </FormControl>
+          )}
           <FormControlLabel
             control={<Checkbox checked={Boolean(draft.isDefault)} disabled={readOnly} />}
             label="Default representation"

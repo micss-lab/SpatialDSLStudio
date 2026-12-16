@@ -1,6 +1,7 @@
 import {
   Diagram,
   DiagramElement,
+  ElementPlacement,
   MetaClass,
   MetaReference,
   Metamodel,
@@ -16,6 +17,7 @@ import { diagramMigrationService } from './diagram-migration.service';
 import { diagramApiSyncService } from './diagram-api-sync.service';
 import { diagramImportExportService } from './diagram-import-export.service';
 import { viewProjectionService } from './view-projection.service';
+import { floorPlanPosition, isFloorPlan } from './floor-plan';
 import { modelService } from '../model';
 import { viewpointService } from '../viewpoint.service';
 import { metamodelService } from '../metamodel';
@@ -165,7 +167,8 @@ class DiagramService {
     targetId?: string,
     style: Record<string, any> = {},
     referenceAttributes: Record<string, any> = {},
-    points?: Array<{x: number, y: number}>
+    points?: Array<{x: number, y: number}>,
+    placement?: ElementPlacement
   ): DiagramElement | null {
     const diagram = diagramCrudService.getDiagramById(diagramId);
     if (!diagram) return null;
@@ -184,20 +187,7 @@ class DiagramService {
             width: typeof width === 'number' ? width : 120,
             height: typeof height === 'number' ? height : 80,
           },
-          ...(style.position3D ? { position3D: style.position3D } : {}),
-          ...(typeof style.rotationZ === 'number' ? { rotationZ: style.rotationZ } : {}),
-          ...(
-            ['widthMm', 'heightMm', 'depthMm'].some(key => typeof style[key] === 'number')
-              ? {
-                size3D: {
-                  widthMm: typeof style.widthMm === 'number' ? style.widthMm : 500,
-                  heightMm: typeof style.heightMm === 'number' ? style.heightMm : 800,
-                  depthMm: typeof style.depthMm === 'number' ? style.depthMm : 200,
-                }
-              }
-              : {}
-          ),
-        });
+        }, placement);
 
         if (!added) return null;
         const updatedDiagram = this.getDiagramById(diagramId);
@@ -247,51 +237,6 @@ class DiagramService {
     );
   }
 
-  /**
-   * Spatial languages persist one position per projection (2D canvas vs 3D world) that
-   * share the same millimeter ground-plane values. Keep the two fields in sync: a 3D move
-   * always mirrors to position2D, while a 2D move mirrors to position3D only when the
-   * element already carries a world-space position, so pure 2D notations never gain one.
-   *
-   * Exception: legacy spatial examples keep a schematic diagram layout whose 2D
-   * coordinates intentionally differ from the world-space millimeters. Mirroring across
-   * such a record would clobber one projection with the other's units, so write-through
-   * applies only when the stored fields are absent or already aligned.
-   */
-  private applyPositionWriteThrough(
-    modelElement: ModelElement | undefined,
-    presentation: ModelElementPresentation
-  ): ModelElementPresentation {
-    const existing2D = modelElement?.presentation?.position2D;
-    const existing3D = modelElement?.presentation?.position3D;
-    const aligned =
-      !existing2D ||
-      !existing3D ||
-      (existing2D.x === existing3D.x && existing2D.y === existing3D.y);
-    if (!aligned) return presentation;
-    if (presentation.position3D && !presentation.position2D) {
-      return {
-        ...presentation,
-        position2D: { x: presentation.position3D.x, y: presentation.position3D.y },
-      };
-    }
-    if (
-      presentation.position2D &&
-      !presentation.position3D &&
-      modelElement?.presentation?.position3D
-    ) {
-      return {
-        ...presentation,
-        position3D: {
-          x: presentation.position2D.x,
-          y: presentation.position2D.y,
-          z: modelElement.presentation.position3D.z,
-        },
-      };
-    }
-    return presentation;
-  }
-
   updateElement(diagramId: string, elementId: string, updates: Partial<DiagramElement>): boolean {
     const diagram = diagramCrudService.getDiagramById(diagramId);
     if (!diagram) return false;
@@ -317,19 +262,6 @@ class DiagramService {
       }
 
       const styleUpdates = updates.style || {};
-      if (styleUpdates.position3D) {
-        presentation.position3D = styleUpdates.position3D;
-      }
-      if (typeof styleUpdates.rotationZ === 'number') {
-        presentation.rotationZ = styleUpdates.rotationZ;
-      }
-      if (['widthMm', 'heightMm', 'depthMm'].some(key => typeof styleUpdates[key] === 'number')) {
-        presentation.size3D = {
-          widthMm: typeof styleUpdates.widthMm === 'number' ? styleUpdates.widthMm : modelElement.presentation?.size3D?.widthMm || 500,
-          heightMm: typeof styleUpdates.heightMm === 'number' ? styleUpdates.heightMm : modelElement.presentation?.size3D?.heightMm || 800,
-          depthMm: typeof styleUpdates.depthMm === 'number' ? styleUpdates.depthMm : modelElement.presentation?.size3D?.depthMm || 200,
-        };
-      }
       if (Object.prototype.hasOwnProperty.call(styleUpdates, 'appearance')) {
         try {
           presentation.appearance = styleUpdates.appearance === undefined || styleUpdates.appearance === null || styleUpdates.appearance === ''
@@ -345,29 +277,27 @@ class DiagramService {
       const {
         position,
         position2D,
-        position3D,
-        widthMm,
-        heightMm,
-        depthMm,
-        rotationZ,
         appearance,
         linkedModelElementId,
         modelElementRefId,
         ...modelStyleUpdates
       } = styleUpdates;
 
-      const syncedPresentation = this.applyPositionWriteThrough(modelElement, presentation);
-      const hasPresentationChanges = Object.keys(syncedPresentation).length > 0;
+      const hasPresentationChanges = Object.keys(presentation).length > 0;
+      const hasPlacementChanges = Boolean(updates.placement && Object.keys(updates.placement).length > 0);
       const hasStyleChanges = Object.keys(modelStyleUpdates).length > 0;
 
       if (hasPresentationChanges) {
-        modelService.updateModelElementPresentation(diagram.modelId, elementId, syncedPresentation);
+        modelService.updateModelElementPresentation(diagram.modelId, elementId, presentation);
+      }
+      if (hasPlacementChanges) {
+        modelService.updateModelElementPlacement(diagram.modelId, elementId, updates.placement!);
       }
       if (hasStyleChanges) {
         modelService.updateModelElementProperties(diagram.modelId, elementId, modelStyleUpdates);
       }
 
-      return hasPresentationChanges || hasStyleChanges;
+      return hasPresentationChanges || hasPlacementChanges || hasStyleChanges;
     }
 
     return diagramElementCrudService.updateElement(
@@ -407,7 +337,8 @@ class DiagramService {
   addModelElementToView(
     diagramId: string,
     modelElementId: string,
-    presentation?: ModelElementPresentation
+    presentation?: ModelElementPresentation,
+    placement?: ElementPlacement
   ): boolean {
     const diagram = diagramCrudService.getDiagramById(diagramId);
     if (!diagram) return false;
@@ -424,11 +355,19 @@ class DiagramService {
     if (presentation) {
       modelService.updateModelElementPresentation(diagram.modelId, modelElementId, presentation);
     }
+    if (placement) {
+      modelService.updateModelElementPlacement(diagram.modelId, modelElementId, placement);
+    }
 
     this.saveToStorage(diagram.id);
     return true;
   }
 
+  /**
+   * Saves a layout change made in a view. On a floor plan, a node drawn at
+   * its placement moves its placement: the new layout position becomes the
+   * new world position, and a new layout size is not kept.
+   */
   async updateModelElementPresentationInView(
     diagramId: string,
     modelElementId: string,
@@ -437,15 +376,30 @@ class DiagramService {
     const diagram = diagramCrudService.getDiagramById(diagramId);
     if (!diagram) return false;
 
-    const modelElement = modelService
-      .getModelById(diagram.modelId)
-      ?.elements.find(element => element.id === modelElementId);
-    const syncedPresentation = this.applyPositionWriteThrough(modelElement, presentation);
+    const node = this.getFloorPlanNode(diagram, modelElementId);
+    if (node) {
+      const { position2D, size2D, ...layout } = presentation;
+      if (position2D) {
+        const moved = modelService.updateModelElementPlacement(diagram.modelId, modelElementId, {
+          position: floorPlanPosition(
+            { x: position2D.x, y: position2D.y, width: node.width ?? 0, height: node.height ?? 0 },
+            node.placement?.position
+          ),
+        });
+        if (!moved) return false;
+      }
+      if (Object.keys(layout).length === 0) {
+        window.dispatchEvent(new CustomEvent('view:changed', { detail: { diagramId } }));
+        window.dispatchEvent(new Event('storage'));
+        return true;
+      }
+      presentation = layout;
+    }
 
     const updatedLocally = modelService.updateModelElementPresentation(
       diagram.modelId,
       modelElementId,
-      syncedPresentation
+      presentation
     );
     if (!updatedLocally) return false;
 
@@ -453,7 +407,7 @@ class DiagramService {
       const updatedDiagram = await diagramApiSyncService.updateModelElementPresentation(
         diagramId,
         modelElementId,
-        syncedPresentation
+        presentation
       );
       const diagrams = diagramCrudService.getDiagramsRef();
       const diagramIndex = diagrams.findIndex(candidate => candidate.id === updatedDiagram.id);
@@ -469,11 +423,20 @@ class DiagramService {
     return true;
   }
 
+  /** The node of the element if the view is a floor plan that draws it at its placement. */
+  private getFloorPlanNode(diagram: Diagram, modelElementId: string): DiagramElement | undefined {
+    const { representationDescription } = viewpointService.resolveRepresentationDescription(diagram);
+    if (!isFloorPlan(representationDescription)) return undefined;
+    const node = this.getDiagramById(diagram.id)?.elements.find(element => element.id === modelElementId);
+    return node?.placement?.position ? node : undefined;
+  }
+
   async createModelElementInView(
     diagramId: string,
     metaClassId: string,
     presentation?: ModelElementPresentation,
-    style: Record<string, any> = {}
+    style: Record<string, any> = {},
+    placement?: ElementPlacement
   ): Promise<DiagramElement | null> {
     const diagram = diagramCrudService.getDiagramById(diagramId);
     if (!diagram) return null;
@@ -483,7 +446,8 @@ class DiagramService {
         diagramId,
         metaClassId,
         presentation,
-        style
+        style,
+        placement
       );
 
       const model = modelService.getModelById(result.diagram.modelId);
