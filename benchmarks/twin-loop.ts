@@ -49,6 +49,18 @@ interface Scenario {
   check: (report: TwinReport) => string[];
 }
 
+/** Every robot fires steps of its modelled behaviour, and each step starts where the step before it ended. */
+const behaviourStepFailures = (report: TwinReport): string[] => {
+  const robots = new Set(report.behaviour.map(item => item.robot.elementId));
+  if (report.motion.some(item => !robots.has(item.trace.elementId))) return ['expected behaviour steps for every robot'];
+  const steps = report.behaviour.flatMap(item => item.steps);
+  if (steps.some(step => step.transition.className === 'unknown')) return ['expected every behaviour step to name a model transition'];
+  const chained = report.behaviour.every(item => item.steps.every((step, index) => (
+    index === 0 || step.from?.elementId === item.steps[index - 1].to?.elementId
+  )));
+  return chained ? [] : ['expected each behaviour step to start in the state where the step before it ended'];
+};
+
 const scenarios: Scenario[] = [
   {
     name: 'clean',
@@ -59,6 +71,7 @@ const scenarios: Scenario[] = [
       ...(report.summary.runtimeRuleViolations === 0 ? [] : ['expected no runtime-only rule violations']),
       ...(report.reconciliation.patch.length === 0 ? [] : ['expected an empty reconciliation patch']),
       ...(report.motion.length > 0 && report.motion.every(item => item.pathLengthMm > 0) ? [] : ['expected every robot to move']),
+      ...behaviourStepFailures(report),
     ],
   },
   {
@@ -288,11 +301,11 @@ function runScenarios(inputs: AnalysisInputs): void {
     `Smart Warehouse model \`${shortHash(summary.modelHash)}\`, ${summary.tracedElements} traced elements, `
     + `${summary.samplesPerRun} samples per run, observation source: kinematic stand-in (no physics engine).`,
     '',
-    '| Scenario | Injected | Offsets | Drifts | Runtime-only rule violations | Patch entries | Result |',
-    '| --- | --- | ---: | ---: | ---: | ---: | --- |',
+    '| Scenario | Injected | Offsets | Drifts | Runtime-only rule violations | Patch entries | Behaviour steps | Result |',
+    '| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |',
     ...summary.scenarios.map(row => (
       `| ${row.name} | ${row.disturbances.join('; ') || 'nothing'} | ${row.summary.realizationOffsets} | ${row.summary.runtimeDrifts} | `
-      + `${row.summary.runtimeRuleViolations} | ${row.reconciliationPatchEntries} | ${row.passed ? 'as injected' : `MISMATCH: ${row.failures.join('; ')}`} |`
+      + `${row.summary.runtimeRuleViolations} | ${row.reconciliationPatchEntries} | ${row.summary.behaviourSteps} | ${row.passed ? 'as injected' : `MISMATCH: ${row.failures.join('; ')}`} |`
     )),
     '',
     `Per-scenario reports are in \`results/twin-loop/<scenario>/report.md\`. Runtime ${summary.seconds} s.`,
