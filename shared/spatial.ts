@@ -1,6 +1,5 @@
 import {
-  ModelElement,
-  ModelElementPresentation,
+  ElementPlacement,
   Position3D,
   Size3D,
   VerticalPlacement3D,
@@ -113,34 +112,12 @@ export function normalizePosition3D(value: unknown): Position3D | undefined {
   return { x: value.x, y: value.y, z: value.z ?? 0 };
 }
 
-export function normalizePresentation<T extends ModelElementPresentation | undefined>(
-  presentation: T
-): T {
-  if (!presentation?.position3D) return presentation;
-  const position3D = normalizePosition3D(presentation.position3D);
-  if (!position3D) return presentation;
-  return { ...presentation, position3D } as T;
-}
-
-export function normalizeModelElementSpatial(element: ModelElement): ModelElement {
-  const style = { ...(element.style || {}) };
-  const legacyPosition = normalizePosition3D(style.position3D);
-  const presentationPosition = normalizePosition3D(element.presentation?.position3D);
-  delete style.position3D;
-  const position3D = presentationPosition || legacyPosition;
-
-  return {
-    ...element,
-    style,
-    ...(element.presentation || position3D
-      ? {
-        presentation: {
-          ...(element.presentation || {}),
-          ...(position3D ? { position3D } : {}),
-        },
-      }
-      : {}),
-  };
+/** Gives a placement position its base elevation when an old value has none. */
+export function normalizePlacement<T extends ElementPlacement | undefined>(placement: T): T {
+  if (!placement?.position) return placement;
+  const position = normalizePosition3D(placement.position);
+  if (!position) return placement;
+  return { ...placement, position } as T;
 }
 
 /** Domain `(x,y,z)` maps to Three.js `(x,z,-y)`, with Three Y vertical. */
@@ -154,9 +131,8 @@ export function renderToDomainPosition(
   return { x: position.x, y: -position.z, z: position.y };
 }
 
-/** Persisted legacy dimension names mapped to explicit domain axes. */
 export function axisExtents(size: Size3D): { x: number; y: number; z: number } {
-  return { x: size.widthMm, y: size.heightMm, z: size.depthMm };
+  return { x: size.extentXMm, y: size.extentYMm, z: size.extentZMm };
 }
 
 export function domainExtentsToRender(size: Size3D): [number, number, number] {
@@ -168,7 +144,7 @@ export function baseCenterMeters(baseZMm: number, verticalExtentMm: number): num
   return (baseZMm + verticalExtentMm / 2) / 1000;
 }
 
-export function validatePosition3D(value: unknown, path = 'position3D'): string[] {
+export function validatePosition3D(value: unknown, path = 'position'): string[] {
   if (!isRecord(value)) return [`${path} must be an object`];
   const errors: string[] = [];
   if (!isFiniteNumber(value.x)) errors.push(`${path}.x must be a finite number`);
@@ -191,6 +167,15 @@ function validatePoint(
     .map(field => `${path}.${field} must be a finite number`);
 }
 
+export const SIZE_3D_FIELDS = ['extentXMm', 'extentYMm', 'extentZMm'] as const;
+
+/**
+ * Presentation fields that held the placement before it became its own part
+ * of a model element. A request that still sends them is refused, so that a
+ * placement never lands in the layout.
+ */
+const PLACEMENT_FIELDS_IN_PRESENTATION = ['position3D', 'size3D', 'rotationZ'];
+
 /** Validate only presentation fields present in a patch. */
 export function validatePresentation(value: unknown, path = 'presentation'): string[] {
   if (!isRecord(value)) return [`${path} must be an object`];
@@ -198,27 +183,33 @@ export function validatePresentation(value: unknown, path = 'presentation'): str
   if (value.position2D !== undefined) {
     errors.push(...validatePoint(value.position2D, ['x', 'y'], `${path}.position2D`));
   }
-  if (value.position3D !== undefined) {
-    errors.push(...validatePosition3D(value.position3D, `${path}.position3D`));
-  }
   if (value.size2D !== undefined) {
     errors.push(...validatePoint(value.size2D, ['width', 'height'], `${path}.size2D`));
   }
-  if (value.size3D !== undefined) {
-    errors.push(...validatePoint(
-      value.size3D,
-      ['widthMm', 'heightMm', 'depthMm'],
-      `${path}.size3D`
-    ));
-  }
-  if (value.rotationZ !== undefined && !isFiniteNumber(value.rotationZ)) {
-    errors.push(`${path}.rotationZ must be a finite number`);
-  }
+  PLACEMENT_FIELDS_IN_PRESENTATION
+    .filter(field => value[field] !== undefined)
+    .forEach(field => errors.push(`${path}.${field} is not a layout field. Send the placement as placement.position, placement.size and placement.rotationZ`));
   if (isRecord(value.appearance) && value.appearance.verticalPlacement !== undefined) {
     errors.push(...validateVerticalPlacement3D(
       value.appearance.verticalPlacement,
       `${path}.appearance.verticalPlacement`
     ));
+  }
+  return errors;
+}
+
+/** Validate only placement fields present in a patch. */
+export function validatePlacement(value: unknown, path = 'placement'): string[] {
+  if (!isRecord(value)) return [`${path} must be an object`];
+  const errors: string[] = [];
+  if (value.position !== undefined) {
+    errors.push(...validatePosition3D(value.position, `${path}.position`));
+  }
+  if (value.size !== undefined) {
+    errors.push(...validatePoint(value.size, [...SIZE_3D_FIELDS], `${path}.size`));
+  }
+  if (value.rotationZ !== undefined && !isFiniteNumber(value.rotationZ)) {
+    errors.push(`${path}.rotationZ must be a finite number`);
   }
   return errors;
 }

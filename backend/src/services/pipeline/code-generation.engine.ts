@@ -7,7 +7,6 @@ import {
   Metamodel,
   Model,
   ModelElement,
-  ModelElementPresentation,
 } from '../../../../shared/types';
 import { ApiError } from '../../middleware';
 import { base64Encode } from '../../../../shared/packaging/bytes';
@@ -60,14 +59,6 @@ const safeFilename = (value: string): string => {
   return normalized;
 };
 
-const withoutPlacement = (presentation: ModelElementPresentation = {}): ModelElementPresentation => {
-  const layout = { ...presentation };
-  delete layout.position3D;
-  delete layout.size3D;
-  delete layout.rotationZ;
-  return layout;
-};
-
 /** Placement fields are present only for elements of classes with placement 2D or 3D. */
 const elementContext = (element: ModelElement, className: string, placement: MetaClassPlacement): Record<string, any> => {
   const context: Record<string, any> = {
@@ -77,19 +68,20 @@ const elementContext = (element: ModelElement, className: string, placement: Met
     name: element.name || element.style?.name || element.id,
     ...element.style,
     references: element.references || {},
-    presentation: isPlaced(placement) ? element.presentation || {} : withoutPlacement(element.presentation),
+    presentation: element.presentation || {},
   };
   if (!isPlaced(placement)) return context;
-  const { position3D, size3D, rotationZ } = elementPlacement(element, placement);
+  const fields = elementPlacement(element, placement);
   return {
     ...context,
-    X: position3D?.x,
-    Y: position3D?.y,
-    Z: position3D?.z,
-    RZ: rotationZ,
-    Length: size3D?.widthMm,
-    Width: size3D?.heightMm,
-    Height: placement === '2d' ? 0 : size3D?.depthMm,
+    placement: fields,
+    X: fields.position?.x,
+    Y: fields.position?.y,
+    Z: fields.position?.z,
+    RZ: fields.rotationZ,
+    Length: fields.size?.extentXMm,
+    Width: fields.size?.extentYMm,
+    Height: placement === '2d' ? 0 : fields.size?.extentZMm,
   };
 };
 
@@ -171,7 +163,7 @@ export class CodeGenerationEngine {
       id: element.id,
       name: element.name || element.style?.name || element.id,
       className: classById.get(element.modelElementId)?.name || element.modelElementId,
-      placed: isPlaced(placementOf(element.modelElementId)) && Boolean(element.presentation?.position3D),
+      placed: isPlaced(placementOf(element.modelElementId)) && Boolean(element.placement?.position),
       modelFileId: elementModelFileId(element),
       classModelFileId: classModelFileId(metamodel.classes, element.modelElementId),
       attributes: element.style || {},
@@ -194,7 +186,7 @@ export class CodeGenerationEngine {
         const placement = placementOf(element.modelElementId);
         const context = { ...elementContext(element, className, placement), sceneAsset: plan.assets.get(element.id) };
         if (!isPlaced(placement)) placementReads?.watch(context, className);
-        else if (element.presentation?.position3D) placedIds.add(element.id);
+        else if (element.placement?.position) placedIds.add(element.id);
         return context;
       });
     // Like the browser generator, expose reference targets by name so

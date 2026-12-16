@@ -12,7 +12,6 @@
     "prisma:migrate:prod": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
     "prisma:seed": "ts-node prisma/seed.ts",
-    "migrate:views": "ts-node scripts/migrate-diagrams-to-views.ts",
     "migrate:appearance": "ts-node scripts/migrate-appearance-to-metaclass.ts",
     "migrate:viewpoints": "ts-node scripts/migrate-viewpoints.ts",
     "pipeline": "ts-node scripts/run-pipeline.ts",

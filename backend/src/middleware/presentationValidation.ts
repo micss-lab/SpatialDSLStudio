@@ -1,4 +1,5 @@
 import {
+  validatePlacement,
   validatePosition3D,
   validatePresentation,
   validateVerticalPlacement3D,
@@ -13,6 +14,9 @@ export function spatialElementErrors(value: unknown, path = 'element'): string[]
   const errors: string[] = [];
   if (value.presentation !== undefined) {
     errors.push(...validatePresentation(value.presentation, `${path}.presentation`));
+  }
+  if (value.placement !== undefined) {
+    errors.push(...validatePlacement(value.placement, `${path}.placement`));
   }
   if (value.style?.position3D !== undefined) {
     errors.push(...validatePosition3D(value.style.position3D, `${path}.style.position3D`));
