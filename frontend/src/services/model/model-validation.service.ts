@@ -12,6 +12,8 @@ import { metamodelService } from '../metamodel';
 import { oclService } from '../constraint';
 import { jsService } from '../constraint';
 import { evaluateSpatialRules } from '../spatial';
+import { behaviourFindings } from '../behaviour/behaviour-analysis';
+import { behaviourElements } from '../behaviour/behaviour-net';
 import { modelInheritanceUtilsService } from './model-inheritance-utils.service';
 
 /**
@@ -79,6 +81,8 @@ export class ModelValidationService {
 
     // Validate declarative spatial rules of the metamodel
     this.validateSpatialRules(model, metamodel, issues);
+
+    this.validateBehaviours(model, metamodel, issues);
 
     // Store the validation issues
     this.lastValidationIssues = issues.filter(issue => 
@@ -617,6 +621,20 @@ export class ModelValidationService {
       issues.push({
         severity: 'error',
         message: `Error validating spatial rules: ${error instanceof Error ? error.message : String(error)}`,
+        elementId: model.id
+      });
+    }
+  }
+
+  private validateBehaviours(model: Model, metamodel: Metamodel, issues: ValidationIssue[]): void {
+    try {
+      const classNames = Object.fromEntries(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
+      issues.push(...behaviourFindings(behaviourElements(model.elements, classNames)));
+    } catch (error) {
+      console.error('Error checking robot behaviours:', error);
+      issues.push({
+        severity: 'error',
+        message: `Error checking robot behaviours: ${error instanceof Error ? error.message : String(error)}`,
         elementId: model.id
       });
     }

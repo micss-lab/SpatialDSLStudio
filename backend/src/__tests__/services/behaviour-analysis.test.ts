@@ -3,6 +3,7 @@ import path from 'path';
 import { analyseNet, behaviourFindings, netFindings, reachabilityGraph } from '../../../../shared/behaviour/behaviour-analysis';
 import { BehaviourElement, BehaviourNet, NetArc, NetPlace, behaviourElements } from '../../../../shared/behaviour/behaviour-net';
 import { Metamodel, Model } from '../../../../shared/types';
+import { modelValidationEngine } from '../../services/pipeline/model-validation.engine';
 
 // Example files are read at run time: the backend image has no frontend/ folder.
 const root = path.resolve(__dirname, '../../../..');
@@ -174,5 +175,21 @@ describe('behaviour findings of a model', () => {
 
     expect(behaviourFindings(elements).map(finding => [finding.elementId, finding.location])).toEqual([['chargers', 'behaviourAnalysis.deadlock']]);
     expect(behaviourFindings(elements.filter(item => item.id !== 'robot-2'))).toEqual([]);
+  });
+
+  it('adds the findings to the model validation of the pipeline', () => {
+    const behaviourIssues = (target: Model) => modelValidationEngine.validate(target, metamodel).issues
+      .filter(issue => issue.location?.startsWith('behaviourAnalysis'))
+      .map(issue => [issue.elementId, issue.location]);
+    const copy = JSON.parse(JSON.stringify(model)) as Model;
+    const idOf = (name: string) => copy.elements.find(item => item.style.name === name)!.id;
+    copy.elements.find(item => item.id === idOf('Charging'))!.style.Capacity = 0;
+
+    expect(behaviourIssues(model)).toEqual([]);
+    expect(behaviourIssues(copy)).toEqual([
+      [idOf('Shared charger'), 'behaviourAnalysis.deadlock'],
+      [idOf('Start charging'), 'behaviourAnalysis.deadTransition'],
+      [idOf('Release the charger'), 'behaviourAnalysis.deadTransition'],
+    ]);
   });
 });

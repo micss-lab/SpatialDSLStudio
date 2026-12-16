@@ -10,6 +10,8 @@ import {
 } from '../../../../shared/types';
 import { spatialElementErrors } from '../../middleware/presentationValidation';
 import { evaluateSpatialRules, isSubtype } from '../../../../shared/spatial-rules';
+import { behaviourFindings } from '../../../../shared/behaviour/behaviour-analysis';
+import { behaviourElements } from '../../../../shared/behaviour/behaviour-net';
 
 export { isSubtype };
 
@@ -150,6 +152,8 @@ export class ModelValidationEngine {
     });
 
     issues.push(...evaluateSpatialRules(metamodel, model));
+    const classNames = Object.fromEntries(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
+    issues.push(...behaviourFindings(behaviourElements(model.elements, classNames)));
 
     return { valid: !issues.some(issue => issue.severity === 'error'), issues };
   }
