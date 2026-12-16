@@ -62,6 +62,9 @@ and a runnable simulation, from one web tool.
   for semantic attributes and references.
 - Code generation: project-based Handlebars templates with `java`, `python`,
   `json`, `xml`, and `plaintext` content types.
+- Placement is part of the language. Each metaclass has a Placement setting
+  (None, 2D or 3D). A placed element keeps one placement apart from the diagram
+  layout, and a floor-plan view draws it at that placement.
 
 ### Project workspaces and MDE lifecycle
 
@@ -121,6 +124,11 @@ and a runnable simulation, from one web tool.
   in the Omniverse scene and in the iPhone and Android AR files.
 - The twin loop analyses a run of any project from its Studio download, model
   and metamodel, not only the bundled sample.
+- Robots follow the state machine or Petri net in the model. Studio checks
+  each behaviour for deadlocks before a run, and the run log and Simulation
+  Results show each fired transition. The controller's `DispatchPolicy` gives
+  each robot a task, and robots give way by `Priority`, in the robot brain and
+  in the Visual Components script.
 
 ## What is missing, and why it matters
 
@@ -145,8 +153,9 @@ and a runnable simulation, from one web tool.
 | Real robot runtime validation | The production AMR has joint mappings and a differential-drive articulation layer. | Validate its physical behavior in Isaac Sim on supported NVIDIA hardware. |
 | Isaac Sim QA loop | Verified runs on real hardware/cloud with screenshots, checksums, and version records. | Manual QA the team runs; not automatable here. |
 | Visual Components runtime parity | Generated JADE configuration now consumes Controller/Task/Product entities, shares the OPC UA contract, and applies the walkway rules. | Load it against a supported Visual Components/WarehouseMAS installation. |
-| Modelled robot behaviour | Robots follow the state machine or Petri net in the model (PR #93 and PR #95). Validation checks each behaviour before a run for deadlocks, transitions that never fire, unreachable states and places without a token limit (PR #96). The stand-in run log records each fired transition with its model element IDs; the twin loop report lists them per robot, and Simulation Results shows them on a timeline with a link to each transition (PR #97). Isaac Sim and Unity runs do not record fired transitions yet. The brain gives each robot a `Task` from the model by the controller's `DispatchPolicy` (`nearest-first`, `priority-first` or `fifo`), and a robot with a higher `Priority` number gives way within its `CollisionThreshold` by `AvoidanceOffset`, as in the Visual Components robot script (this change). The Visual Components side passes the policy and the tasks to the JADE MAS in `Config.java` and does not dispatch itself. | Issue #79. |
-| Placement as part of the language | Every element can carry a 3D position, whether or not its class is physical. | A Placement setting (None, 2D or 3D) on each metaclass, then placement stored apart from the diagram layout. |
+| Robot behaviour in every simulator | Isaac Sim and Unity runs carry no behaviour steps, because the brain's OPC UA connection does not carry the fired transitions. | Checking a fix needs a cloud GPU session. |
+| Task dispatch in Visual Components | The Visual Components script does not dispatch tasks itself. It passes the `DispatchPolicy` and the tasks to the JADE MAS in `Config.java`. | The robot brain dispatches tasks (PR #100). |
+| Tasks in the behaviour models | Tasks are not Petri net tokens, so the behaviour checks before a run do not include them. The `Status` attribute of a `Task` is not used. | |
 
 ## Recent phases
 
@@ -288,15 +297,16 @@ December 9, 2026):
     Omniverse scene and the iPhone AR file (PR #82) and the Android `.glb`
     (PR #87).
 34. **Twin loop for any project, completed December 12, 2026** (PR #86).
-35. **Robot behaviour models.** State machines and Petri nets in the
-    warehouse language, one Petri net runtime and analysis for both (a state
-    machine becomes a net with one token per robot), deadlock and
-    reachability checks before a run, the brain following the model, and each
-    fired transition traced in the run log and Simulation Results (issue #79).
-36. **Placement as part of the language.** A Placement setting (None, 2D or
-    3D) on each metaclass; then placement stored apart from the layout, with
-    floor-plan views; then examples and guides. Waits for three design
-    decisions.
+35. **Robot behaviour models, completed December 16, 2026.** State machines
+    and Petri nets in the warehouse language (PR #93), the brain following the
+    model (PR #95), deadlock and reachability checks before a run (PR #96),
+    each fired transition traced in the run log and Simulation Results
+    (PR #97), and task dispatch and giving way by priority (PR #100).
+    Issue #79 is closed.
+36. **Placement as part of the language, completed December 16, 2026.** A
+    Placement setting (None, 2D or 3D) on each metaclass (PR #94), and
+    placement stored apart from the diagram layout, with floor-plan views,
+    examples and guides (PR #99). The paper wording is not done yet.
 37. **Isaac Sim check of the above.** Run the current `main` on a cloud GPU:
     walkway rules, textures, and the articulation mode, which left the robots
     still in the first run.

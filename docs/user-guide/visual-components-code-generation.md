@@ -59,7 +59,8 @@ The importable project contains eight templates:
   task, and product records.
 - `PathwayAreaLocation.json`: pathway area placement, dimensions, directions
   and speed limits in millimetres per second.
-- `RobotLocation.json`: mobile robot placement.
+- `RobotLocation.json`: mobile robot placement, `Priority`,
+  `CollisionThreshold` and `AvoidanceOffset` (mm).
 - `ConveyorLocation.json`: conveyor placement.
 - `OutputLocation.json`: output location placement.
 - `ChargingStationLocation.json`: charging station placement.
@@ -70,6 +71,13 @@ download. The script keeps one-way directions and sets the vehicle speed limit
 for each leg of the route. It leaves closed areas out of the routes. If no route
 reaches a target, the script stops the robot and names that target in the log.
 See the [Visual Components vehicle API](https://help.visualcomponents.com/4.10/Premium/en/Python_API/vcSimVehicle.htm).
+
+Use the new `RobotLocation.json` with the same script. A robot gives way to a
+robot with a lower `Priority` number that is nearer than its own
+`CollisionThreshold`. It drives its own `AvoidanceOffset` to the side and waits
+there. It continues to its target when no such robot is that near. This is the
+same rule as the robot brain uses. Without a value, the script uses priority
+999, 2800 mm and 1500 mm.
 
 The Smart Warehouse model now also contains `InspectionDrone` elements. The
 Visual Components templates intentionally do not iterate that class, so their

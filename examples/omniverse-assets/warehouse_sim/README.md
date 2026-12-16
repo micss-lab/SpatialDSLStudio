@@ -213,9 +213,8 @@ waits there until no robot with a lower number is nearer than
 `collisionThresholdM`, and then continues to its target. While it gives way,
 its `Arrived` guard is false, and a `GoTo` action changes only the target it
 continues to. Robots with the same `priority` do not give way; the avoidance in
-`nav.py` keeps them apart. The Visual Components script continues when no
-robot is nearer than `SafeDistance`, and then can give way again at once; the
-brain waits until the robot with the higher priority is beyond the threshold.
+`nav.py` keeps them apart. The Visual Components script uses the same values
+from `RobotLocation.json` and the same rule to continue.
 
 ## Run it
 

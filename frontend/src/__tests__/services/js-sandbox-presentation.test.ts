@@ -133,3 +133,25 @@ describe('prepareContextForJS placement exposure', () => {
     expect(result).not.toBe(true);
   });
 });
+
+describe('evaluateInSandbox', () => {
+  const sandboxFor = (style: Record<string, unknown>) => {
+    const element: ModelElement = { id: 'el-5', modelElementId: 'class-rack', style, references: {} };
+    return createJSSandbox(prepareContextForJS(element, makeModel([element]), metamodel), makeModel([element]));
+  };
+
+  it('evaluates an expression whose strings or names contain statement words', () => {
+    const expression = "['fifo', 'for each', 'return'].includes(self.Policy) && self.platform !== 'lift'";
+
+    expect(evaluateInSandbox(expression, sandboxFor({ Policy: 'fifo', platform: 'dock' }))).toBe(true);
+    expect(evaluateInSandbox(expression, sandboxFor({ Policy: 'round-robin', platform: 'dock' }))).not.toBe(true);
+    expect(evaluateInSandbox(expression, sandboxFor({ Policy: 'fifo', platform: 'lift' }))).not.toBe(true);
+  });
+
+  it('runs a body with if and return statements', () => {
+    const body = "if (self.Policy === 'fifo') { return true; } return false;";
+
+    expect(evaluateInSandbox(body, sandboxFor({ Policy: 'fifo' }))).toBe(true);
+    expect(evaluateInSandbox(body, sandboxFor({ Policy: 'lifo' }))).not.toBe(true);
+  });
+});

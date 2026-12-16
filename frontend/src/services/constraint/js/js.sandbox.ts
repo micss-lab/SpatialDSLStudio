@@ -169,6 +169,9 @@ export function createJSSandbox(
   return sandbox;
 }
 
+const STATEMENT_KEYWORDS = /\b(?:return|if|for)\b/;
+const STRING_LITERALS = /(["'`])(?:\\.|(?!\1)[^\\])*\1/g;
+
 /**
  * Safely evaluate a JavaScript expression in a sandbox
  * Returns true if constraint passes, or an error message string if it fails
@@ -176,10 +179,8 @@ export function createJSSandbox(
 export function evaluateInSandbox(expression: string, sandbox: Record<string, any>): boolean | string {
   try {
     
-    // Check if the expression is simple or complex (contains control structures)
-    const isSimpleExpression = !expression.includes('return') && 
-                              !expression.includes('if') && 
-                              !expression.includes('for');
+    // Words inside string literals, such as 'fifo', do not make the expression a function body.
+    const isSimpleExpression = !STATEMENT_KEYWORDS.test(expression.replace(STRING_LITERALS, '""'));
     
     // Create a safer function body
     let functionBody;
