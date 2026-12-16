@@ -2146,7 +2146,7 @@ const DiagramEditorPage: React.FC = () => {
           ) : isTree ? (
             <TreeView diagramId={diagramId} />
           ) : mode === '2D' ? (
-            <DiagramEditor diagramId={diagramId} canApplyQuickFix={canEditView} />
+            <DiagramEditor diagramId={diagramId} canApplyQuickFix={canEditView} focusElementId={params.get('element') || undefined} />
           ) : (
             <div style={{ height: '100%', width: '100%', position: 'relative' }} className="diagram3d-container">
               <React.Suspense fallback={<Typography>Loading 3D editor...</Typography>}>
