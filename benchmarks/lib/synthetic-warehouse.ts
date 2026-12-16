@@ -109,9 +109,9 @@ export function generateSyntheticWarehouse(metamodel: Metamodel, count: number, 
       modelElementId: classIds[spec.className],
       style: { name: `${spec.className} ${index}`, ...(spec.style || {}) },
       references: {},
-      presentation: {
-        position3D: { x, y, z },
-        size3D: { widthMm: spec.size[0], heightMm: spec.size[1], depthMm: spec.size[2] },
+      placement: {
+        position: { x, y, z },
+        size: { extentXMm: spec.size[0], extentYMm: spec.size[1], extentZMm: spec.size[2] },
         rotationZ,
       },
     };

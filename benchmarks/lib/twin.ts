@@ -116,7 +116,7 @@ export interface RuleFinding {
 export interface ModelPatchEntry {
   elementId: string;
   elementName: string;
-  path: 'presentation.position3D' | 'presentation.rotationZ';
+  path: 'placement.position' | 'placement.rotationZ';
   from: unknown;
   to: unknown;
 }
@@ -185,10 +185,10 @@ export function readObservationLog(file: string): ObservationLog {
 }
 
 const designPose = (element: ModelElement): PoseMm => ({
-  x: element.presentation!.position3D!.x,
-  y: element.presentation!.position3D!.y,
-  z: element.presentation!.position3D!.z,
-  rotationZ: element.presentation!.rotationZ ?? 0,
+  x: element.placement!.position!.x,
+  y: element.placement!.position!.y,
+  z: element.placement!.position!.z,
+  rotationZ: element.placement!.rotationZ ?? 0,
 });
 
 /** Residual between two scene poses, in model units. */
@@ -228,13 +228,13 @@ export function liftModel(
     elements: model.elements.map(element => {
       const from = authored.get(element.id);
       const to = observed.get(element.id);
-      if (!from || !to || skip.has(element.id) || !element.presentation?.position3D) return element;
+      if (!from || !to || skip.has(element.id) || !element.placement?.position) return element;
       const pose = liftPose(element, from, to);
       return {
         ...element,
-        presentation: {
-          ...element.presentation,
-          position3D: { ...element.presentation.position3D, x: pose.x, y: pose.y, z: pose.z },
+        placement: {
+          ...element.placement,
+          position: { x: pose.x, y: pose.y, z: pose.z },
           rotationZ: pose.rotationZ,
         },
       };
@@ -294,7 +294,7 @@ export function analyzeRun(input: {
         + `authored elements, for example ${traceOf(missing[0]).elementName}; the log is incomplete`);
     }
   });
-  const traced = model.elements.filter(element => element.presentation?.position3D && authored.has(element.id));
+  const traced = model.elements.filter(element => element.placement?.position && authored.has(element.id));
 
   // Elements the simulator does not drive are expected to stay where the model put them.
   const deviations: DeviationFinding[] = [];
@@ -405,15 +405,15 @@ export function analyzeRun(input: {
     const before = elements.get(element.id)!;
     if (element === before) return;
     const elementName = traceOf(element.id).elementName;
-    const from = before.presentation!.position3D!;
-    const to = element.presentation!.position3D!;
+    const from = before.placement!.position!;
+    const to = element.placement!.position!;
     if (from.x !== to.x || from.y !== to.y || from.z !== to.z) {
-      patch.push({ elementId: element.id, elementName, path: 'presentation.position3D', from, to });
+      patch.push({ elementId: element.id, elementName, path: 'placement.position', from, to });
     }
-    if ((before.presentation!.rotationZ ?? 0) !== element.presentation!.rotationZ) {
+    if ((before.placement!.rotationZ ?? 0) !== element.placement!.rotationZ) {
       patch.push({
-        elementId: element.id, elementName, path: 'presentation.rotationZ',
-        from: before.presentation!.rotationZ ?? 0, to: element.presentation!.rotationZ,
+        elementId: element.id, elementName, path: 'placement.rotationZ',
+        from: before.placement!.rotationZ ?? 0, to: element.placement!.rotationZ,
       });
     }
   });
