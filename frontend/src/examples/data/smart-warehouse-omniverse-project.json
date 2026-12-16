@@ -118,6 +118,8 @@
     "programs": [
       "warehouse_sim/warehouse_brain.py",
       "warehouse_sim/nav.py",
+      "warehouse_sim/behaviour.py",
+      "warehouse_sim/dispatch.py",
       "warehouse_sim/layout.py",
       "warehouse_sim/observe.py",
       "warehouse_sim/run_warehouse_sim.py",
