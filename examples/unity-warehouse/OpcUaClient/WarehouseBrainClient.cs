@@ -10,12 +10,12 @@ namespace SpatialDsl.OpcUaClient
     /// <summary>
     /// Talks to warehouse_brain.py over OPC UA, with the node contract of
     /// examples/omniverse-assets/warehouse_sim/README.md: Robot{n}/Location is
-    /// written; Target, State, HasProduct and BatteryLevel are read.
+    /// written; Target, State, HasProduct, BatteryLevel and Steps are read.
     /// </summary>
     public sealed class WarehouseBrainClient : IDisposable
     {
         public const string NamespaceUri = "urn:warehouse:mas";
-        private static readonly string[] CommandNodes = { "Target", "State", "HasProduct", "BatteryLevel" };
+        private static readonly string[] CommandNodes = { "Target", "State", "HasProduct", "BatteryLevel", "Steps" };
 
         private readonly ISession session;
         private readonly NodeId[] locations;
@@ -65,9 +65,11 @@ namespace SpatialDsl.OpcUaClient
         /// <summary>
         /// Writes every robot's [x, y, headingDeg] (three values per robot, in
         /// controller order) and fills in the controller's latest command for each:
-        /// [x, y, speed] targets, state, whether it carries a product, and battery level.
+        /// [x, y, speed] targets, state, whether it carries a product, battery level,
+        /// and its window of fired behaviour steps (JSON object strings, oldest first).
         /// </summary>
-        public void Exchange(double[] locations, double[] targets, string[] states, bool[] products, double[] batteries)
+        public void Exchange(double[] locations, double[] targets, string[] states, bool[] products, double[] batteries,
+            string[][] steps)
         {
             var writes = new WriteValueCollection(this.locations.Select((node, robot) => new WriteValue
             {
@@ -89,6 +91,7 @@ namespace SpatialDsl.OpcUaClient
                 states[robot] = values[robot * CommandNodes.Length + 1].Value as string;
                 products[robot] = values[robot * CommandNodes.Length + 2].Value as bool? ?? false;
                 batteries[robot] = Convert.ToDouble(values[robot * CommandNodes.Length + 3].Value ?? 0.0);
+                steps[robot] = values[robot * CommandNodes.Length + 4].Value as string[] ?? Array.Empty<string>();
             }
         }
 

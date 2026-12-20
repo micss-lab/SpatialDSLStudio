@@ -60,6 +60,38 @@ namespace SpatialDsl.Warehouse.Tests
         }
 
         [UnityTest]
+        public IEnumerator RecordsTheStepsTheControllerFiredAtTheSimulatedTime()
+        {
+            BehaviourStep Step(long seq) => new BehaviourStep
+            {
+                Seq = seq, BehaviourId = "net", TransitionId = "net/t" + seq, From = "net/p" + seq, To = "net/p" + (seq + 1),
+            };
+            var brain = FixedTargetBrain.Ahead(5, 1);
+            brain.Steps = (exchange, robot) => robot == 0
+                ? (exchange >= 10 ? new[] { Step(1) } : new BehaviourStep[0])
+                : (exchange >= 20 ? new[] { Step(1), Step(2) } : null);
+            simulation = new GameObject("Warehouse").AddComponent<WarehouseSimulation>();
+            simulation.RecordingPath = recording;
+            simulation.AuthoredSnapshotPath = Sample.AuthoredFile;
+            simulation.Run(Sample.Layout, brain, Sample.LayoutFile);
+
+            while (simulation.SimulatedSeconds < 1.0) yield return new WaitForFixedUpdate();
+            Object.Destroy(simulation.gameObject);
+            yield return null;
+
+            var robotIds = Sample.Layout.Robots.Select(robot => robot.Id).ToArray();
+            var lines = File.ReadAllLines(recording).Skip(1).Select(JObject.Parse).ToList();
+            var steps = lines.Where(line => (string)line["kind"] == "transition")
+                .Select(line => ((double)line["t"], (string)line["robotId"], (string)line["transitionId"]));
+            // The tenth exchange happens at step 9 of 1/30 s.
+            Assert.That(steps, Is.EqualTo(new[]
+            {
+                (0.3, robotIds[0], "net/t1"), (0.633333, robotIds[1], "net/t1"), (0.633333, robotIds[1], "net/t2"),
+            }));
+            Assert.That(lines.Where(line => line["kind"] == null).Select(line => (double)line["t"]).Distinct().Take(3), Is.EqualTo(new[] { 0.0, 0.5, 1.0 }));
+        }
+
+        [UnityTest]
         public IEnumerator ShowsWhatTheControllerDecided()
         {
             var brain = new FixedTargetBrain(pose => new RobotCommand

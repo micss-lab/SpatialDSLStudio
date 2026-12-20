@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using UnityEngine;
 
 namespace SpatialDsl.Warehouse
 {
@@ -68,8 +69,10 @@ namespace SpatialDsl.Warehouse
 
         private readonly StreamWriter writer;
         private readonly AuthoredSnapshot authored;
+        private readonly Dictionary<string, long> lastSeq = new Dictionary<string, long>();
 
         public int Samples { get; private set; }
+        public int Transitions { get; private set; }
         public string Path { get; }
 
         public RunRecorder(string path, string source, string scene, IEnumerable<string> controlledElementIds,
@@ -110,6 +113,43 @@ namespace SpatialDsl.Warehouse
                 Write(record);
             }
             Samples += 1;
+        }
+
+        /// <summary>One behaviour step: the robot's token moves from the place <paramref name="source"/> to <paramref name="target"/>.</summary>
+        public void Transition(double t, string robotId, string behaviourId, string transitionId, string source, string target)
+        {
+            Write(new JObject
+            {
+                ["behaviourId"] = behaviourId,
+                ["from"] = source,
+                ["kind"] = "transition",
+                ["robotId"] = robotId,
+                ["t"] = Math.Round(t, 6),
+                ["to"] = target,
+                ["transitionId"] = transitionId,
+            });
+            Transitions += 1;
+        }
+
+        /// <summary>
+        /// Writes each step of a robot's Steps window that the recording does not have yet: a step is new
+        /// if its Seq is above the last one written for the robot. If the first new step does not follow
+        /// that one, the window dropped steps before the simulator read it, and one warning says so.
+        /// </summary>
+        public void BrainSteps(double t, string robotId, IEnumerable<BehaviourStep> window)
+        {
+            lastSeq.TryGetValue(robotId, out var last);
+            var steps = (window ?? Enumerable.Empty<BehaviourStep>()).Where(step => step.Seq > last).ToList();
+            if (steps.Count > 0 && steps[0].Seq > last + 1)
+            {
+                Debug.LogWarning($"[unity] {steps[0].Seq - last - 1} behaviour steps of robot {robotId} are not in the recording, "
+                    + "because the simulator fell behind the controller");
+            }
+            foreach (var step in steps)
+            {
+                Transition(t, robotId, step.BehaviourId, step.TransitionId, step.From, step.To);
+                lastSeq[robotId] = step.Seq;
+            }
         }
 
         public void Dispose() => writer.Dispose();

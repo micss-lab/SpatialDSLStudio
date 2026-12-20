@@ -403,8 +403,8 @@ spatial rules the run broke.
 If the log has behaviour steps, **Behaviour steps** shows a timeline for each
 robot with each transition that the robot brain fired, and the states the robot
 left and entered. Click **Open transition** to open a 2D view of the behaviour
-with the transition selected. Only the stand-in writes behaviour steps to its
-log at this time.
+with the transition selected. The stand-in, the Isaac Sim bridge and the Unity
+simulation write behaviour steps to their logs.
 
 ## Troubleshooting
 

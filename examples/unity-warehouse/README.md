@@ -6,6 +6,8 @@ Unity builds the warehouse from the `warehouse_layout.json` that Studio's
 (`../omniverse-assets/warehouse_sim/warehouse_brain.py`) drives the robots over
 the same OPC UA messages as Isaac Sim, and the run is written in the same run
 recording format, so the twin loop and Studio's AR replay read Unity runs too.
+The recording also holds each behaviour step that the controller fired, so the
+twin loop report and Simulation Results show the behaviour steps of a Unity run.
 
 Unity 6.6 (6000.6.11f1) on macOS. Unity Personal is enough.
 
@@ -61,7 +63,10 @@ Builds/WarehouseSimulation.app/Contents/MacOS/Warehouse\ Simulation -batchmode -
 ```
 
 `<bundle>` is `benchmarks/results/twin-loop/bundle` after `npm run twin-loop`
-in `benchmarks/`. Then:
+in `benchmarks/`. After each exchange with the controller, the simulation reads
+each robot's `Robot{n}/Steps` and writes each new behaviour step as a
+`transition` record, at its own simulated time (see
+`../omniverse-assets/warehouse_sim/README.md`, "Recording a run"). Then:
 
 - `npm run twin-loop -- --observations unity-run.jsonl` lifts the run back
   onto the model and checks it against the spatial rules;
@@ -75,7 +80,9 @@ fingerprint: Studio's AR replay still reads it, the twin loop does not.
 
 Play-mode tests (`Assets/Tests`) check that every element lands where the
 generated USD layer puts it, the run recording format and bundle fingerprint,
-the three control modes, and a run with a stand-in controller:
+the `transition` record against the one `observe.py` writes, which steps of a
+`Robot{n}/Steps` window are new, the three control modes, and a run with a
+stand-in controller that also sends behaviour steps:
 
 ```bash
 /Applications/Unity/Hub/Editor/6000.6.11f1/Unity.app/Contents/MacOS/Unity -batchmode -nographics \
@@ -107,7 +114,8 @@ reasons:
   others. The OPC Foundation's library asks for newer ones, so Unity's
   compiler refuses scripts that use it directly. The library is built against
   the versions Unity loads, and Unity scripts call it only through plain
-  arrays and strings.
+  arrays and strings. For example, it gives each robot's `Steps` as the JSON
+  strings of the node, and `BrainLink.cs` reads them.
 - **Connecting by address.** Unity's Mono runtime does not implement
   connecting a socket to a host name, which is how the OPC UA library connects.
   `AddressTcpChannel.cs` looks up the host's addresses and connects to them

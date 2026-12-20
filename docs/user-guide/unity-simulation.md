@@ -54,7 +54,9 @@ layer makes the station solid.
 ## Check a Unity run and replay it on your phone
 
 A Unity recording has the same format as an Isaac Sim recording, so the same
-checks and the AR replay work on it.
+checks and the AR replay work on it. It also holds each behaviour step that the
+robot controller fired, so **Simulation Results** shows the **Behaviour steps**
+of a Unity run.
 
 1. On the **Warehouse** object, set **Recording Path** to a new file. For the
    starter warehouse, also set **Authored Snapshot Path** to

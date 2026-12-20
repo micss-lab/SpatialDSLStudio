@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using SpatialDsl.OpcUaClient;
 
 namespace SpatialDsl.Warehouse
@@ -19,6 +20,32 @@ namespace SpatialDsl.Warehouse
         }
     }
 
+    /// <summary>
+    /// A behaviour step the controller fired: an entry of the robot's Steps window.
+    /// Seq counts the robot's steps from 1; the other fields are model element IDs.
+    /// </summary>
+    public struct BehaviourStep
+    {
+        public long Seq;
+        public string BehaviourId;
+        public string TransitionId;
+        public string From;
+        public string To;
+
+        public static BehaviourStep Parse(string entry)
+        {
+            var step = JObject.Parse(entry);
+            return new BehaviourStep
+            {
+                Seq = (long)step["seq"],
+                BehaviourId = (string)step["behaviourId"],
+                TransitionId = (string)step["transitionId"],
+                From = (string)step["from"],
+                To = (string)step["to"],
+            };
+        }
+    }
+
     /// <summary>What the controller decided for one robot.</summary>
     public struct RobotCommand
     {
@@ -28,6 +55,8 @@ namespace SpatialDsl.Warehouse
         public string State;
         public bool HasProduct;
         public double BatteryLevel;
+        /// <summary>The robot's most recent behaviour steps, oldest first; null or empty if it fired none.</summary>
+        public BehaviourStep[] Steps;
     }
 
     /// <summary>The state-out / command-in exchange with the warehouse controller.</summary>
@@ -46,6 +75,7 @@ namespace SpatialDsl.Warehouse
         private readonly string[] states;
         private readonly bool[] products;
         private readonly double[] batteries;
+        private readonly string[][] steps;
 
         private OpcUaBrainLink(WarehouseBrainClient client)
         {
@@ -55,6 +85,7 @@ namespace SpatialDsl.Warehouse
             states = new string[client.RobotCount];
             products = new bool[client.RobotCount];
             batteries = new double[client.RobotCount];
+            steps = new string[client.RobotCount][];
         }
 
         public static OpcUaBrainLink Connect(string endpointUrl, int robotCount, int timeoutMs = 10000) =>
@@ -68,7 +99,7 @@ namespace SpatialDsl.Warehouse
                 locations[robot * 3 + 1] = poses[robot].Y;
                 locations[robot * 3 + 2] = poses[robot].HeadingDeg;
             }
-            client.Exchange(locations, targets, states, products, batteries);
+            client.Exchange(locations, targets, states, products, batteries, steps);
             return poses.Select((_, robot) => new RobotCommand
             {
                 TargetX = targets[robot * 3],
@@ -77,6 +108,7 @@ namespace SpatialDsl.Warehouse
                 State = states[robot],
                 HasProduct = products[robot],
                 BatteryLevel = batteries[robot],
+                Steps = steps[robot].Select(BehaviourStep.Parse).ToArray(),
             }).ToArray();
         }
 

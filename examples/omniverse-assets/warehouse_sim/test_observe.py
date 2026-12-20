@@ -3,6 +3,8 @@
 The snapshot test reads a USD stage and is skipped when pxr is not installed.
 """
 
+import contextlib
+import io
 import json
 import os
 import tempfile
@@ -10,6 +12,8 @@ import unittest
 
 import observe
 import run_standin_sim
+from test_brain import fired_steps
+from warehouse_brain import step_window
 
 try:
     from pxr import Usd  # noqa: F401
@@ -166,6 +170,46 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual((record["prim"], record["layer"]), ("/World/Rack_0", "stamped.usda"))
         self.assertEqual((record["x"], record["y"], record["z"]), (10.0, 12.0, 1.25))
         self.assertAlmostEqual(record["yaw"], 30.0, places=4)
+
+
+class BrainStepTests(unittest.TestCase):
+    """The steps a simulator reads from the brain's Robot{n}/Steps windows over OPC UA."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = os.path.join(directory.name, "observations.jsonl")
+        self.recorder = observe.ObservationRecorder(self.path, source="test")
+
+    def record(self, reads):
+        """reads: (t, robot ID, window) for each read of a window. Returns the transition records and the output."""
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            for t, robot_id, window in reads:
+                self.recorder.brain_steps(t, robot_id, window)
+        self.recorder.close()
+        return observe.read_transitions(self.path), output.getvalue()
+
+    def test_each_new_step_is_written_once_at_the_simulator_time(self):
+        first = step_window([], fired_steps(0, 1))
+        later = step_window(first, fired_steps(1, 2))
+        steps, output = self.record([(0.5, "robot-a", first), (0.6, "robot-a", first), (1.0, "robot-a", later),
+                                     (1.0, "robot-b", first), (1.1, "robot-b", None)])
+        self.assertEqual(output, "")
+        self.assertEqual([(step["t"], step["robotId"], step["transitionId"]) for step in steps], [
+            (0.5, "robot-a", "net/t0"), (1.0, "robot-a", "net/t1"), (1.0, "robot-a", "net/t2"), (1.0, "robot-b", "net/t0"),
+        ])
+        self.assertEqual(steps[0], {"kind": "transition", "t": 0.5, "robotId": "robot-a", "behaviourId": "net",
+                                    "transitionId": "net/t0", "from": "net/p0", "to": "net/p1"})
+        self.assertEqual(self.recorder.transitions, 4)
+
+    def test_one_warning_names_the_steps_that_left_the_window_unread(self):
+        first = step_window([], fired_steps(0, 1))
+        behind = step_window(first, fired_steps(1, 40))
+        steps, output = self.record([(0.5, "robot-a", first), (9.0, "robot-a", behind)])
+        self.assertEqual(output.splitlines(), [
+            "[observe] warning: 8 behaviour steps of robot robot-a are not in the log, because the simulator fell "
+            "behind the brain"])
+        self.assertEqual([step["transitionId"] for step in steps], ["net/t0"] + ["net/t%d" % i for i in range(9, 41)])
 
 
 if __name__ == "__main__":

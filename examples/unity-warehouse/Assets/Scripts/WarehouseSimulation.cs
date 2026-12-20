@@ -9,7 +9,8 @@ namespace SpatialDsl.Warehouse
     /// <summary>
     /// Runs the warehouse: builds it from warehouse_layout.json, lets
     /// warehouse_brain.py drive the robots over OPC UA, and records the run in
-    /// the run recording format the twin loop and Studio's AR replay read.
+    /// the run recording format the twin loop and Studio's AR replay read, with
+    /// the behaviour steps the controller fired.
     ///
     /// Settings come from the Inspector, or, in a built player, from the same
     /// arguments the Isaac Sim bridge takes: -layout, -endpoint, -control-mode,
@@ -33,7 +34,7 @@ namespace SpatialDsl.Warehouse
         [Tooltip("Stop after this many simulated seconds; 0 runs until stopped")]
         public double MaxSeconds;
 
-        private readonly List<(RobotBody body, RobotStatusView status)> robots = new List<(RobotBody, RobotStatusView)>();
+        private readonly List<(RobotBody body, RobotStatusView status, string id)> robots = new List<(RobotBody, RobotStatusView, string)>();
         private List<SceneElement> elements;
         private IBrainLink brain;
         private RunRecorder recorder;
@@ -77,7 +78,7 @@ namespace SpatialDsl.Warehouse
                 body.Configure(ControlMode, element);
                 var status = placed.GetComponent<RobotStatusView>();
                 status.Initialise(element.Name, element.BatteryCapacity);
-                robots.Add((body, status));
+                robots.Add((body, status, element.Id));
             }
             if (Viewer != null)
             {
@@ -120,6 +121,7 @@ namespace SpatialDsl.Warehouse
             {
                 robots[index].body.Drive(commands[index], (float)StepSeconds);
                 robots[index].status.Show(commands[index]);
+                recorder?.BrainSteps(SimulatedSeconds, robots[index].id, commands[index].Steps);
             }
             step += 1;
             if (recorder != null && step % samplingSteps == 0)
@@ -145,7 +147,7 @@ namespace SpatialDsl.Warehouse
         {
             if (recorder != null)
             {
-                Debug.Log($"[unity] wrote {recorder.Samples} samples to {recorder.Path}");
+                Debug.Log($"[unity] wrote {recorder.Samples} samples and {recorder.Transitions} behaviour steps to {recorder.Path}");
                 recorder.Dispose();
                 recorder = null;
             }
