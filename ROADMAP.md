@@ -99,7 +99,8 @@ and a runnable simulation, from one web tool.
   with kinematic, dynamic rigid-body, and differential-drive bridge modes.
 - An external multi-agent "brain" (A* global planning plus local collision
   avoidance) that talks to the Isaac Sim bridge over OPC UA, mirroring the Visual
-  Components WarehouseMAS node layout (Location/Target/State/HasProduct/BatteryLevel).
+  Components WarehouseMAS node layout (Location/Target/State/HasProduct/BatteryLevel),
+  plus each robot's most recent behaviour steps (Steps).
 - Model-driven Visual Components controller, task, and product configuration
   using the same stable OPC UA node contract as the Isaac Sim target.
 - An end-to-end walkthrough for running the sample on an NVIDIA Brev cloud GPU.
@@ -153,7 +154,7 @@ and a runnable simulation, from one web tool.
 | Real robot runtime validation | The production AMR has joint mappings and a differential-drive articulation layer. | Validate its physical behavior in Isaac Sim on supported NVIDIA hardware. |
 | Isaac Sim QA loop | Verified runs on real hardware/cloud with screenshots, checksums, and version records. | Manual QA the team runs; not automatable here. |
 | Visual Components runtime parity | Generated JADE configuration now consumes Controller/Task/Product entities, shares the OPC UA contract, and applies the walkway rules. | Load it against a supported Visual Components/WarehouseMAS installation. |
-| Robot behaviour in every simulator | Isaac Sim and Unity runs carry no behaviour steps, because the brain's OPC UA connection does not carry the fired transitions. | Checking a fix needs a cloud GPU session. |
+| Robot behaviour in every simulator | The brain sends each robot's most recent behaviour steps over OPC UA (`Robot{n}/Steps`), and Isaac Sim and Unity runs record them. A Unity run shows the steps; no Isaac Sim run has recorded them yet. | Checking the Isaac Sim bridge needs a cloud GPU session (item 37). |
 | Task dispatch in Visual Components | The Visual Components script does not dispatch tasks itself. It passes the `DispatchPolicy` and the tasks to the JADE MAS in `Config.java`. | The robot brain dispatches tasks (PR #100). |
 | Tasks in the behaviour models | Tasks are not Petri net tokens, so the behaviour checks before a run do not include them. The `Status` attribute of a `Task` is not used. | |
 
@@ -308,8 +309,8 @@ December 9, 2026):
     placement stored apart from the diagram layout, with floor-plan views,
     examples and guides (PR #99). The paper wording is not done yet.
 37. **Isaac Sim check of the above.** Run the current `main` on a cloud GPU:
-    walkway rules, textures, and the articulation mode, which left the robots
-    still in the first run.
+    walkway rules, textures, the articulation mode (which left the robots
+    still in the first run), and the behaviour steps in the run log.
 
 ## Phase plans
 

@@ -138,6 +138,9 @@ against the controller's own clock, the stand-in 10 times in lockstep. This
 comparison was recorded before the robots gave way by priority. Now
 `Mobile Robot Resource #2` (`Priority` 2) gives way to `Mobile Robot Resource`,
 and in the stand-in's `clean` run the robots travel 71.4 m and 69.2 m.
+A Unity run also records the behaviour steps of each robot. In a 60-second
+kinematic Unity run, each robot fires `Picked up` at about 36 s, as in the
+stand-in's `clean` run.
 
 The log records the fingerprint of the generated bundle it ran against; the
 script refuses a log recorded against a different generation of the model and

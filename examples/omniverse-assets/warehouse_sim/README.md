@@ -43,11 +43,22 @@ Namespace `urn:warehouse:mas`. Robots are `Robot1..RobotN` (the WarehouseMAS
 | `Robot{n}/State` | String | brain | the behaviour place or state that holds the robot; by default `to_pickup` / `to_dropoff` / `to_charge` / `charging` |
 | `Robot{n}/HasProduct` | Boolean | brain | true from a `Pick` action to the next `Drop` action |
 | `Robot{n}/BatteryLevel` | Double | brain | battery percent; drains while moving |
+| `Robot{n}/Steps` | String[] | brain | the robot's most recent behaviour steps, oldest first, at most 32 |
 
 This is the same state-out / command-in split the Visual Components connectivity
 config uses (SimulationToServer / ServerToSimulation variable groups), and the
 same `Robot{n}/Location`, `/Target`, `/State`, `/HasProduct`, and
-`/BatteryLevel` node names.
+`/BatteryLevel` node names. `Robot{n}/Steps` is not in the Visual Components
+configuration.
+
+Each entry of `Robot{n}/Steps` is a JSON object string, for example
+`{"behaviourId":"default","from":"default/to_pickup","seq":1,"to":"default/to_dropoff","transitionId":"default/picked-up"}`.
+`seq` counts the robot's steps from 1 since the brain started. The other
+fields are the model element IDs of the step (see [Robot behaviour](#robot-behaviour)).
+The brain updates the node at each control step in which the robot fires a
+transition. A simulator that reads the node less often than the brain updates
+it still gets every step, unless the robot fires more than 32 steps between two
+reads.
 
 ## Layered scene and robot control modes
 
@@ -121,9 +132,10 @@ The brain runs the nets as follows:
   first one in model order that can fire.
 - The brain records each fired transition in `WarehouseMAS.fired`: the time,
   and the model element IDs of the robot, the behaviour, the transition, and
-  the places (or states) the robot leaves and enters. The stand-in writes each
-  of them to its observation log as a transition record (see
-  [Recording a run](#recording-a-run)).
+  the places (or states) the robot leaves and enters. It also sends each
+  robot's most recent steps in `Robot{n}/Steps`. The stand-in, the Isaac Sim
+  bridge and the Unity sample write each step to the observation log as a
+  transition record (see [Recording a run](#recording-a-run)).
 
 | Guard | True when |
 | --- | --- |
@@ -277,12 +289,16 @@ per sample (`t`, `elementId`, `prim`, `x`, `y`, `z` in metres, `yaw` in
 degrees). `observe.py` documents the format.
 
 A record with a `kind` is not a pose, and readers skip each kind they do not
-use. The stand-in writes a record of kind `transition` for each behaviour step
-that the brain fires: `t`, `robotId`, `behaviourId`, `transitionId`, and the
-places `from` and `to`, all model element IDs. Logs without these records load
-as before. The Isaac Sim bridge and the Unity sample do not write transition
-records: the brain runs in its own process, and its OPC UA nodes do not carry
-the fired transitions.
+use. The log has a record of kind `transition` for each behaviour step that the
+brain fires: `t`, `robotId`, `behaviourId`, `transitionId`, and the places
+`from` and `to`, all model element IDs. Logs without these records load as
+before. The stand-in takes the steps from the brain directly. The Isaac Sim
+bridge and the Unity sample read each robot's `Robot{n}/Steps` after each
+exchange with the brain, and write each step with a `seq` that they have not
+written yet. The time `t` of such a step is the simulator's own simulated time
+at that read, on the same clock as the poses. If steps left the window before
+the simulator read them, because the simulator fell behind the brain, the
+simulator prints one warning with the number of lost steps.
 
 `run_standin_sim.py` writes the same log without Isaac Sim, a GPU, or OPC UA:
 the brain drives the robots kinematically, everything else stays at its
@@ -297,8 +313,11 @@ lifted back onto the model and checked against its spatial rules.
 Pure-Python, no Isaac Sim or OPC UA needed:
 
 ```bash
-python3 -m unittest test_nav test_brain test_dispatch test_runtime_modes test_layout test_observe
+python3 -m unittest test_nav test_brain test_dispatch test_runtime_modes test_layout test_observe test_opcua
 ```
+
+`test_opcua` needs `asyncua` and is skipped without it. With the benchmark
+tools set up, run it with `../../../benchmarks/.venv/bin/python -m unittest test_opcua`.
 
 - `test_nav.py`: A* routes around obstacles / returns None when walled off;
   paths keep to drivable areas, rotated ones included; robots (head-on and a
@@ -309,7 +328,9 @@ python3 -m unittest test_nav test_brain test_dispatch test_runtime_modes test_la
   ferry tasks and keep clearance, exercising the exact contract OPC UA carries;
   robots stay on the walkways and keep their directions and speed limits, a
   goal off every walkway, an unknown direction and a trip with no route are
-  named, and each robot uses the speed and safe distance of the model.
+  named, and each robot uses the speed and safe distance of the model; the
+  `Robot{n}/Steps` window counts each robot's steps and keeps the last 32,
+  oldest first.
 - `test_dispatch.py`: each dispatch policy, tasks assigned to one robot or
   limited to the controlled robots, a robot that waits for a free task, the
   messages for a controller or task the brain cannot use, and a robot with a
@@ -322,8 +343,13 @@ python3 -m unittest test_nav test_brain test_dispatch test_runtime_modes test_la
   elevations, and separation from the ground obstacle set.
 - `test_observe.py`: the observation log format, the stand-in (only robots
   move; a disturbance displaces its element from its time on; each behaviour
-  step becomes a transition record that pose readers skip), and reading the
-  stamp, pose, and authoring layer from a USD stage (skipped without pxr).
+  step becomes a transition record that pose readers skip), the steps a
+  simulator reads from `Robot{n}/Steps` (each new step written once, one
+  warning for lost steps), and reading the stamp, pose, and authoring layer
+  from a USD stage (skipped without pxr).
+- `test_opcua.py`: the brain's OPC UA server on a free local port, with a
+  client that exchanges with it as the Isaac Sim bridge does; the client moves
+  the robots and records the steps the brain fires.
 
 ## Other simulators
 
