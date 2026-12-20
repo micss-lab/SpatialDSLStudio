@@ -20,6 +20,8 @@ namespace SpatialDsl.Warehouse.Tests
         private readonly Func<RobotPose, RobotCommand> decide;
         public int Exchanges;
         public bool Disposed;
+        /// <summary>Optional: each robot's Steps window, from the exchange number (1 for the first) and the robot's index.</summary>
+        public Func<int, int, BehaviourStep[]> Steps;
 
         public FixedTargetBrain(Func<RobotPose, RobotCommand> decide)
         {
@@ -38,7 +40,12 @@ namespace SpatialDsl.Warehouse.Tests
         public RobotCommand[] Exchange(RobotPose[] poses)
         {
             Exchanges += 1;
-            return poses.Select(decide).ToArray();
+            return poses.Select((pose, robot) =>
+            {
+                var command = decide(pose);
+                command.Steps = Steps?.Invoke(Exchanges, robot);
+                return command;
+            }).ToArray();
         }
 
         public void Dispose() => Disposed = true;
