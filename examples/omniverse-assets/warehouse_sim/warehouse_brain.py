@@ -9,6 +9,13 @@ the WarehouseMAS node layout:
   ns=<idx>;s=Robot{n}/State         String     the behaviour place (state) that holds the robot
   ns=<idx>;s=Robot{n}/HasProduct    Boolean    carrying a product (brain writes)
   ns=<idx>;s=Robot{n}/BatteryLevel  Double     percent 0..capacity (brain writes)
+  ns=<idx>;s=Robot{n}/Steps         String[]   the robot's last fired behaviour steps (brain writes)
+
+Steps holds at most 32 entries, oldest first. Each entry is a compact JSON
+object string: `seq` counts the robot's steps from 1 since the brain started,
+and `behaviourId`, `transitionId`, `from` and `to` are the model element IDs of
+WarehouseMAS.fired. A simulator writes each entry with a `seq` that it has not
+written yet as a transition record (see observe.py).
 
 The brain hosts the OPC UA server (as WarehouseMAS does); the simulator is the
 client. Global planning and collision avoidance live in nav.py, and the robot
@@ -22,8 +29,10 @@ logic (WarehouseMAS) has no OPC UA dependency and is unit-tested standalone.
 """
 
 import argparse
+import json
 import math
 import os
+import threading
 import time
 
 import nav
@@ -40,6 +49,7 @@ RESUME_FRACTION = 0.95      # leave the charger once battery reaches this fracti
 DEFAULT_PRIORITY = 999.0
 DEFAULT_COLLISION_THRESHOLD = 2.8
 DEFAULT_AVOIDANCE_OFFSET = 1.5
+STEP_WINDOW = 32
 
 
 def check_on_walkways(layout, walkways):
@@ -334,8 +344,21 @@ class WarehouseMAS:
         return result
 
 
-def serve(mas, endpoint, hz):
-    """Host the OPC UA server and run the control loop. Requires asyncua."""
+def step_window(window, steps, size=STEP_WINDOW):
+    """The Robot{n}/Steps value after the robot fires `steps` (records of WarehouseMAS.fired), oldest first.
+
+    `window` is the value before them. It keeps the last `size` entries: a simulator that reads it less
+    often than the brain ticks still gets the steps in between.
+    """
+    last = json.loads(window[-1])["seq"] if window else 0
+    added = [json.dumps({"seq": last + index, "behaviourId": step["behaviour"], "transitionId": step["transition"],
+                         "from": step["from"], "to": step["to"]}, sort_keys=True, separators=(",", ":"))
+             for index, step in enumerate(steps, 1)]
+    return (window + added)[-size:]
+
+
+def serve(mas, endpoint, hz, stop=None):
+    """Host the OPC UA server and run the control loop until `stop` is set or Ctrl+C. Requires asyncua."""
     from asyncua.sync import Server
     from asyncua import ua
 
@@ -346,7 +369,7 @@ def serve(mas, endpoint, hz):
     objects = server.nodes.objects
 
     opc = mas.opc_names()
-    loc, tgt, state, product, battery = {}, {}, {}, {}, {}
+    loc, tgt, state, product, battery, steps = {}, {}, {}, {}, {}, {}
     for robot in mas.robots:
         rid = opc[robot.name]
         loc[robot.name] = objects.add_variable(
@@ -364,18 +387,24 @@ def serve(mas, endpoint, hz):
         battery[robot.name] = objects.add_variable(
             ua.NodeId("%s/BatteryLevel" % rid, idx), "%s/BatteryLevel" % rid,
             mas.cap[robot.name], ua.VariantType.Double)
+        steps[robot.name] = objects.add_variable(
+            ua.NodeId("%s/Steps" % rid, idx), "%s/Steps" % rid, [], ua.VariantType.String)
 
     server.start()
     print("[brain] WarehouseMAS OPC UA server on %s (ns=%d, urn:warehouse:mas)" % (endpoint, idx))
     period = 1.0 / hz
+    stop = stop or threading.Event()
+    windows = {robot.name: [] for robot in mas.robots}
+    written = 0
     try:
-        while True:
+        while not stop.is_set():
             reported = {}
             for robot in mas.robots:
                 value = loc[robot.name].get_value()
                 if value and len(value) >= 3:
                     reported[robot.name] = (float(value[0]), float(value[1]), float(value[2]))
             outputs = mas.update(reported)
+            fired, written = mas.fired[written:], len(mas.fired)
             for robot in mas.robots:
                 out = outputs[robot.name]
                 tx, ty, speed = out["target"]
@@ -383,6 +412,10 @@ def serve(mas, endpoint, hz):
                 state[robot.name].set_value(out["state"])
                 product[robot.name].set_value(bool(out["has_product"]))
                 battery[robot.name].set_value(float(out["battery"]), ua.VariantType.Double)
+                own = [step for step in fired if step["robot"] == robot.name]
+                if own:
+                    windows[robot.name] = step_window(windows[robot.name], own)
+                    steps[robot.name].set_value(windows[robot.name], ua.VariantType.String)
             time.sleep(period)
     except KeyboardInterrupt:
         pass

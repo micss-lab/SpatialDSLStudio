@@ -6,8 +6,8 @@ back, so a pose observed in the simulator can be attributed to a model element
 without matching names or paths.
 
 The observation log is JSON Lines and simulator-neutral: the Isaac Sim bridge
-(run_warehouse_sim.py --observe-out) and the stand-in (run_standin_sim.py)
-write the same records.
+(run_warehouse_sim.py --observe-out), the stand-in (run_standin_sim.py) and the
+Unity sample (examples/unity-warehouse) write the same records.
 
   line 1   {"schema": "spatialdsl.observations/1", "source": ..., "units": ...,
             "bundleFingerprint": ..., "bundleFiles": {...}, "scene": ...,
@@ -21,7 +21,10 @@ A record with a `kind` is not a pose. Readers skip each kind they do not use,
 so a log with transition records still loads in a reader that knows only poses.
 A transition record names the model elements of a behaviour step that the robot
 brain fired: the robot, its behaviour, the transition, and the places (or
-states) the robot leaves and enters.
+states) the robot leaves and enters. The stand-in takes the steps from the
+brain directly. A simulator that talks to the brain over OPC UA reads them from
+each robot's `Robot{n}/Steps` window (see warehouse_brain.py) and records them
+with ObservationRecorder.brain_steps, at its own simulated time.
 
 `bundleFiles` maps each generated file the run used (the layout JSON, the root
 scene layer, and its sublayers) to its SHA-256; `bundleFingerprint` hashes that
@@ -87,6 +90,8 @@ class ObservationRecorder:
     def __init__(self, path, *, source, bundle=None, scene=None, controlled=()):
         self.path = path
         self.samples = 0
+        self.transitions = 0
+        self._last_seq = {}
         self._handle = open(path, "w", encoding="utf-8")
         self._write({
             "schema": SCHEMA,
@@ -112,6 +117,24 @@ class ObservationRecorder:
         """One behaviour step: the robot's token moves from the place `source` to `target`."""
         self._write({"kind": TRANSITION, "t": round(float(t), 6), "robotId": robot_id, "behaviourId": behaviour_id,
                      "transitionId": transition_id, "from": source, "to": target})
+        self.transitions += 1
+
+    def brain_steps(self, t, robot_id, window):
+        """Write each step of a robot's `Robot{n}/Steps` window that this log does not have yet.
+
+        `window` holds the JSON object strings of the brain's node, oldest first. A step is new if its
+        `seq` is above the last one written for the robot. If the first new step does not follow that
+        one, the window dropped steps before the simulator read it, and one warning says so.
+        """
+        last = self._last_seq.get(robot_id, 0)
+        steps = [step for step in (json.loads(entry) for entry in window or ()) if step["seq"] > last]
+        if steps and steps[0]["seq"] > last + 1:
+            print("[observe] warning: %d behaviour steps of robot %s are not in the log, because the simulator "
+                  "fell behind the brain" % (steps[0]["seq"] - last - 1, robot_id))
+        for step in steps:
+            self.transition(t, robot_id=robot_id, behaviour_id=step["behaviourId"], transition_id=step["transitionId"],
+                            source=step["from"], target=step["to"])
+            self._last_seq[robot_id] = step["seq"]
 
     def close(self):
         self._handle.close()

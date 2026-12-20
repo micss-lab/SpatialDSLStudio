@@ -4,6 +4,8 @@ This is the simulator side of the MAS architecture: it builds the USD scene with
 physics and drives the robots, but contains NO planning logic. Each frame it
 reads each robot's Target from the brain (OPC UA) and writes back the robot's
 Location, mirroring how Visual Components exchanges variables with WarehouseMAS.
+With --observe-out it also reads each robot's Steps and records the new
+behaviour steps in the observation log.
 
 Run the brain first (separate process / terminal):
   python3 warehouse_brain.py --layout warehouse_layout.json
@@ -416,10 +418,11 @@ def main():
     mode_label = "articulation" if args.articulation else args.control_mode
     print("[sim] connected to brain at %s (control=%s)" % (args.endpoint, mode_label))
     idx = client.get_namespace_index(NAMESPACE)
-    loc_nodes, tgt_nodes = {}, {}
+    loc_nodes, tgt_nodes, step_nodes = {}, {}, {}
     for r in robots:
         loc_nodes[r["name"]] = client.get_node(ua.NodeId(r["opc"] + "/Location", idx))
         tgt_nodes[r["name"]] = client.get_node(ua.NodeId(r["opc"] + "/Target", idx))
+        step_nodes[r["name"]] = client.get_node(ua.NodeId(r["opc"] + "/Steps", idx))
         loc_nodes[r["name"]].set_value(ua.DataValue(ua.Variant([r["x"], r["y"], r["heading"]], ua.VariantType.Double)))
 
     dt = 1.0 / SIM_HZ
@@ -505,6 +508,8 @@ def main():
                     r["rz_attr"].Set(float(r["heading"]))
                 loc_nodes[r["name"]].set_value(
                     ua.DataValue(ua.Variant([r["x"], r["y"], r["heading"]], ua.VariantType.Double)))
+                if recorder:
+                    recorder.brain_steps(sim_time, r["id"], step_nodes[r["name"]].get_value())
             simulation_app.update()
             sim_time += dt
             if args.realtime:
@@ -517,7 +522,8 @@ def main():
     finally:
         if recorder:
             recorder.close()
-            print("[sim] wrote %d observation samples to %s" % (recorder.samples, recorder.path))
+            print("[sim] wrote %d observation samples and %d behaviour steps to %s"
+                  % (recorder.samples, recorder.transitions, recorder.path))
         if args.save_runtime_layer:
             runtime_path = os.path.abspath(os.path.expanduser(args.save_runtime_layer))
             stage.GetSessionLayer().Export(runtime_path)

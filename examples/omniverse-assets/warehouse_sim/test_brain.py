@@ -6,11 +6,12 @@ the new poses back. This exercises the exact state-out / command-in contract the
 OPC UA transport carries, minus the wire.
 """
 
+import json
 import math
 import unittest
 
 from nav import in_area
-from warehouse_brain import WarehouseMAS
+from warehouse_brain import WarehouseMAS, step_window
 
 
 def make_layout(battery=None, chargers=True):
@@ -257,6 +258,37 @@ class ModelSettingsTests(unittest.TestCase):
         mas = WarehouseMAS(layout)
         self.assertEqual((mas.robots[0].max_speed, mas.robots[0].safe_distance), (0.8, 2.5))
         self.assertEqual((mas.robots[1].max_speed, mas.robots[1].safe_distance), (1.4, 0.0))
+
+
+def fired_steps(first, count):
+    """Records as WarehouseMAS.fired holds them, for one robot."""
+    return [{"t": 0.1 * index, "robot": "Robot A", "robotId": "robot-a", "behaviour": "net",
+             "transition": "net/t%d" % index, "from": "net/p%d" % index, "to": "net/p%d" % (index + 1)}
+            for index in range(first, first + count)]
+
+
+class StepWindowTests(unittest.TestCase):
+    def test_entries_count_the_robot_steps_from_one(self):
+        window = step_window([], fired_steps(0, 2))
+        window = step_window(window, fired_steps(2, 1))
+        self.assertEqual([json.loads(entry) for entry in window], [
+            {"seq": 1, "behaviourId": "net", "transitionId": "net/t0", "from": "net/p0", "to": "net/p1"},
+            {"seq": 2, "behaviourId": "net", "transitionId": "net/t1", "from": "net/p1", "to": "net/p2"},
+            {"seq": 3, "behaviourId": "net", "transitionId": "net/t2", "from": "net/p2", "to": "net/p3"},
+        ])
+        self.assertNotIn(" ", window[0])
+
+    def test_the_window_keeps_the_last_32_steps_oldest_first(self):
+        window = []
+        for first in range(0, 40, 5):
+            window = step_window(window, fired_steps(first, 5))
+        entries = [json.loads(entry) for entry in window]
+        self.assertEqual([entry["seq"] for entry in entries], list(range(9, 41)))
+        self.assertEqual((entries[0]["transitionId"], entries[-1]["transitionId"]), ("net/t8", "net/t39"))
+
+    def test_no_steps_leave_the_window_as_it_was(self):
+        window = step_window([], fired_steps(0, 1))
+        self.assertEqual(step_window(window, []), window)
 
 
 if __name__ == "__main__":
