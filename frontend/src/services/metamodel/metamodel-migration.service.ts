@@ -39,8 +39,9 @@ export function migrateMetamodels(metamodels: Metamodel[], corePackage: EPackage
       metamodel.constraints = [];
     }
 
-    // Update metaclasses
+    // Update metaclasses. Library classes are read-only and complete.
     metamodel.classes.forEach(cls => {
+      if (cls.importedFrom) return;
       if (!cls.eClass) {
         const eClassClass = corePackage.classes.find(c => c.name === 'EClass');
         if (eClassClass) {
