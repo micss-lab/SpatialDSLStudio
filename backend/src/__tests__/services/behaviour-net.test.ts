@@ -2,26 +2,30 @@ import fs from 'fs';
 import path from 'path';
 import {
   BehaviourElement,
+  ModelElementLike,
   behaviourElements,
+  behaviourLanguage,
   behaviourNet,
+  ownerBehaviours,
   parseActions,
-  robotBehaviours,
 } from '../../../../shared/behaviour/behaviour-net';
+import { withImports } from '../../../../shared/libraries';
 import { CodeGenerationTemplate, Metamodel, Model } from '../../../../shared/types';
 import { codeGenerationEngine } from '../../services/pipeline/code-generation.engine';
 
 // Example files are read at run time: the backend image has no frontend/ or examples/ folder.
 const root = path.resolve(__dirname, '../../../..');
 const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(root, relativePath), 'utf8'));
-const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
+const metamodel = withImports(readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel);
 const model = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
-const classNames = Object.fromEntries(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
-const starter = behaviourElements(model.elements, classNames);
+const language = behaviourLanguage(metamodel);
+const starter = behaviourElements(model.elements, language);
 const named = (name: string, elements: BehaviourElement[] = starter) => elements.find(element => element.name === name)!;
 const robots = starter.filter(element => element.className === 'MobileRobot');
 
-const element = (id: string, className: string, attributes: Record<string, unknown> = {}, references: Record<string, unknown> = {}): BehaviourElement => (
-  { id, name: String(attributes.name ?? id), className, attributes, references }
+const classId = (className: string) => metamodel.classes.find(metaClass => metaClass.name === className)!.id;
+const element = (id: string, className: string, style: Record<string, unknown> = {}, references: Record<string, unknown> = {}): ModelElementLike => (
+  { id, modelElementId: classId(className), style, references }
 );
 
 describe('behaviour nets', () => {
@@ -49,7 +53,7 @@ describe('behaviour nets', () => {
     expect(net.arcs).toHaveLength(12);
   });
 
-  it('keeps the places, tokens, capacities, destinations and arc IDs of a Petri net', () => {
+  it('keeps the places, tokens, capacities, parameters and arc IDs of a Petri net', () => {
     const net = behaviourNet(named('Shared charger'), starter);
     const chargerFree = net.places.find(place => place.name === 'Charger free')!;
     const claim = net.transitions.find(transition => transition.name === 'Claim the charger on the way to a pickup')!;
@@ -57,40 +61,51 @@ describe('behaviour nets', () => {
     expect(net.source).toBe('PetriNet');
     expect(net.places.filter(place => place.robotStart).map(place => place.name)).toEqual(['To pickup']);
     expect(chargerFree).toEqual({
-      id: named('Charger free').id, name: 'Charger free', robotStart: false, initialTokens: 1, capacity: 1, charger: named('Idle Location').id,
+      id: named('Charger free').id,
+      name: 'Charger free',
+      robotStart: false,
+      initialTokens: 1,
+      capacity: 1,
+      params: { charger: named('Idle Location').id },
     });
-    expect(claim).toEqual(expect.objectContaining({ guard: 'BatteryLow', actions: ['GoToCharger'], charger: named('Idle Location').id }));
+    expect(claim).toEqual(expect.objectContaining({
+      guard: 'BatteryLow', actions: ['GoToCharger'], params: { charger: named('Idle Location').id },
+    }));
     expect(net.arcs).toHaveLength(15);
     expect(net.arcs[5]).toEqual({ id: named('Arc 6').id, from: chargerFree.id, to: claim.id, weight: 1 });
   });
 
   it('keeps guard and action words outside the vocabulary, so the brain can name them', () => {
-    const elements = [
+    const elements = behaviourElements([
       element('sm', 'StateMachine', {}, { states: ['s'], transitions: ['t'] }),
       element('s', 'State', { Initial: true }),
-      element('t', 'StateTransition', { Guard: ' Sometimes ', Action: 'Pick,, Fly ' }, { source: 's', target: 's' }),
-    ];
+      element('t', 'RobotTransition', { Guard: ' Sometimes ', Action: 'Pick,, Fly ' }, { source: 's', target: 's' }),
+    ], language);
 
     expect(parseActions(' GoToPickup ,Wait,')).toEqual(['GoToPickup', 'Wait']);
     expect(behaviourNet(elements[0], elements).transitions).toEqual([{ id: 't', name: 't', guard: 'Sometimes', actions: ['Pick', 'Fly'] }]);
   });
 
   it('gives each robot its own behaviour, otherwise the default, in any element order', () => {
-    const elements = [
+    const elements = behaviourElements([
       element('robot-a', 'MobileRobot'),
-      element('robot-b', 'MobileRobot', {}, { petriNet: 'net' }),
-      element('robot-c', 'MobileRobot', {}, { stateMachine: 'missing' }),
-      element('net', 'PetriNet', { DefaultForMobileRobots: false }, { places: ['p'] }),
+      element('robot-b', 'MobileRobot', {}, { behaviour: 'net' }),
+      element('robot-c', 'MobileRobot', {}, { behaviour: 'missing' }),
+      element('net', 'PetriNet', { Default: false }, { places: ['p', 'q'] }),
       element('p', 'Place', { Initial: true, Capacity: '' }),
-      element('sm', 'StateMachine', { DefaultForMobileRobots: true }),
-    ];
-    const result = robotBehaviours(elements);
+      element('q', 'WarehousePlace', { Capacity: 2 }),
+      element('sm', 'StateMachine', { Default: true }),
+    ], language);
+    const result = ownerBehaviours(elements);
 
-    expect(result.netIdByRobot).toEqual({ 'robot-a': 'sm', 'robot-b': 'net', 'robot-c': 'sm' });
+    expect(result.netIdByOwner).toEqual({ 'robot-a': 'sm', 'robot-b': 'net', 'robot-c': 'sm' });
     expect(result.nets.map(net => net.id)).toEqual(['net', 'sm']);
-    expect(result.nets[0].places).toEqual([{ id: 'p', name: 'p', robotStart: true, initialTokens: 0, capacity: null }]);
-    expect(robotBehaviours([...elements].reverse())).toEqual(result);
-    expect(robotBehaviours(elements.filter(item => item.id !== 'sm')).netIdByRobot).toEqual({ 'robot-b': 'net' });
+    expect(result.nets[0].places).toEqual([
+      { id: 'p', name: 'p', robotStart: true, initialTokens: 0, capacity: null },
+      { id: 'q', name: 'q', robotStart: false, initialTokens: 0, capacity: 2 },
+    ]);
+    expect(ownerBehaviours([...elements].reverse())).toEqual(result);
+    expect(ownerBehaviours(elements.filter(item => item.id !== 'sm')).netIdByOwner).toEqual({ 'robot-b': 'net' });
   });
 
   it('matches the nets that the robot brain tests run', () => {
@@ -118,7 +133,7 @@ describe('robot behaviour in the generated warehouse layout', () => {
 
   it("lets a robot's own behaviour override the default", async () => {
     const copy = JSON.parse(JSON.stringify(model)) as Model;
-    copy.elements.find(item => item.id === robots[1].id)!.references.petriNet = named('Shared charger').id;
+    copy.elements.find(item => item.id === robots[1].id)!.references.behaviour = named('Shared charger').id;
     const layout = await layoutOf(copy);
     const behaviourOf = (robotId: string) => layout.robots.find((robot: any) => robot.id === robotId).behaviour;
 

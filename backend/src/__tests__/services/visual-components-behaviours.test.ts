@@ -2,14 +2,15 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { behaviourElements, robotBehaviours } from '../../../../shared/behaviour/behaviour-net';
+import { behaviourElements, behaviourLanguage, ownerBehaviours } from '../../../../shared/behaviour/behaviour-net';
+import { withImports } from '../../../../shared/libraries';
 import { CodeGenerationProject, Metamodel, Model } from '../../../../shared/types';
 import { codeGenerationEngine } from '../../services/pipeline/code-generation.engine';
 
 // Example files are read at run time: the backend image has no frontend/ or examples/ folder.
 const root = path.resolve(__dirname, '../../../..');
 const read = <T>(filename: string): T => JSON.parse(fs.readFileSync(path.join(root, filename), 'utf8'));
-const metamodel = read<Metamodel>('frontend/src/examples/data/smart-warehouse-metamodel.json');
+const metamodel = withImports(read<Metamodel>('frontend/src/examples/data/smart-warehouse-metamodel.json'));
 const project = read<CodeGenerationProject>('examples/codegen-projects/smart-warehouse-visual-components-project.json');
 const JAVA_FILES = ['RobotBehaviours.java', 'BehaviourActions.java', 'RobotBehaviourAgent.java'];
 const SHARED_CHARGER = '20000000-0000-4000-8000-000000000220';
@@ -18,7 +19,7 @@ const starterModel = (): Model => read<Model>('frontend/src/examples/data/smart-
 const robotClassId = metamodel.classes.find(metaClass => metaClass.name === 'MobileRobot')!.id;
 const withSharedCharger = (model: Model): Model => {
   model.elements.filter(element => element.modelElementId === robotClassId)
-    .forEach(element => { element.references = { ...element.references, petriNet: SHARED_CHARGER }; });
+    .forEach(element => { element.references = { ...element.references, behaviour: SHARED_CHARGER }; });
   return model;
 };
 const generate = async (model: Model) => Object.fromEntries(
@@ -179,8 +180,7 @@ describe('robot behaviours in the Visual Components configuration', () => {
     }
     const sharedModel = withSharedCharger(starterModel());
     const java = runJava(await generate(sharedModel), steps).map(line => line.split(' ')[0]);
-    const classNames = Object.fromEntries(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
-    const nets = robotBehaviours(behaviourElements(sharedModel.elements, classNames));
+    const nets = ownerBehaviours(behaviourElements(sharedModel.elements, behaviourLanguage(metamodel)));
     const brain = execFileSync('python3', ['-c', `
 import json
 import sys
