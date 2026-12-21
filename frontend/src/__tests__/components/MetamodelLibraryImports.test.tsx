@@ -124,21 +124,23 @@ describe('metamodel imports in the editor', () => {
     expect(screen.getByText('Hide unused classes')).toBeInTheDocument();
 
     fireEvent.click(await classButton('StateMachine'));
-    const properties = within(screen.getByText(/Library class, read-only/).closest('[role="tabpanel"]') as HTMLElement);
+    // Role queries on the whole editor take hundreds of milliseconds each, so they look only in the properties panel.
+    const panel = screen.getByText(/Library class, read-only/).closest('[role="tabpanel"]') as HTMLElement;
+    const properties = within(panel);
     expect(properties.getByText('Behaviour v1')).toBeInTheDocument();
     expect(properties.getByText('states')).toBeInTheDocument();
     expect(properties.getByText('contains State')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /delete class/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^add$/i })).not.toBeInTheDocument();
+    expect(properties.queryByRole('button', { name: /delete class/i })).not.toBeInTheDocument();
+    expect(properties.queryByRole('button', { name: /^add$/i })).not.toBeInTheDocument();
 
     // An own class keeps its editing controls.
     fireEvent.click(await classButton('Lamp'));
-    expect(screen.getByRole('button', { name: /delete class/i })).toBeEnabled();
+    expect(within(panel).getByRole('button', { name: /delete class/i })).toBeEnabled();
   });
 
   it('refuses a reference that starts at a library class', async () => {
     renderEditor(homeMetamodel([lampClass([OWNER_ID])], [BEHAVIOUR]));
-    fireEvent.click(screen.getByRole('button', { name: /add reference/i }));
+    fireEvent.click(screen.getByText(/^add reference$/i));
     fireEvent.click(await classButton('BehaviourOwner'));
     expect(await screen.findByText(/BehaviourOwner comes from the library Behaviour v1, which is read-only/)).toBeInTheDocument();
   });
