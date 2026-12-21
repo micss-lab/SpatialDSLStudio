@@ -122,7 +122,7 @@ describe('Smart Warehouse codegen end-to-end (import -> generate -> zip)', () =>
     codegenProjectCrudService.clearProjects();
   });
 
-  it('imports the Visual Components project with all 8 templates', () => {
+  it('imports the Visual Components project with all 11 templates', () => {
     const projectData = loadProjectJson('smart-warehouse-visual-components-project.json');
     let imported: CodeGenerationProject | undefined;
     expect(() => {
@@ -130,7 +130,7 @@ describe('Smart Warehouse codegen end-to-end (import -> generate -> zip)', () =>
     }).not.toThrow();
 
     expect(imported).toBeDefined();
-    expect(imported!.templates).toHaveLength(8);
+    expect(imported!.templates).toHaveLength(11);
   });
 
   it('imports the Omniverse project with its 6 templates', () => {
@@ -144,17 +144,20 @@ describe('Smart Warehouse codegen end-to-end (import -> generate -> zip)', () =>
     expect(imported!.templates).toHaveLength(6);
   });
 
-  it('generates all 8 Visual Components files with the expected filenames and no leftover mustache tags', () => {
+  it('generates all 11 Visual Components files with the expected filenames and no leftover mustache tags', () => {
     const projectData = loadProjectJson('smart-warehouse-visual-components-project.json') as {
       templates: { templateContent: string; outputPattern: string }[];
     };
     const imported = codegenProjectCrudService.importProject(projectData);
     const files = generateAllFiles(imported.templates);
 
-    expect(files).toHaveLength(8);
+    expect(files).toHaveLength(11);
     const filenames = files.map(f => f.filename);
     expect(filenames).toEqual(expect.arrayContaining([
       'Config.java',
+      'RobotBehaviours.java',
+      'BehaviourActions.java',
+      'RobotBehaviourAgent.java',
       'SimulationScript.py',
       'PathwayAreaLocation.json',
       'RobotLocation.json',

@@ -52,11 +52,17 @@ It uses the current model-based code generation context:
 
 ## What The Project Generates
 
-The importable project contains eight templates:
+The importable project contains eleven templates:
 
 - `SimulationScript.py`: Visual Components setup script.
 - `Config.java`: JADE/MAS configuration, including model-driven controller,
   task, and product records.
+- `RobotBehaviours.java`: the robot behaviours of the model as Java 8 code,
+  with no JADE dependency. See [Robot behaviours in Java](#robot-behaviours-in-java).
+- `BehaviourActions.java`: the `Guards` and `Actions` interfaces that a robot
+  implements for these behaviours.
+- `RobotBehaviourAgent.java`: a JADE agent that runs the behaviour of one
+  robot.
 - `PathwayAreaLocation.json`: pathway area placement, dimensions, directions
   and speed limits in millimetres per second.
 - `RobotLocation.json`: mobile robot placement, `Priority`,
@@ -81,13 +87,13 @@ same rule as the robot brain uses. Without a value, the script uses priority
 
 The Smart Warehouse model now also contains `InspectionDrone` elements. The
 Visual Components templates intentionally do not iterate that class, so their
-eight-file output remains unchanged; aerial control is outside this target.
+output does not change; aerial control is outside this target.
 
 The code generation UI supports `java`, `python`, `json`, `xml`, and `plaintext`
 template content types. The five location templates are tagged `json` and the
 connectivity template is tagged `xml`, so each template's content type now
-matches the file it produces. `MASConfig` stays `java` and `SimulationScript`
-stays `python`.
+matches the file it produces. `MASConfig` and the three behaviour templates
+are `java`, and `SimulationScript` stays `python`.
 
 The OPC UA template reads `OpcuaServerPort`, `NamespaceURI`, and `ApplicationURI`
 from the `WarehouseMAS` model element. The application URI is a model attribute
@@ -118,6 +124,46 @@ Robot{n}/BatteryLevel
 `OPCUAConfig.xml` maps it in the server-to-simulation group. Stable robot numbering
 comes from deterministic generation ordering, so controller/task references and
 OPC XML address the same agents.
+
+## Robot behaviours in Java
+
+The three behaviour files translate the state machines and Petri nets of the
+model into Java. They use the package `warehouse.mas`, like `Config.java`.
+
+- `RobotBehaviours.java` has one class for each behaviour that a robot uses,
+  named from the behaviour name, such as `DefaultRobotCycle`. The class holds
+  the net as data: the places (or states) with their start tokens and
+  capacity, the transitions with their guard, actions and links, and the arcs
+  with their weight. The model element IDs are string constants, such as
+  `DefaultRobotCycle.PICKED_UP`.
+- `new RobotBehaviours()` creates the nets and puts each robot in the start
+  place of its net. `robot(key)` finds a robot by its model element ID, its
+  name, or its OPC UA name such as `Robot1`.
+- `robot.step(guards, actions)` fires the first transition of the robot's
+  place, in model order, whose guard holds and whose places have the tokens and
+  the room. Then it calls the actions of the transition in order, and returns
+  the transition, or `null` when no transition can fire. This is the step rule
+  of the robot brain, so a step names the same IDs as the brain's run log.
+- Robots that use the same net share its shared tokens (places with
+  `InitialTokens` above 0), such as a free charger. Thus two robots on the
+  `Shared charger` net of the starter model never hold the charger at the same
+  time.
+- `BehaviourActions.java` has one `Guards` method for each guard word and one
+  `Actions` method for each action word that the model uses. A GoTo action
+  gets the ID and name of the element that the transition links, for example
+  `goToPickup(String conveyorId, String conveyorName)`, or two `null` values
+  when the transition has no link. The action word `Wait` becomes `doWait()`,
+  because Java objects already have a `wait()` method.
+- `RobotBehaviourAgent.java` is the only file that imports JADE. Give the
+  agent the robot's ID, name or OPC UA name as its local name, and the robot's
+  `Actions` and `Guards` as its two arguments. The agent fires at most one
+  transition every `UpdateInterval` of the `WarehouseController` that controls
+  the robot (500 ms if no controller controls it). The agents in one JVM share
+  the nets.
+
+The WarehouseMAS is not part of this repository. To run the modelled
+behaviours there, implement `Guards` and `Actions` over its robot state, and
+start one `RobotBehaviourAgent` for each robot.
 
 ## Import The Project
 

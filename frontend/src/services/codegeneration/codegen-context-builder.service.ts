@@ -10,6 +10,7 @@ import { modelService } from '../model';
 import { codegenInheritanceUtilsService } from './codegen-inheritance-utils.service';
 import { elementPlacement, isPlaced, placementLookup, resolvePlacement } from '../spatial';
 import { behaviourElements, robotBehaviours } from '../behaviour/behaviour-net';
+import { behaviourCode } from '../behaviour/behaviour-code';
 import { PlacementReadTracker } from './packaging/placement-reads';
 import {
   AssetBindings,
@@ -348,7 +349,8 @@ export class CodegenContextBuilderService {
       elementContext.generationIndex = index + 1;
     });
 
-    const behaviours = robotBehaviours(behaviourElements(elements, metaclassIdToName));
+    const behaviourInputs = behaviourElements(elements, metaclassIdToName);
+    const behaviours = robotBehaviours(behaviourInputs);
     Object.keys(behaviours.netIdByRobot).forEach(robotId => {
       if (elementContextById[robotId]) elementContextById[robotId].behaviourNetId = behaviours.netIdByRobot[robotId];
     });
@@ -389,6 +391,7 @@ export class CodegenContextBuilderService {
     context.placedElementsByClassName = placedElementsByClassName;
     context.assetManifest = plan.manifest;
     context.behaviourNets = behaviours.nets;
+    context.behaviourCode = behaviourCode(behaviours.nets, behaviourInputs, metamodel.classes);
     
     // Count elements by type (using IDs)
     context.countByClass = {};
