@@ -986,7 +986,7 @@ describe('SiriusInteropService Ecore set of a metamodel that imports a library',
   const STATE_MACHINE_ID = 'b0000000-0000-4000-8000-000000000003';
   const home: Metamodel = withImports({
     id: 'metamodel-1', name: 'Home', eClass: 'EPackage', uri: 'http://example.com/home', prefix: 'home', conformsTo: 'ecore',
-    enums: [{ id: 'enum-words', name: 'LampWords', literals: [{ name: 'on' }, { name: 'off' }] }],
+    enums: [{ id: 'enum-words', name: 'LampWords', eClass: 'EEnum', literals: [{ name: 'on' }, { name: 'off' }] }],
     imports: [{ library: 'spatialdsl.behaviour', version: 1, settings: { guardWords: 'enum-words' } }],
     classes: [{
       id: 'cls-lamp', name: 'Lamp', eClass: 'EClass', abstract: false, superTypes: [OWNER_ID], attributes: [],
@@ -1038,7 +1038,7 @@ describe('SiriusInteropService Ecore set of a metamodel that imports a library',
     expect(own).toContain('<eAnnotations source="spatialdsl/imports">');
     expect(own).toContain('<details key="spatialdsl.behaviour" value="{&quot;version&quot;:1,&quot;settings&quot;:{&quot;guardWords&quot;:&quot;LampWords&quot;}}"/>');
 
-    const libraryPackage = parse(library).documentElement;
+    const libraryPackage = parse(library).documentElement!;
     expect(libraryPackage.getAttribute('nsURI')).toBe('http://www.modeling-tool.com/libraries/behaviour/1');
     expect(libraryPackage.getAttribute('nsPrefix')).toBe('behaviour');
     expect(Array.from(libraryPackage.getElementsByTagName('eClassifiers')).map(node => node.getAttribute('name'))).toEqual([
