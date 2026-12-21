@@ -30,6 +30,7 @@ Warehouse metamodel ID:
 
 It uses the current model-based code generation context:
 
+- `elementsByClassName.WarehouseSystem`
 - `elementsByClassName.MobileRobot`
 - `elementsByClassName.Conveyor`
 - `elementsByClassName.OutputLocation`
@@ -39,8 +40,6 @@ It uses the current model-based code generation context:
 - `elementsByClassName.Task`
 - `elementsByClassName.Product`
 - `countByClassName.*`
-- `WarehouseModel.WarehouseMAS`
-- `WarehouseModel["Mobile Robot Resource"]`
 - 3D placement fields: `X`, `Y`, `Z`, `BaseElevationMm`, `RZ`, `Length`,
   `Width`, `Height`, for classes with placement 3D (see
   [Placement fields](code-generation.md#placement-fields))
@@ -96,7 +95,8 @@ matches the file it produces. `MASConfig` and the three behaviour templates
 are `java`, and `SimulationScript` stays `python`.
 
 The OPC UA template reads `OpcuaServerPort`, `NamespaceURI`, and `ApplicationURI`
-from the `WarehouseMAS` model element. The application URI is a model attribute
+from the `WarehouseSystem` element of the model (`WarehouseMAS` in the starter
+model). The application URI is a model attribute
 (`ApplicationURI`, defaulting to `urn:localhost:4840/WarehouseMAS`) rather than a
 hard-coded string. If your OPC UA server advertises a different application URI,
 edit `ApplicationURI` on the `WarehouseMAS` element in the model before
@@ -109,6 +109,34 @@ generated source contains stable names such as `Robot1`, `Conveyor`, and
 `Output Location` instead of opaque element UUIDs. Controller policy,
 update interval, controlled robots, and monitored conveyors are emitted the same
 way.
+
+`Config.java` reads `SERVER_NAME`, `SERVER_PORT`, `NAMESPACE_URI` and
+`UPDATE_INTERVAL` from the `WarehouseSystem` element too. It reads
+`INITIAL_BATTERY`, `LOW_BATTERY_THRESHOLD` and `CHARGE_RATE` from the first
+robot, `Robot1`. Studio finds these elements by their class, not by their name,
+so you can rename the model and its elements.
+
+If the model leaves a value unset, `Config.java` and `OPCUAConfig.xml` get the
+default of the attribute in the metamodel, and `Config.java` still compiles. A
+value is unset when its element is missing, or when the element has no value or
+an empty text. A port or an update interval of 0 also counts as unset, because
+0 is not a usable value for them. A battery value of 0 also counts as unset, as
+in the Omniverse configuration.
+
+| Attribute | Default |
+| --- | --- |
+| `WarehouseSystem.OpcuaServerPort` | `4840` |
+| `WarehouseSystem.NamespaceURI` | `urn:warehouse:mas` |
+| `WarehouseSystem.ApplicationURI` | `urn:localhost:4840/WarehouseMAS` |
+| `WarehouseSystem.UpdateInterval` | `1000` |
+| `MobileRobot.BatteryLevel` | `100` |
+| `MobileRobot.LowBatteryThreshold` | `20` |
+| `MobileRobot.ChargeRate` | `10` |
+| `WarehouseController.DispatchPolicy` | `nearest-first` |
+| `WarehouseController.UpdateInterval` | `500` |
+| `Task.Status` | `Pending` |
+| `Task.Priority` | `1` |
+| `Product.WeightKg` | `1` |
 
 The connectivity XML and Java constants share the Isaac Sim bridge contract:
 
