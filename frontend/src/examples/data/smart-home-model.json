@@ -3,7 +3,7 @@
   "name": "Example Home Devices",
   "metamodelId": "c1100000-0000-4000-8000-000000000100",
   "conformsTo": "c1100000-0000-4000-8000-000000000100",
-  "description": "Five rooms, one hub, and 12 devices at their mounting heights.",
+  "description": "Five rooms, one hub, and 13 devices at their mounting heights. The smart plugs follow the Plug logic state machine, and the two thermostats share one heating power token in the Heating budget Petri net.",
   "elements": [
     {
       "id": "c2200000-0000-4000-8000-000000000100",
@@ -32,7 +32,8 @@
           "c2200000-0000-4000-8000-00000000020a",
           "c2200000-0000-4000-8000-00000000020b",
           "c2200000-0000-4000-8000-00000000020c",
-          "c2200000-0000-4000-8000-00000000020d"
+          "c2200000-0000-4000-8000-00000000020d",
+          "c2200000-0000-4000-8000-00000000020e"
         ]
       }
     },
@@ -340,7 +341,8 @@
       },
       "references": {
         "room": "c2200000-0000-4000-8000-000000000102",
-        "hub": "c2200000-0000-4000-8000-000000000201"
+        "hub": "c2200000-0000-4000-8000-000000000201",
+        "behaviour": "c2200000-0000-4000-8000-000000000401"
       },
       "presentation": {
         "position2D": {
@@ -644,6 +646,358 @@
           "extentZMm": 80
         },
         "rotationZ": 135
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-00000000020e",
+      "modelElementId": "c1100000-0000-4000-8000-000000000107",
+      "style": {
+        "name": "TH-BED",
+        "deviceId": "TH-BED"
+      },
+      "references": {
+        "room": "c2200000-0000-4000-8000-000000000104",
+        "hub": "c2200000-0000-4000-8000-000000000201",
+        "behaviour": "c2200000-0000-4000-8000-000000000401"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 42,
+          "y": 355
+        },
+        "size2D": {
+          "width": 20,
+          "height": 20
+        }
+      },
+      "placement": {
+        "position": {
+          "x": -4980,
+          "y": -2000,
+          "z": 1500
+        },
+        "size": {
+          "extentXMm": 90,
+          "extentYMm": 30,
+          "extentZMm": 90
+        },
+        "rotationZ": 90
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000301",
+      "modelElementId": "b0000000-0000-4000-8000-000000000003",
+      "style": {
+        "name": "Plug logic",
+        "Default": true
+      },
+      "references": {
+        "states": [
+          "c2200000-0000-4000-8000-000000000311",
+          "c2200000-0000-4000-8000-000000000312"
+        ],
+        "transitions": [
+          "c2200000-0000-4000-8000-000000000321",
+          "c2200000-0000-4000-8000-000000000322"
+        ]
+      },
+      "presentation": {
+        "position2D": {
+          "x": 60,
+          "y": 560
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000311",
+      "modelElementId": "b0000000-0000-4000-8000-000000000004",
+      "style": {
+        "name": "Off",
+        "Initial": true
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 100,
+          "y": 175
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000312",
+      "modelElementId": "b0000000-0000-4000-8000-000000000004",
+      "style": {
+        "name": "On",
+        "Initial": false
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 500,
+          "y": 175
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000321",
+      "modelElementId": "c1100000-0000-4000-8000-00000000010a",
+      "style": {
+        "name": "Motion seen",
+        "Guard": "MotionDetected",
+        "Action": "TurnOn"
+      },
+      "references": {
+        "source": "c2200000-0000-4000-8000-000000000311",
+        "target": "c2200000-0000-4000-8000-000000000312",
+        "sensor": "c2200000-0000-4000-8000-00000000020a"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 328,
+          "y": 60
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000322",
+      "modelElementId": "c1100000-0000-4000-8000-00000000010a",
+      "style": {
+        "name": "No motion",
+        "Guard": "NoMotion",
+        "Action": "TurnOff"
+      },
+      "references": {
+        "source": "c2200000-0000-4000-8000-000000000312",
+        "target": "c2200000-0000-4000-8000-000000000311",
+        "sensor": "c2200000-0000-4000-8000-00000000020a"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 328,
+          "y": 300
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000401",
+      "modelElementId": "b0000000-0000-4000-8000-000000000006",
+      "style": {
+        "name": "Heating budget",
+        "Default": false
+      },
+      "references": {
+        "places": [
+          "c2200000-0000-4000-8000-000000000411",
+          "c2200000-0000-4000-8000-000000000412",
+          "c2200000-0000-4000-8000-000000000413"
+        ],
+        "transitions": [
+          "c2200000-0000-4000-8000-000000000421",
+          "c2200000-0000-4000-8000-000000000422"
+        ],
+        "arcs": [
+          "c2200000-0000-4000-8000-000000000431",
+          "c2200000-0000-4000-8000-000000000432",
+          "c2200000-0000-4000-8000-000000000433",
+          "c2200000-0000-4000-8000-000000000434",
+          "c2200000-0000-4000-8000-000000000435",
+          "c2200000-0000-4000-8000-000000000436"
+        ]
+      },
+      "presentation": {
+        "position2D": {
+          "x": 260,
+          "y": 560
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000411",
+      "modelElementId": "b0000000-0000-4000-8000-000000000007",
+      "style": {
+        "name": "Idle",
+        "Initial": true,
+        "InitialTokens": 0
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 100,
+          "y": 170
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000412",
+      "modelElementId": "b0000000-0000-4000-8000-000000000007",
+      "style": {
+        "name": "Heating",
+        "Initial": false,
+        "InitialTokens": 0
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 500,
+          "y": 170
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000413",
+      "modelElementId": "b0000000-0000-4000-8000-000000000007",
+      "style": {
+        "name": "Power free",
+        "Initial": false,
+        "InitialTokens": 1,
+        "Capacity": 1
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 300,
+          "y": 170
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000421",
+      "modelElementId": "c1100000-0000-4000-8000-00000000010b",
+      "style": {
+        "name": "Start heating",
+        "Guard": "TooCold",
+        "Action": "StartHeating"
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 324,
+          "y": 40
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000422",
+      "modelElementId": "c1100000-0000-4000-8000-00000000010b",
+      "style": {
+        "name": "Stop heating",
+        "Guard": "WarmEnough",
+        "Action": "StopHeating"
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 324,
+          "y": 310
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000431",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 1",
+        "Weight": 1
+      },
+      "references": {
+        "fromPlace": "c2200000-0000-4000-8000-000000000411",
+        "toTransition": "c2200000-0000-4000-8000-000000000421"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 225,
+          "y": 127
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000432",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 2",
+        "Weight": 1
+      },
+      "references": {
+        "fromPlace": "c2200000-0000-4000-8000-000000000413",
+        "toTransition": "c2200000-0000-4000-8000-000000000421"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 325,
+          "y": 127
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000433",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 3",
+        "Weight": 1
+      },
+      "references": {
+        "fromTransition": "c2200000-0000-4000-8000-000000000421",
+        "toPlace": "c2200000-0000-4000-8000-000000000412"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 425,
+          "y": 127
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000434",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 4",
+        "Weight": 1
+      },
+      "references": {
+        "fromPlace": "c2200000-0000-4000-8000-000000000412",
+        "toTransition": "c2200000-0000-4000-8000-000000000422"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 425,
+          "y": 263
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000435",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 5",
+        "Weight": 1
+      },
+      "references": {
+        "fromTransition": "c2200000-0000-4000-8000-000000000422",
+        "toPlace": "c2200000-0000-4000-8000-000000000411"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 225,
+          "y": 263
+        }
+      }
+    },
+    {
+      "id": "c2200000-0000-4000-8000-000000000436",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 6",
+        "Weight": 1
+      },
+      "references": {
+        "fromTransition": "c2200000-0000-4000-8000-000000000422",
+        "toPlace": "c2200000-0000-4000-8000-000000000413"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 325,
+          "y": 263
+        }
       }
     }
   ],

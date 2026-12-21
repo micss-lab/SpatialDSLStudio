@@ -2,7 +2,7 @@
   "id": "c1100000-0000-4000-8000-000000000100",
   "name": "Smart Home",
   "eClass": "e7d0d970-9abd-4218-9ef9-9789e7b8862c",
-  "description": "Smart home device placement: rooms, a hub, and smoke detectors, motion sensors, thermostats, cameras, and smart plugs at their mounting heights.",
+  "description": "Smart home device placement: rooms, a hub, and smoke detectors, motion sensors, thermostats, cameras, and smart plugs at their mounting heights. Smart plugs and thermostats have behaviours from the Behaviour library.",
   "uri": "http://www.spatialdsl.studio/examples/smart-home",
   "prefix": "smarthome",
   "conformsTo": "8b8a9170-bd78-4e15-80dd-e018f295e8cc",
@@ -246,7 +246,8 @@
       "abstract": false,
       "placement": "3d",
       "superTypes": [
-        "c1100000-0000-4000-8000-000000000103"
+        "c1100000-0000-4000-8000-000000000103",
+        "b0000000-0000-4000-8000-000000000001"
       ],
       "attributes": [],
       "references": [],
@@ -298,7 +299,8 @@
       "abstract": false,
       "placement": "3d",
       "superTypes": [
-        "c1100000-0000-4000-8000-000000000103"
+        "c1100000-0000-4000-8000-000000000103",
+        "b0000000-0000-4000-8000-000000000001"
       ],
       "attributes": [],
       "references": [],
@@ -316,6 +318,102 @@
           }
         }
       }
+    },
+    {
+      "id": "c1100000-0000-4000-8000-00000000010a",
+      "name": "DeviceTransition",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [
+        "b0000000-0000-4000-8000-000000000005"
+      ],
+      "attributes": [],
+      "references": [
+        {
+          "id": "c1100000-0000-4000-8000-00000000300a",
+          "name": "sensor",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "c1100000-0000-4000-8000-000000000106",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "isMultiValued": false
+        }
+      ],
+      "position": {
+        "x": 160,
+        "y": 760
+      },
+      "concreteSyntax": {
+        "two_d": {
+          "shape": "rectangle",
+          "fillColor": "#263238",
+          "strokeColor": "#263238",
+          "strokeWidth": 1,
+          "labelPosition": "below",
+          "labelFormat": "[{Guard}] {Action}",
+          "fontSize": 11,
+          "defaultSize": {
+            "width": 10,
+            "height": 40
+          }
+        },
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      },
+      "description": "A state transition of a device. Its sensor link names the motion sensor that the MotionDetected and NoMotion guards read."
+    },
+    {
+      "id": "c1100000-0000-4000-8000-00000000010b",
+      "name": "DeviceNetTransition",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [
+        "b0000000-0000-4000-8000-000000000008"
+      ],
+      "attributes": [],
+      "references": [
+        {
+          "id": "c1100000-0000-4000-8000-00000000300b",
+          "name": "sensor",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "c1100000-0000-4000-8000-000000000106",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "isMultiValued": false
+        }
+      ],
+      "position": {
+        "x": 400,
+        "y": 760
+      },
+      "concreteSyntax": {
+        "two_d": {
+          "shape": "rectangle",
+          "fillColor": "#263238",
+          "strokeColor": "#263238",
+          "strokeWidth": 1,
+          "labelPosition": "below",
+          "labelFormat": "[{Guard}] {Action}",
+          "fontSize": 11,
+          "defaultSize": {
+            "width": 12,
+            "height": 50
+          }
+        },
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      },
+      "description": "A Petri net transition of a device. Its sensor link names the motion sensor that the MotionDetected and NoMotion guards read."
     }
   ],
   "constraints": [],
@@ -358,6 +456,66 @@
       "distanceMm": 10000,
       "mode": "volume",
       "severity": "error"
+    }
+  ],
+  "enums": [
+    {
+      "id": "c1100000-0000-4000-8000-000000000401",
+      "name": "HomeGuards",
+      "eClass": "EEnum",
+      "description": "The guard words of device behaviours. MotionDetected and NoMotion: the motion sensor that the transition links to (sensor) sees motion, or sees none. TooCold and WarmEnough: the room of the thermostat is below its set temperature, or has reached it. An empty guard is always true.",
+      "literals": [
+        {
+          "name": "MotionDetected",
+          "value": 0
+        },
+        {
+          "name": "NoMotion",
+          "value": 1
+        },
+        {
+          "name": "TooCold",
+          "value": 2
+        },
+        {
+          "name": "WarmEnough",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "c1100000-0000-4000-8000-000000000402",
+      "name": "HomeActions",
+      "eClass": "EEnum",
+      "description": "The action words of device behaviours. TurnOn and TurnOff: the smart plug switches its power on or off. StartHeating and StopHeating: the thermostat starts or stops the heating of its room.",
+      "literals": [
+        {
+          "name": "TurnOn",
+          "value": 0
+        },
+        {
+          "name": "TurnOff",
+          "value": 1
+        },
+        {
+          "name": "StartHeating",
+          "value": 2
+        },
+        {
+          "name": "StopHeating",
+          "value": 3
+        }
+      ]
+    }
+  ],
+  "imports": [
+    {
+      "library": "spatialdsl.behaviour",
+      "version": 1,
+      "settings": {
+        "guardWords": "c1100000-0000-4000-8000-000000000401",
+        "actionWords": "c1100000-0000-4000-8000-000000000402"
+      }
     }
   ]
 }
