@@ -13,12 +13,21 @@ import { Metamodel } from '../../models/types';
 import { metamodelService } from '../../services/metamodel';
 import VisualMetamodelEditor from './VisualMetamodelEditor';
 import { exportService, ecoreService } from '../../services/metamodel';
+import { EcoreFile } from '../../services/metamodel/ecore.service';
 import { modelService } from '../../services/model';
 import { viewpointService } from '../../services/viewpoint.service';
 import { ShareDialog, resolveOwnerEmail } from '../common';
 import { useAuth } from '../../contexts/AuthContext';
 import { useProject } from '../../contexts/ProjectContext';
 import { useNavigate, useParams } from 'react-router-dom';
+
+const readFile = (file: File, as: 'text' | 'buffer') => new Promise<string | ArrayBuffer>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result as string | ArrayBuffer);
+  reader.onerror = () => reject(reader.error);
+  if (as === 'text') reader.readAsText(file);
+  else reader.readAsArrayBuffer(file);
+});
 
 const MetamodelManager: React.FC = () => {
   const { user } = useAuth();
@@ -37,6 +46,7 @@ const MetamodelManager: React.FC = () => {
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [importData, setImportData] = useState('');
   const [importFileFormat, setImportFileFormat] = useState('');
+  const [ecoreFiles, setEcoreFiles] = useState<EcoreFile[]>([]);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<Metamodel | null>(null);
   const [actionsAnchorEl, setActionsAnchorEl] = useState<HTMLElement | null>(null);
@@ -126,41 +136,44 @@ const MetamodelManager: React.FC = () => {
     }
   };
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const content = e.target?.result as string;
-          setImportData(content);
-          
-          // Store the file extension for format detection
-          const fileExtension = file.name.split('.').pop()?.toLowerCase() || '';
-          setImportFileFormat(fileExtension);
-          
-          setIsImportDialogOpen(true);
-        } catch (error) {
-          reportImportError('the metamodel', error);
-        }
-      };
-      reader.onerror = () => reportImportError('the metamodel', reader.error);
-      reader.readAsText(file);
-    }
-    
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
     // Reset the input so the same file can be selected again
-    if (event.target) {
-      event.target.value = '';
+    event.target.value = '';
+    if (files.length === 0) return;
+
+    const extension = (file: File) => file.name.split('.').pop()?.toLowerCase() || '';
+    try {
+      if (files.length === 1 && extension(files[0]) === 'json') {
+        setImportData(await readFile(files[0], 'text') as string);
+        setEcoreFiles([]);
+        setImportFileFormat('json');
+      } else {
+        // An Ecore set is one or more .ecore files, or a ZIP of them.
+        const loaded = (await Promise.all(files.map(async file => (
+          extension(file) === 'zip'
+            ? ecoreService.ecoreFilesFromZip(await readFile(file, 'buffer') as ArrayBuffer)
+            : [{ filename: file.name, xml: await readFile(file, 'text') as string }]
+        )))).flat();
+        setEcoreFiles(loaded);
+        setImportData(loaded.length === 1 ? loaded[0].xml : loaded.map(file => file.filename).join('\n'));
+        setImportFileFormat('ecore');
+      }
+      setIsImportDialogOpen(true);
+    } catch (error) {
+      reportImportError('the metamodel', error);
     }
   };
 
   const handleImportMetamodel = () => {
     try {
       if (importFileFormat === 'ecore') {
-        // Import as Ecore
-        const metamodelId = ecoreService.importFromEcore(importData);
-        if (!metamodelId) {
+        const result = ecoreService.importEcoreSetWithReport(ecoreFiles);
+        if (!result.metamodelId) {
           throw new Error('Failed to import Ecore metamodel');
+        }
+        if (result.warnings.length > 0) {
+          showError(`Studio imported the metamodel, but could not map everything: ${result.warnings.map(warning => warning.message).join(' ')}`);
         }
       } else {
         // Import as JSON, preserving the metamodel ID and nested class/reference IDs.
@@ -175,6 +188,7 @@ const MetamodelManager: React.FC = () => {
       setIsImportDialogOpen(false);
       setImportData('');
       setImportFileFormat('');
+      setEcoreFiles([]);
       refreshMetamodels();
       
     } catch (error) {
@@ -215,7 +229,8 @@ const MetamodelManager: React.FC = () => {
             )}
             <input
               type="file"
-              accept=".json,.ecore"
+              accept=".json,.ecore,.zip"
+              multiple
               ref={fileInputRef}
               style={{ display: 'none' }}
               onChange={handleFileChange}
@@ -404,9 +419,11 @@ const MetamodelManager: React.FC = () => {
         </DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{ mb: 2 }}>
-            {importFileFormat === 'ecore'
-              ? 'Importing Ecore metamodel. Press Import to continue.'
-              : 'Review the JSON metamodel data before importing:'}
+            {importFileFormat !== 'ecore'
+              ? 'Review the JSON metamodel data before importing:'
+              : ecoreFiles.length > 1
+                ? `Importing an Ecore set of ${ecoreFiles.length} files. A library package becomes an import. Press Import to continue.`
+                : 'Importing Ecore metamodel. Press Import to continue.'}
           </Typography>
           <TextField
             multiline
