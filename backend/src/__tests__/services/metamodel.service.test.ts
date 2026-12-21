@@ -32,6 +32,7 @@ const mockMetamodelRow = {
   enums: [],
   constraints: [],
   spatialRules: [],
+  imports: [],
   conformsToId: 'pkg-uuid-1',
   userId: 'user-uuid-1',
   projectId: null,

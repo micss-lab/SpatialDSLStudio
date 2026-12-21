@@ -12,6 +12,7 @@ import { spatialElementErrors } from '../../middleware/presentationValidation';
 import { evaluateSpatialRules, isSubtype } from '../../../../shared/spatial-rules';
 import { behaviourFindings } from '../../../../shared/behaviour/behaviour-analysis';
 import { behaviourElements } from '../../../../shared/behaviour/behaviour-net';
+import { validateImports } from '../../../../shared/libraries';
 
 export { isSubtype };
 
@@ -54,7 +55,9 @@ const referenceValues = (value: string | string[] | null | undefined): string[] 
 
 export class ModelValidationEngine {
   validate(model: Model, metamodel: Metamodel): ValidationResult {
-    const issues: ValidationIssue[] = [];
+    const issues: ValidationIssue[] = validateImports(metamodel.imports, 'metamodel.imports').map(message => ({
+      severity: 'error', message, location: 'metamodel.imports',
+    }));
     const elementsById = new Map<string, ModelElement>();
     const duplicateIds = new Set<string>();
     model.elements.forEach(element => {
