@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import { Metamodel, Model, Diagram, CodeGenerationProject, Viewpoint } from '../../models/types';
+import { withImports, withoutImports } from '../libraries';
 import smartWarehouseMetamodelData from '../../examples/data/smart-warehouse-metamodel.json';
 import smartWarehouseModelData from '../../examples/data/smart-warehouse-model.json';
 import smartWarehouseViewsData from '../../examples/data/smart-warehouse-views.json';
@@ -102,8 +103,10 @@ class ExampleDataService {
   private getBundle(scope: string = ''): ExampleBundle {
     let bundle = this.bundles.get(scope);
     if (!bundle) {
+      // Library classes keep their IDs: they are the same in every metamodel that imports them.
       const raw = {
-        metamodels: [smartWarehouseMetamodelData, activityDiagramMetamodelData, smartHomeMetamodelData],
+        metamodels: [smartWarehouseMetamodelData, activityDiagramMetamodelData, smartHomeMetamodelData]
+          .map(metamodel => withoutImports(metamodel as unknown as Metamodel)),
         models: [smartWarehouseModelData, activityDiagramModelData, smartHomeModelData],
         views: [
           ...(smartWarehouseViewsData as unknown[]),
@@ -135,7 +138,8 @@ class ExampleDataService {
       const idMap = new Map<string, string>();
       ids.forEach(id => idMap.set(id, uuidv4()));
 
-      bundle = remapNode(raw, idMap) as ExampleBundle;
+      const remapped = remapNode(raw, idMap) as ExampleBundle;
+      bundle = { ...remapped, metamodels: remapped.metamodels.map(metamodel => withImports(metamodel)) };
       this.bundles.set(scope, bundle);
     }
     return bundle;

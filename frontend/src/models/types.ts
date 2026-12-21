@@ -139,6 +139,17 @@ export interface SpatialRule {
  */
 export type MetaClassPlacement = 'none' | '2d' | '3d';
 
+/** A built-in library metamodel, by name and version. */
+export interface LibraryRef {
+  library: string;
+  version: number;
+}
+
+/** A library metamodel that a metamodel imports. */
+export interface MetamodelImport extends LibraryRef {
+  settings?: Record<string, string>;
+}
+
 export interface MetaClass extends MetamodelElement {
   abstract: boolean;
   superTypes: string[]; // IDs of parent metaclasses
@@ -148,6 +159,8 @@ export interface MetaClass extends MetamodelElement {
   constraints?: Constraint[]; // Both OCL and JavaScript constraints for this metaclass
   concreteSyntax?: ConcreteSyntax;
   placement?: MetaClassPlacement;
+  /** Set only on a copy of a library class that Studio adds when it loads a metamodel. */
+  importedFrom?: LibraryRef;
 }
 
 export interface MetaEnumLiteral {
@@ -158,6 +171,8 @@ export interface MetaEnumLiteral {
 
 export interface MetaEnum extends MetamodelElement {
   literals: MetaEnumLiteral[];
+  /** Set only on a copy of a library enum that Studio adds when it loads a metamodel. */
+  importedFrom?: LibraryRef;
 }
 
 export type MetaAttributeType = 'string' | 'number' | 'boolean' | 'date' | { enumId: string };
@@ -197,8 +212,21 @@ export interface Metamodel extends MetamodelElement {
   conformsTo: string; // ID of the meta-metamodel package it conforms to
   constraints?: Constraint[]; // Global OCL and JavaScript constraints for the metamodel
   spatialRules?: SpatialRule[]; // Declarative spatial rules over placed instances
+  imports?: MetamodelImport[]; // Built-in library metamodels whose classes and enums Studio adds on load
   isOwner?: boolean; // owner/permission metadata from the API listing
   ownerEmail?: string; // creator/owner email; absent when the current user owns it
+}
+
+/**
+ * A built-in, read-only and versioned metamodel that other metamodels import.
+ * Its class and enum IDs are unique across Studio.
+ */
+export interface LibraryMetamodel extends LibraryRef {
+  name: string;
+  uri: string;
+  prefix: string;
+  classes: MetaClass[];
+  enums: MetaEnum[];
 }
 
 export interface ConcreteSyntax2D {

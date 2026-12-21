@@ -3,19 +3,21 @@ import { ApiError } from '../middleware';
 import { 
   Metamodel, 
   MetaClass, 
-  MetaEnum,
   Constraint,
   SpatialRule,
   CreateMetamodelRequest,
   UpdateMetamodelRequest,
   UserRole,
-  ResourceWithPermission
+  ResourceWithPermission,
+  MetamodelImport
 } from '../../../shared/types';
 import { sharingService } from './sharing.service';
 import { canPerformOperation } from '../middleware/permissions';
 import { validateConcreteSyntaxVerticalPlacement } from '../../../shared/spatial';
 import { spatialRuleClassIds, validateSpatialRules } from '../../../shared/spatial-rules';
 import { validateMetaClassPlacement } from '../../../shared/placement';
+import { importedLibraryOf, importsOf, validateImports, withImports, withoutImports } from '../../../shared/libraries';
+import { metamodelFromRow } from './metamodel-row';
 
 // Extended metamodel type with permission info
 export interface MetamodelWithPermission extends Metamodel, ResourceWithPermission {}
@@ -38,12 +40,30 @@ class MetamodelService {
     classes.forEach((metaClass, index) => this.assertValidClass(metaClass, `${path}[${index}]`));
   }
 
-  /** Spatial rules must be well formed and reference classes of the same metamodel. */
-  private assertValidSpatialRules(spatialRules: unknown, classes: unknown): void {
-    const errors = validateSpatialRules(spatialRules, {
+  /**
+   * Spatial rules must be well formed and reference classes of the same
+   * metamodel, its own or imported. `classes` are the own classes.
+   */
+  private assertValidSpatialRules(spatialRules: unknown, classes: unknown, imports: MetamodelImport[]): void {
+    const errors = validateSpatialRules(spatialRules, withImports({
       classes: Array.isArray(classes) ? classes as MetaClass[] : [],
-    });
+      imports,
+    }));
     if (errors.length > 0) throw new ApiError(400, errors[0]);
+  }
+
+  private assertValidImports(imports: unknown): MetamodelImport[] {
+    const errors = validateImports(imports);
+    if (errors.length > 0) throw new ApiError(400, errors[0]);
+    return importsOf({ imports });
+  }
+
+  /** Library classes are read-only: refuse a change to one that the metamodel imports. */
+  private assertOwnClass(metamodelRow: { imports?: unknown }, classId: string): void {
+    const library = importedLibraryOf(metamodelRow, classId);
+    if (library) {
+      throw new ApiError(400, `Class ${classId} comes from library ${library.library} version ${library.version}, which is read-only`);
+    }
   }
 
   /**
@@ -57,7 +77,7 @@ class MetamodelService {
         include: { user: { select: { email: true } } },
       });
       return projectMetamodels.map(mm => ({
-        ...this.mapToMetamodel(mm),
+        ...metamodelFromRow(mm),
         isOwner: mm.userId === userId,
         permission: mm.userId === userId ? undefined : 'EDITOR',
         ownerEmail: mm.userId === userId ? undefined : mm.user.email,
@@ -70,7 +90,7 @@ class MetamodelService {
         include: { user: { select: { email: true } } },
       });
       return all.map(mm => ({
-        ...this.mapToMetamodel(mm),
+        ...metamodelFromRow(mm),
         isOwner: mm.userId === userId,
         permission: mm.userId === userId ? undefined : 'EDITOR',
         ownerEmail: mm.userId === userId ? undefined : mm.user.email,
@@ -104,7 +124,7 @@ class MetamodelService {
 
     // Map owned metamodels
     const ownedResult: MetamodelWithPermission[] = ownedMetamodels.map(mm => ({
-      ...this.mapToMetamodel(mm),
+      ...metamodelFromRow(mm),
       isOwner: true,
     }));
 
@@ -112,7 +132,7 @@ class MetamodelService {
     const sharedResult: MetamodelWithPermission[] = sharedMetamodels.map(mm => {
       const shareInfo = sharedResources.find(s => s.resourceId === mm.id);
       return {
-        ...this.mapToMetamodel(mm),
+        ...metamodelFromRow(mm),
         isOwner: false,
         permission: shareInfo?.permission as any,
         ownerEmail: shareInfo?.owner.email,
@@ -139,7 +159,7 @@ class MetamodelService {
     }
 
     return {
-      ...this.mapToMetamodel(metamodel),
+      ...metamodelFromRow(metamodel),
       isOwner: access.isOwner,
       permission: access.permission,
       ownerEmail: access.ownerEmail,
@@ -164,9 +184,11 @@ class MetamodelService {
       throw new ApiError(400, 'Referenced meta-metamodel (conformsTo) not found');
     }
 
-    this.assertValidClasses(data.classes || []);
+    const imports = this.assertValidImports(data.imports);
+    const own = withoutImports({ classes: data.classes || [], enums: data.enums || [], imports });
+    this.assertValidClasses(own.classes);
     if (data.spatialRules !== undefined) {
-      this.assertValidSpatialRules(data.spatialRules, data.classes || []);
+      this.assertValidSpatialRules(data.spatialRules, own.classes, imports);
     }
 
     const metamodel = await prisma.metamodel.create({
@@ -177,17 +199,18 @@ class MetamodelService {
         uri: data.uri,
         prefix: data.prefix,
         eClass: data.conformsTo,
-        classes: (data.classes || []) as any,
-        enums: (data.enums || []) as any,
+        classes: own.classes as any,
+        enums: own.enums as any,
         constraints: (data.constraints || []) as any,
         spatialRules: (data.spatialRules || []) as any,
+        imports: imports as any,
         conformsToId: data.conformsTo,
         userId,
         projectId,
       },
     });
 
-    return this.mapToMetamodel(metamodel);
+    return metamodelFromRow(metamodel);
   }
 
   /**
@@ -212,18 +235,27 @@ class MetamodelService {
       throw new ApiError(403, 'You do not have permission to edit this metamodel');
     }
 
+    const importsChange = data.imports !== undefined ? this.assertValidImports(data.imports) : undefined;
+    const touchesClasses = data.classes !== undefined || data.enums !== undefined || importsChange !== undefined;
+    // Check what will be stored against the classes that will be stored, so a partial
+    // update cannot leave a rule pointing at a removed or no longer imported class.
+    const stored = touchesClasses || data.spatialRules !== undefined
+      ? await prisma.metamodel.findUnique({ where: { id }, select: { classes: true, spatialRules: true, imports: true } })
+      : null;
+    const imports = importsChange ?? importsOf(stored ?? {});
+    const own = withoutImports({
+      classes: data.classes !== undefined ? data.classes : (stored?.classes as unknown as MetaClass[]) ?? [],
+      enums: data.enums,
+      imports,
+    });
     if (data.classes !== undefined) {
-      this.assertValidClasses(data.classes);
+      this.assertValidClasses(own.classes);
     }
-    if (data.spatialRules !== undefined || data.classes !== undefined) {
-      // Check the rules that will be stored against the classes that will be stored, so a
-      // classes-only update cannot leave a rule pointing at a removed class.
-      const stored = data.spatialRules !== undefined && data.classes !== undefined
-        ? undefined
-        : await prisma.metamodel.findUnique({ where: { id }, select: { classes: true, spatialRules: true } });
+    if (data.spatialRules !== undefined || touchesClasses) {
       this.assertValidSpatialRules(
         data.spatialRules !== undefined ? data.spatialRules : stored?.spatialRules ?? [],
-        data.classes !== undefined ? data.classes : stored?.classes
+        own.classes,
+        imports
       );
     }
 
@@ -234,14 +266,15 @@ class MetamodelService {
         ...(data.description !== undefined && { description: data.description }),
         ...(data.uri !== undefined && { uri: data.uri }),
         ...(data.prefix !== undefined && { prefix: data.prefix }),
-        ...(data.classes !== undefined && { classes: data.classes as any }),
-        ...(data.enums !== undefined && { enums: data.enums as any }),
+        ...(data.classes !== undefined && { classes: own.classes as any }),
+        ...(data.enums !== undefined && { enums: own.enums as any }),
         ...(data.constraints !== undefined && { constraints: data.constraints as any }),
         ...(data.spatialRules !== undefined && { spatialRules: data.spatialRules as any }),
+        ...(importsChange !== undefined && { imports: importsChange as any }),
       },
     });
 
-    return this.mapToMetamodel(metamodel);
+    return metamodelFromRow(metamodel);
   }
 
   /**
@@ -319,6 +352,10 @@ class MetamodelService {
     if (classes.some(c => c.id === metaClass.id)) {
       throw new ApiError(400, 'Class with this ID already exists');
     }
+    this.assertOwnClass(metamodel, metaClass.id);
+    if (metaClass.importedFrom) {
+      throw new ApiError(400, 'A class from a library cannot be added; import the library instead');
+    }
 
     this.assertValidClass(metaClass, 'class');
 
@@ -329,7 +366,7 @@ class MetamodelService {
       data: { classes: classes as any },
     });
 
-    return this.mapToMetamodel(updated);
+    return metamodelFromRow(updated);
   }
 
   /**
@@ -358,6 +395,7 @@ class MetamodelService {
       throw new ApiError(404, 'Metamodel not found');
     }
 
+    this.assertOwnClass(metamodel, classId);
     const classes = (metamodel.classes as unknown as MetaClass[]) || [];
     const classIndex = classes.findIndex(c => c.id === classId);
 
@@ -369,7 +407,7 @@ class MetamodelService {
     this.assertValidClass(updatedClass, 'class');
     classes[classIndex] = updatedClass;
     if ('placement' in updates || 'superTypes' in updates) {
-      this.assertValidSpatialRules(metamodel.spatialRules ?? [], classes);
+      this.assertValidSpatialRules(metamodel.spatialRules ?? [], classes, importsOf(metamodel));
     }
 
     const updated = await prisma.metamodel.update({
@@ -377,7 +415,7 @@ class MetamodelService {
       data: { classes: classes as any },
     });
 
-    return this.mapToMetamodel(updated);
+    return metamodelFromRow(updated);
   }
 
   /**
@@ -405,6 +443,7 @@ class MetamodelService {
     if (!metamodel) {
       throw new ApiError(404, 'Metamodel not found');
     }
+    this.assertOwnClass(metamodel, classId);
 
     const classes = ((metamodel.classes as unknown as MetaClass[]) || []).filter(c => c.id !== classId);
     // Rules over a deleted class can no longer be evaluated.
@@ -417,7 +456,7 @@ class MetamodelService {
       data: { classes: classes as any, spatialRules: spatialRules as any },
     });
 
-    return this.mapToMetamodel(updated);
+    return metamodelFromRow(updated);
   }
 
   /**
@@ -453,6 +492,7 @@ class MetamodelService {
     }
 
     if (classId) {
+      this.assertOwnClass(metamodel, classId);
       const classes = (metamodel.classes as unknown as MetaClass[]) || [];
       const classIndex = classes.findIndex(c => c.id === classId);
 
@@ -470,7 +510,7 @@ class MetamodelService {
         data: { classes: classes as any },
       });
 
-      return this.mapToMetamodel(updated);
+      return metamodelFromRow(updated);
     } else {
       const constraints = (metamodel.constraints as unknown as Constraint[]) || [];
       constraints.push(constraint);
@@ -480,26 +520,10 @@ class MetamodelService {
         data: { constraints: constraints as any },
       });
 
-      return this.mapToMetamodel(updated);
+      return metamodelFromRow(updated);
     }
   }
 
-  private mapToMetamodel(mm: any): Metamodel {
-    return {
-      id: mm.id,
-      projectId: mm.projectId || undefined,
-      name: mm.name,
-      description: mm.description || undefined,
-      eClass: mm.eClass || '',
-      uri: mm.uri,
-      prefix: mm.prefix,
-      classes: (mm.classes as unknown as MetaClass[]) || [],
-      enums: (mm.enums as unknown as MetaEnum[]) || [],
-      constraints: (mm.constraints as unknown as Constraint[]) || [],
-      spatialRules: (mm.spatialRules as unknown as SpatialRule[]) || [],
-      conformsTo: mm.conformsToId,
-    };
-  }
 }
 
 export const metamodelService = new MetamodelService();

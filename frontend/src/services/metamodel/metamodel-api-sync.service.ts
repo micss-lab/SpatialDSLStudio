@@ -1,6 +1,26 @@
 import { reportSaveError } from '../common/error-notification.service';
 import { Metamodel } from '../../models/types';
 import { apiClient, API_ENDPOINTS } from '../core';
+import { withoutImports } from '../libraries';
+
+/** The request body for a metamodel: library classes stay out, because Studio adds them on load. */
+function saveDataOf(metamodel: Metamodel) {
+  const own = withoutImports(metamodel);
+  return {
+    id: metamodel.id,
+    name: metamodel.name,
+    description: metamodel.description,
+    uri: metamodel.uri,
+    prefix: metamodel.prefix,
+    eClass: metamodel.eClass,
+    conformsTo: metamodel.conformsTo,
+    classes: own.classes,
+    enums: own.enums || [],
+    constraints: metamodel.constraints,
+    spatialRules: metamodel.spatialRules || [],
+    imports: metamodel.imports || [],
+  };
+}
 
 /**
  * Synchronizes a metamodel to the API using an upsert pattern.
@@ -15,19 +35,7 @@ export function syncMetamodelToAPI(
   syncedToDb: Set<string>,
   pendingSaves: Map<string, Promise<void>>
 ): void {
-  const saveData = {
-    id: metamodel.id,
-    name: metamodel.name,
-    description: metamodel.description,
-    uri: metamodel.uri,
-    prefix: metamodel.prefix,
-    eClass: metamodel.eClass,
-    conformsTo: metamodel.conformsTo,
-    classes: metamodel.classes,
-    enums: metamodel.enums || [],
-    constraints: metamodel.constraints,
-    spatialRules: metamodel.spatialRules || [],
-  };
+  const saveData = saveDataOf(metamodel);
 
   // Check if there's a pending save for this metamodel, wait for it first
   const pendingSave = pendingSaves.get(metamodel.id);
@@ -82,19 +90,7 @@ export function saveMetamodelToAPI(
   syncedToDb: Set<string>,
   pendingSaves: Map<string, Promise<void>>
 ): void {
-  const saveData = {
-    id: metamodel.id,
-    name: metamodel.name,
-    description: metamodel.description,
-    uri: metamodel.uri,
-    prefix: metamodel.prefix,
-    eClass: metamodel.eClass,
-    conformsTo: metamodel.conformsTo,
-    classes: metamodel.classes,
-    enums: metamodel.enums || [],
-    constraints: metamodel.constraints,
-    spatialRules: metamodel.spatialRules || [],
-  };
+  const saveData = saveDataOf(metamodel);
 
   const savePromise = (async () => {
     try {

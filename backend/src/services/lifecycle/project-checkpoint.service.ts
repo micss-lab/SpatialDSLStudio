@@ -235,6 +235,8 @@ class ProjectCheckpointService {
       // Omitted when empty so checkpoints taken before spatial rules existed
       // keep verifying against the same content hash.
       spatialRules: nonEmptyArray(row.spatialRules),
+      // The same for imports. A library is part of Studio, so it is not a dependency.
+      imports: nonEmptyArray(row.imports),
       conformsToId: row.conformsToId,
       userId: row.userId,
     }));
@@ -742,6 +744,7 @@ class ProjectCheckpointService {
         enums: data.enums as any,
         constraints: data.constraints as any,
         spatialRules: (data.spatialRules ?? []) as any,
+        imports: (data.imports ?? []) as any,
         conformsToId: data.conformsToId,
         userId: data.userId,
         projectId,

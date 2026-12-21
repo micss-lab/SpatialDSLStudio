@@ -210,6 +210,25 @@ which generation picks an asset.
 Inheritance can be used for both attributes and references. In model validation and editing flows, inherited members are treated as part of the effective class definition.
 A class without its own Placement setting takes the setting of its supertypes.
 
+## Library metamodels
+
+Studio has built-in library metamodels. A library is read-only and has a version. A metamodel can import a library, and its own classes can then extend the library classes.
+
+Studio has one library now: **Behaviour** version 1 (`spatialdsl.behaviour`). It has these classes:
+
+- `BehaviourOwner`: extend it to give a class of your language a behaviour.
+- `Behaviour`, with `StateMachine` and `PetriNet`.
+- `State` and `Transition` for a state machine.
+- `Place`, `NetTransition` and `Arc` for a Petri net.
+
+To import a library, add it to `imports` in the metamodel JSON file, then import the file:
+
+```json
+"imports": [{ "library": "spatialdsl.behaviour", "version": 1 }]
+```
+
+When Studio loads the metamodel, it adds the library classes after the own classes and marks each with `importedFrom`. You cannot change, delete or add constraints to a library class. When Studio saves or exports the metamodel as JSON, it keeps only the own classes and the `imports`. If a metamodel imports a library or a version that Studio does not have, validation and import report an error.
+
 ## Constraints: OCL and JavaScript
 
 Constraint editing is split by type:
@@ -314,6 +333,7 @@ Fix: move rule to correct constraint type tab.
 - `frontend/src/components/metamodel/SpatialRulesEditor.tsx`: Spatial rule list and dialog.
 - `frontend/src/services/metamodel/metamodel.service.ts`: Frontend metamodel orchestration and state operations.
 - `backend/src/routes/metamodel.routes.ts`: Backend API endpoints for metamodel CRUD and related actions.
+- `shared/libraries/`: The built-in library metamodels and the code that adds them to a metamodel and removes them; `frontend/src/services/libraries/` is an identical copy.
 
 ## Related docs
 
