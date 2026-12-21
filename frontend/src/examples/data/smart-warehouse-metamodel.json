@@ -1055,7 +1055,7 @@
         "x": 1620,
         "y": 180
       },
-      "description": "A state transition of a robot. Its pickup, dropoff or charger names where a GoTo action of the transition goes."
+      "description": "A state transition of a robot. Its pickup, dropoff and charger links tell where its GoTo actions go."
     },
     {
       "id": "10000000-0000-4000-8000-000000000114",
@@ -1190,7 +1190,7 @@
         "x": 1620,
         "y": 560
       },
-      "description": "A Petri net transition of a robot. Its pickup, dropoff or charger names where a GoTo action of the transition goes."
+      "description": "A Petri net transition of a robot. Its pickup, dropoff and charger links tell where its GoTo actions go."
     }
   ],
   "conformsTo": "8b8a9170-bd78-4e15-80dd-e018f295e8cc",
@@ -1271,7 +1271,7 @@
       "id": "7167edf7-12a1-d2a3-9a52-ec0ded75e5ef",
       "name": "WarehouseGuards",
       "eClass": "EEnum",
-      "description": "The guard words of robot behaviours. Arrived: the robot is at its target. BatteryLow: BatteryLevel is at or below LowBatteryThreshold. BatteryFull: the battery is full again. HasProduct and NoProduct: the robot carries a product, or not. An empty guard is always true.",
+      "description": "The guard words of robot behaviours. Arrived: the robot is at its target. BatteryLow: BatteryLevel is at or below LowBatteryThreshold. BatteryFull: the battery is at 95 percent or more. HasProduct and NoProduct: the robot carries a product, or not. An empty guard is always true.",
       "literals": [
         {
           "name": "Arrived",
