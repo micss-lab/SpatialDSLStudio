@@ -88,6 +88,9 @@ silently dropped.
 | --- | --- | --- | --- |
 | Single `EPackage` (`name`, `nsURI`, `nsPrefix`) | Supported | Supported | The first `EPackage` in the file is imported. |
 | Nested `eSubpackages` / multi-package resources | Not supported | Not supported | Only the root package's classifiers are read; references into other packages are reported as `cross-package-reference`. |
+| Ecore set with library packages (one file for each `EPackage`) | Supported | Supported | A package whose `nsURI` is the URI of a Studio library becomes an import of the metamodel. Studio reads one package of its own; it reports other packages as `skipped-package`, and library classifiers that its own copy does not have as `library-mismatch`. |
+| Cross-file references to library classifiers (`behaviour-v1.ecore#//BehaviourOwner`) | Supported | Supported | Used in `eSuperTypes` and `eType`. On export a cross-file `eType` starts with `ecore:EClass` or `ecore:EEnum`, as EMF writes it. |
+| `EAnnotation` with source `spatialdsl/imports` on the `EPackage` | Supported | Supported | One detail for each imported library: the key is the library name, the value is JSON with the version and the import settings. An enumeration setting names the enumeration. |
 | `EClass` with `abstract` | Supported | Supported | |
 | `EClass` with `interface="true"` | Imported as a class | Not written | The interface flag is not represented. |
 | `eSuperTypes` (multiple inheritance) | Supported | Supported | Unresolved supertypes are reported. |
@@ -98,7 +101,7 @@ silently dropped.
 | `defaultValueLiteral` | Supported | Supported | |
 | `EReference` with `containment`, `lowerBound`, `upperBound` | Supported | Supported | |
 | `eOpposite` | Supported | Supported | Unresolved opposites are reported. |
-| References to classifiers in other resources | Report | Not applicable | Reported as `unresolved-reference` or `cross-package-reference`. |
+| References to classifiers in other resources | Report | Not applicable | Except for library classifiers, reported as `unresolved-reference` or `cross-package-reference`. |
 | `EOperation`, `eParameters` | Not supported | Not supported | Ignored on import. |
 | Generics (`eGenericType`, `eTypeParameters`) | Not supported | Not supported | Ignored on import. |
 | Feature flags (`transient`, `volatile`, `derived`, `changeable`, `unsettable`, `iD`, `ordered`, `unique`, `resolveProxies`) | Not supported | Not written | EMF defaults apply when the export is loaded. |

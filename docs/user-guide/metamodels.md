@@ -47,16 +47,17 @@ Supported import formats:
 
 - JSON
 - Ecore (`.ecore`, EMF XMI)
+- An Ecore set: more than one `.ecore` file, or a ZIP file that contains them
 
 Supported export formats:
 
 - JSON
-- Ecore (`.ecore`, EMF XMI)
+- Ecore (`.ecore`, EMF XMI). If the metamodel imports a library, the export is a ZIP file with an Ecore set.
 
 Typical flow:
 
 1. Click Import on the Metamodels list panel.
-2. Select file.
+2. Select one file, or select all the `.ecore` files of a set.
 3. Confirm import.
 4. Validate and adjust classes/references after import.
 
@@ -68,12 +69,14 @@ Ecore support is intended for common single-package EMF models. SpatialDSL Studi
 - OCL constraints stored as Ecore annotations
 - spatial rules stored as the `EPackage` annotation `spatialdsl/spatialRules` (class names resolved on import)
 - the Placement setting of each class, stored as the `EClass` annotation `spatialdsl/placement`
+- library imports, as an Ecore set (see [Import a library](#import-a-library))
 
 Known lossy or unsupported areas (the full construct-by-construct table is in
 [Sirius File Compatibility](../reference/sirius-file-compatibility.md#ecore-and-xmi-constructs)):
 
 - reference attributes are not part of standard Ecore `EReference` and are dropped on Ecore export with a warning
-- cross-package references and custom `EDataType` handling are limited
+- Studio imports one package of its own for each metamodel. If an Ecore set has more than one such package, Studio skips the others and their references, and tells you
+- custom `EDataType` handling is limited
 - metamodel layout and editor-specific presentation are not encoded in Ecore
 - Sirius `.odesign` viewpoint specifications are not Ecore metamodels and are not imported/exported by this workflow
 
@@ -212,7 +215,7 @@ A class without its own Placement setting takes the setting of its supertypes.
 
 ## Library metamodels
 
-Studio has built-in library metamodels. A library is read-only and has a version. A metamodel can import a library, and its own classes can then extend the library classes.
+Studio has built-in library metamodels. A library is read-only and has a version. A metamodel can import a library, and its own classes can then extend the library classes and refer to them.
 
 Studio has one library now: **Behaviour** version 1 (`spatialdsl.behaviour`). It has these classes:
 
@@ -221,13 +224,53 @@ Studio has one library now: **Behaviour** version 1 (`spatialdsl.behaviour`). It
 - `State` and `Transition` for a state machine.
 - `Place`, `NetTransition` and `Arc` for a Petri net.
 
-To import a library, add it to `imports` in the metamodel JSON file, then import the file:
+## Import a library
+
+This example gives a `Lamp` class a state machine.
+
+1. Open the metamodel and select the **Imports** tab in the side panel.
+2. Click **Add import**. Studio shows each library with its version and a short description.
+3. Select **Behaviour v1**. The library classes appear on the diagram in a frame with the title "Behaviour v1 (library, read-only)".
+4. Add a class `Lamp`. In its **Supertypes** list, select `BehaviourOwner` under the heading "Behaviour v1 (library)".
+5. Save the metamodel. `Lamp` now has the reference `behaviour` to a `StateMachine` or a `PetriNet`.
+
+A library class has a dashed purple border and a "Behaviour v1" label. Click it to see its attributes and references. You cannot move, change or delete a library class, and you cannot start a reference at one. The frame first shows only the library classes that your classes use. Click its title, or turn on **Show all library classes on the diagram** in the Imports tab, to show all of them.
+
+A reference of your own class can have a library class as its target. In a model editor, the palette and the property panel show the concrete library classes, for example `StateMachine` and `State`, next to your own classes. A representation description can show and create library classes like your own classes.
+
+### Import settings
+
+A library can declare settings. The Imports tab shows each declared setting as a field with its description. Behaviour v1 declares two settings:
+
+- **Guard words**: the enumeration that lists the guard words of this language.
+- **Action words**: the enumeration that lists the action words of this language.
+
+Each one is a list of the enumerations of your metamodel. Add the enumeration first, then select it. Below the declared settings, you can add other settings as key and value pairs.
+
+### Remove an import
+
+Click **Remove import** in the Imports tab. Studio refuses to remove an import while it is in use, and it tells you why. An import is in use when one of these is true:
+
+- One of your classes extends a library class.
+- A reference of your classes has a library class as its target.
+- A spatial rule names a library class.
+- A model of this metamodel has elements of library classes.
+
+The server refuses the same change when a client sends it.
+
+### Libraries in JSON and Ecore files
+
+The metamodel JSON file keeps only your own classes and the `imports`:
 
 ```json
-"imports": [{ "library": "spatialdsl.behaviour", "version": 1 }]
+"imports": [{ "library": "spatialdsl.behaviour", "version": 1, "settings": { "guardWords": "<enumeration ID>" } }]
 ```
 
-When Studio loads the metamodel, it adds the library classes after the own classes and marks each with `importedFrom`. You cannot change, delete or add constraints to a library class. When Studio saves or exports the metamodel as JSON, it keeps only the own classes and the `imports`. If a metamodel imports a library or a version that Studio does not have, validation and import report an error.
+When Studio loads the metamodel, it adds the library classes after your own classes and marks each with `importedFrom`. If a metamodel imports a library or a version that Studio does not have, validation and import report an error.
+
+The Ecore export writes each imported library as its own `EPackage` in its own file, for example `behaviour-v1.ecore`, with the library URI as `nsURI`. Your package refers to the library classes across files, the way EMF does: `eSuperTypes="behaviour-v1.ecore#//BehaviourOwner"` and `eType="ecore:EClass behaviour-v1.ecore#//StateMachine"`. The annotation `spatialdsl/imports` on your package keeps the import settings, with enumerations by name. The Sirius project export writes the same files in its `model` folder.
+
+When you import an Ecore set, Studio finds a library by the `nsURI` of its package, by a cross-file reference, or by the `spatialdsl/imports` annotation. The metamodel then imports that library again. Studio uses its own copy of the library. If the uploaded library file has classes that Studio's copy does not have, Studio skips them and tells you.
 
 ## Constraints: OCL and JavaScript
 
