@@ -26,6 +26,7 @@
           "id": "attr-1764620976689",
           "name": "OpcuaServerPort",
           "type": "number",
+          "defaultValue": 4840,
           "required": true,
           "many": false,
           "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
@@ -34,6 +35,7 @@
           "id": "attr-1764621006626",
           "name": "NamespaceURI",
           "type": "string",
+          "defaultValue": "urn:warehouse:mas",
           "required": true,
           "many": false,
           "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
@@ -42,6 +44,7 @@
           "id": "attr-1764621062130",
           "name": "ApplicationURI",
           "type": "string",
+          "defaultValue": "urn:localhost:4840/WarehouseMAS",
           "required": true,
           "many": false,
           "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
@@ -50,6 +53,7 @@
           "id": "attr-1764621032130",
           "name": "UpdateInterval",
           "type": "number",
+          "defaultValue": 1000,
           "required": true,
           "many": false,
           "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
@@ -243,6 +247,7 @@
           "id": "attr-1764621225059",
           "name": "LowBatteryThreshold",
           "type": "number",
+          "defaultValue": 20,
           "required": false,
           "many": false,
           "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
@@ -251,6 +256,7 @@
           "id": "attr-1764621243668",
           "name": "ChargeRate",
           "type": "number",
+          "defaultValue": 10,
           "required": false,
           "many": false,
           "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
@@ -307,6 +313,7 @@
           "id": "attr-1764625540251",
           "name": "BatteryLevel",
           "type": "number",
+          "defaultValue": 100,
           "required": false,
           "many": false,
           "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570"
