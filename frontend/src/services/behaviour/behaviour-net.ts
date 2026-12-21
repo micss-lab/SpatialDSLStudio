@@ -115,6 +115,8 @@ export type WordSetting = 'guardWords' | 'actionWords';
 
 export interface WordList {
   setting: WordSetting;
+  /** What the library says the setting names, such as "The enumeration that lists the guard words of this language". */
+  description?: string;
   /** The words, in the order of the enumeration. Not set when any word is accepted. */
   words?: string[];
   /** The name of the enumeration that the setting names. */
@@ -206,14 +208,17 @@ export const isTransition = (element: BehaviourElement): boolean => (
 
 const wordList = (
   setting: WordSetting,
+  library: ReturnType<typeof getLibrary>,
   settings: Record<string, string> | undefined,
   enums: MetaEnumLike[]
 ): WordList => {
+  const declared = ((library && library.settings) || []).find(candidate => candidate.key === setting);
+  const list: WordList = declared ? { setting, description: declared.description } : { setting };
   const enumId = settings ? settings[setting] : undefined;
-  if (!enumId) return { setting };
+  if (!enumId) return list;
   const found = enums.find(candidate => candidate.id === enumId);
-  if (!found) return { setting, unknownEnum: enumId };
-  return { setting, enumName: found.name, words: (found.literals || []).map(literal => literal.name) };
+  if (!found) return { ...list, unknownEnum: enumId };
+  return { ...list, enumName: found.name, words: (found.literals || []).map(literal => literal.name) };
 };
 
 /** How the metamodel uses the Behaviour library: the library classes of each class, its parameters and its words. */
@@ -264,8 +269,8 @@ export function behaviourLanguage(metamodel: BehaviourMetamodel): BehaviourLangu
     roles,
     classNames,
     parameters,
-    guards: wordList('guardWords', settings, enums),
-    actions: wordList('actionWords', settings, enums),
+    guards: wordList('guardWords', library, settings, enums),
+    actions: wordList('actionWords', library, settings, enums),
   };
 }
 

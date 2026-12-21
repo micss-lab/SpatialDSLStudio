@@ -407,6 +407,12 @@ const listed = (words: string[]): string => (
   words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`
 );
 
+const settingTarget = (list: WordList): string => (
+  list.description
+    ? list.description.charAt(0).toLowerCase() + list.description.slice(1)
+    : `the enumeration of the ${kindOf(list)} words`
+);
+
 const settingProblem = (list: WordList): string => (
   list.unknownEnum !== undefined
     ? `The import setting ${list.setting} of the Behaviour library names ${quoted(list.unknownEnum)},`
@@ -433,8 +439,8 @@ export function wordFindings(elements: BehaviourElement[], language: BehaviourLa
   if (open.length > 0) {
     findings.push({
       severity: 'warning', location: `${location}.setting`,
-      message: open.map(list => `${settingProblem(list)} Set it to the enumeration that lists the ${kindOf(list)} words`
-        + ` of this language. Until then, any ${kindOf(list)} word is accepted.`).join(' '),
+      message: open.map(list => `${settingProblem(list)} Set it to ${settingTarget(list)}.`
+        + ` Until then, any ${kindOf(list)} word is accepted.`).join(' '),
     });
   }
   const unknown = (list: WordList, words: string[]): string => {
