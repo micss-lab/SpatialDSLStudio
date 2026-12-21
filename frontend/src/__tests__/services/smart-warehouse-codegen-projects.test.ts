@@ -106,6 +106,9 @@ describe('Smart Warehouse code generation project fixtures', () => {
     expect(Object.keys(outputs)).toEqual([
       'SimulationScript.py',
       'Config.java',
+      'RobotBehaviours.java',
+      'BehaviourActions.java',
+      'RobotBehaviourAgent.java',
       'PathwayAreaLocation.json',
       'RobotLocation.json',
       'ConveyorLocation.json',
@@ -140,6 +143,12 @@ describe('Smart Warehouse code generation project fixtures', () => {
     );
     expect(outputs['Config.java']).toContain('"SKU-0001"');
     expect(outputs['Config.java']).toContain('public static final String NODE_STATE = "State"');
+    expect(outputs['RobotBehaviours.java']).toContain('public static final class DefaultRobotCycle extends Net {');
+    expect(outputs['RobotBehaviours.java']).toContain(
+      'add(nets, "20000000-0000-4000-8000-000000000002", "Mobile Robot Resource", "Robot1", DefaultRobotCycle.ID);'
+    );
+    expect(outputs['BehaviourActions.java']).toContain('void goToPickup(String conveyorId, String conveyorName);');
+    expect(outputs['RobotBehaviourAgent.java']).toContain('return 500;');
     expect(outputs['OPCUAConfig.xml']).toContain('<ConnectivityConfiguration');
     const parsedOpcUaConfig = new DOMParser().parseFromString(
       outputs['OPCUAConfig.xml'],
