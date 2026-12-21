@@ -92,10 +92,10 @@ print(json.dumps(layout))
 
 it('groups trips to and from an unreachable charger in one issue with model links', () => {
   const layout: TestLayout = {
-    robots: [{ name: 'Robot A', x: -6, y: 0 }],
-    pickups: [{ name: 'Pickup', x: -5, y: 0 }],
-    dropoffs: [{ name: 'Output', x: -3, y: 0 }],
-    chargers: [{ name: 'Charger', x: 6, y: 0 }],
+    robots: [{ name: 'Robot A', x: -6.5, y: -1 }],
+    pickups: [{ name: 'Pickup', x: -5, y: 2.4, length: 2, width: 1 }],
+    dropoffs: [{ name: 'Output', x: -2.5, y: 2.4, length: 2, width: 1 }],
+    chargers: [{ name: 'Charger', x: 6, y: 2.4, length: 2, width: 1 }],
     obstacles: [],
     walkways: [{ name: 'Main walkway', x: 0, y: 0, length: 16, width: 6 }],
     noGoAreas: [{ name: 'Closed Area', x: 0, y: 0, length: 1, width: 7 }],
@@ -107,4 +107,32 @@ it('groups trips to and from an unreachable charger in one issue with model link
     message: expect.stringContaining('No robot can reach Charger.'),
   })]);
   expect(issues[0].message).toContain('No route from Charger to Pickup.');
+});
+
+it('agrees with the brain that a station turned across a walkway blocks it', () => {
+  const layout: TestLayout = {
+    robots: [{ name: 'Robot A', x: -6.5, y: 0 }],
+    pickups: [{ name: 'Pickup', x: -5, y: 1.5, length: 2, width: 1 }],
+    dropoffs: [{ name: 'Output', x: 2, y: 0, length: 4.5, width: 0.6, yaw: 90 }],
+    chargers: [{ name: 'Charger', x: 6, y: 1.5, length: 2, width: 1 }],
+    obstacles: [],
+    walkways: [{ name: 'Main walkway', x: 0, y: 0, length: 16, width: 5 }],
+    noGoAreas: [],
+  };
+  const expectSameTrips = () => {
+    const brainTrips = brainVerdict(layout).match(/directions: (.+)\. Change/)![1].split(', ');
+    expect(brainTrips).toEqual(expect.arrayContaining(['Pickup to Charger', 'Charger to Pickup']));
+    const routeText = evaluateSpatialRules(routeMetamodel, modelFor(layout)).map(issue => issue.message).join(' ');
+    brainTrips.forEach(trip => expect(routeText).toContain('No route from ' + trip + '.'));
+    expect(routeText.match(/No route from /g)).toHaveLength(brainTrips.length);
+  };
+  expectSameTrips();
+  // Too narrow for the robots to turn beside the charger, so they stop at the nearest free cell there.
+  layout.walkways![0].width = 3.5;
+  expectSameTrips();
+
+  layout.walkways![0].width = 5;
+  layout.dropoffs![0].yaw = 0;
+  expect(brainVerdict(layout)).toBe('');
+  expect(evaluateSpatialRules(routeMetamodel, modelFor(layout))).toEqual([]);
 });
