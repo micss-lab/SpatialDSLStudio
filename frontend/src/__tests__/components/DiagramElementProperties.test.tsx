@@ -124,4 +124,26 @@ describe('DiagramElementProperties property sections', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Station B' }));
     expect(onReferenceChange).toHaveBeenCalledWith('assignedStation', 'station-2');
   });
+
+  it('shows a stored 0 in a number field', async () => {
+    (modelService.getModelById as jest.Mock).mockReturnValue({
+      ...model,
+      elements: model.elements.map(modelElement => (
+        modelElement.id === 'robot-1' ? { ...modelElement, style: { ...modelElement.style, BatteryLevel: 0 } } : modelElement
+      )),
+    });
+    render(
+      <DiagramElementProperties
+        element={element}
+        metamodel={metamodel}
+        diagramId="diagram-1"
+        onChange={jest.fn()}
+        propertySections={[
+          { id: 'robot-status', name: 'Robot Status', metaClassIds: ['robot'], attributeNames: ['BatteryLevel'], referenceNames: [] },
+        ]}
+      />
+    );
+
+    expect(await screen.findByRole('spinbutton', { name: 'BatteryLevel' })).toHaveValue(0);
+  });
 });
