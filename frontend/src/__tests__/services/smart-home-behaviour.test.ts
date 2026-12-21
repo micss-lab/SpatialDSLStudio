@@ -12,6 +12,8 @@ import { concreteSyntaxResolver, isDrawnIn3D } from '../../services/diagram/conc
 import { getElementLabel } from '../../components/diagram/2d/utils/appearanceUtils';
 import { exampleDataService } from '../../services/metamodel/exampleData.service';
 import { modelValidationService } from '../../services/model/model-validation.service';
+import { ModelMigrationService } from '../../services/model/model-migration.service';
+import { ModelElementCrudService } from '../../services/model/model-element-crud.service';
 import { behaviourElements, behaviourLanguage, modelBehaviours, ownerBehaviours } from '../../services/behaviour/behaviour-net';
 import { behaviourFindings, reachabilityGraph } from '../../services/behaviour/behaviour-analysis';
 
@@ -69,6 +71,18 @@ describe('Smart Home behaviours', () => {
     expect(validate(starter.models[0], starter.metamodels[0])).toEqual([]);
     const { language, elements } = behavioursOf(starter.models[0], starter.metamodels[0]);
     expect(behaviourFindings(elements, language)).toEqual([]);
+  });
+
+  it('keeps a place without a Capacity when Studio loads the model or adds a place, so the places have no limit', () => {
+    jest.spyOn(metamodelService, 'getMetamodelById').mockReturnValue(metamodel);
+    const loaded: Model = JSON.parse(JSON.stringify(model));
+    new ModelMigrationService().migrateNewAttributesOnLoad([loaded]);
+    const added = new ModelElementCrudService().addModelElement(loaded, classId('Place'), jest.fn(), { name: 'Spare' })!;
+
+    expect(['Idle', 'Heating', 'Spare'].map(name => named(name, loaded).style.Capacity)).toEqual([undefined, undefined, undefined]);
+    expect(added.style.InitialTokens).toBe(0);
+    const { language, elements } = behavioursOf(loaded, metamodel);
+    expect(behaviourFindings(elements.filter(element => element.id !== added.id), language)).toEqual([]);
   });
 
   it('gives Plug logic to the three smart plugs and Heating budget to the two thermostats, and no token to other devices', () => {
