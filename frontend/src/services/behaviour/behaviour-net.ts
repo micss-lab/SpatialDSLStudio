@@ -92,6 +92,12 @@ export interface RobotBehaviours {
   netIdByRobot: Record<string, string>;
 }
 
+export interface ModelBehaviour {
+  net: BehaviourNet;
+  /** The number of mobile robots that use the behaviour, at least 1. */
+  robots: number;
+}
+
 const BEHAVIOUR_CLASSES = ['StateMachine', 'PetriNet'];
 
 /** The words of an Action value, such as `Pick, GoToDropoff`. */
@@ -253,4 +259,13 @@ export function robotBehaviours(elements: BehaviourElement[]): RobotBehaviours {
     .filter((id, index, all) => all.indexOf(id) === index)
     .sort();
   return { nets: used.map(id => behaviourNet(behaviours[id], elements)), netIdByRobot };
+}
+
+/** Each StateMachine and PetriNet of a model, in model order. */
+export function modelBehaviours(elements: BehaviourElement[]): ModelBehaviour[] {
+  const robots: Record<string, number> = {};
+  const { netIdByRobot } = robotBehaviours(elements);
+  Object.keys(netIdByRobot).forEach(robot => { robots[netIdByRobot[robot]] = (robots[netIdByRobot[robot]] || 0) + 1; });
+  return elements.filter(element => BEHAVIOUR_CLASSES.indexOf(element.className) >= 0)
+    .map(behaviour => ({ net: behaviourNet(behaviour, elements), robots: Math.max(1, robots[behaviour.id] || 0) }));
 }
