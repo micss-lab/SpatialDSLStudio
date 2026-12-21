@@ -1,4 +1,4 @@
-import { BehaviourElement, BehaviourNet, behaviourNet, robotBehaviours } from './behaviour-net';
+import { BehaviourElement, BehaviourNet, modelBehaviours } from './behaviour-net';
 
 /**
  * Checks of a behaviour net before a run.
@@ -87,6 +87,32 @@ const canFire = (step: Step, marking: Marking, capacities: Array<number | null>)
   })
 );
 
+const fire = (step: Step, marking: Marking): Marking => {
+  const next = marking.slice();
+  step.changes.forEach(([place, change]) => { next[place] += change; });
+  return next;
+};
+
+/** The start marking: the shared tokens, and one token for each robot in the place where robots start. */
+export const initialMarking = (net: BehaviourNet, robots: number): Marking => (
+  net.places.map(place => place.initialTokens + (place.robotStart ? robots : 0))
+);
+
+/** The IDs of the transitions that can fire in a marking, in the order of `net.transitions`. Guards are not read. */
+export function enabledTransitions(net: BehaviourNet, marking: Marking): string[] {
+  const capacities = net.places.map(place => place.capacity);
+  return stepsOf(net).filter(step => canFire(step, marking, capacities)).map(step => step.id);
+}
+
+/** The marking after the transition fires. */
+export function fireTransition(net: BehaviourNet, marking: Marking, transitionId: string): Marking {
+  const step = stepsOf(net).find(candidate => candidate.id === transitionId);
+  if (!step || !canFire(step, marking, net.places.map(place => place.capacity))) {
+    throw new Error(`Transition ${transitionId} of behaviour "${net.name}" cannot fire.`);
+  }
+  return fire(step, marking);
+}
+
 /**
  * The reachability graph of a net for a number of robots, stopped at `limit` markings.
  * If a marking covers an earlier marking on its path and grows only in places
@@ -96,7 +122,7 @@ const canFire = (step: Step, marking: Marking, capacities: Array<number | null>)
 export function reachabilityGraph(net: BehaviourNet, robots: number, limit = MARKING_LIMIT): ReachabilityGraph {
   const capacities = net.places.map(place => place.capacity);
   const steps = stepsOf(net);
-  const initial = net.places.map(place => place.initialTokens + (place.robotStart ? robots : 0));
+  const initial = initialMarking(net, robots);
   const markings: Marking[] = [initial];
   const parents: number[] = [-1];
   const indexByKey = new Map<string, number>([[initial.join(','), 0]]);
@@ -107,8 +133,7 @@ export function reachabilityGraph(net: BehaviourNet, robots: number, limit = MAR
     const marking = markings[current];
     for (const step of steps) {
       if (!canFire(step, marking, capacities)) continue;
-      const next = marking.slice();
-      step.changes.forEach(([place, change]) => { next[place] += change; });
+      const next = fire(step, marking);
       for (let ancestor = current; ancestor >= 0; ancestor = parents[ancestor]) {
         const earlier = markings[ancestor];
         const covers = next.every((tokens, place) => (
@@ -279,14 +304,5 @@ const pathTo = (graph: ReachabilityGraph, target: number): string[] => {
  * is checked once, for the number of mobile robots that use it (at least 1).
  */
 export function behaviourFindings(elements: BehaviourElement[], limit = MARKING_LIMIT): BehaviourFinding[] {
-  const behaviours = elements.filter(element => element.className === 'StateMachine' || element.className === 'PetriNet');
-  if (behaviours.length === 0) return [];
-  const robotsByNet: Record<string, number> = {};
-  const { netIdByRobot } = robotBehaviours(elements);
-  Object.keys(netIdByRobot).forEach(robot => {
-    robotsByNet[netIdByRobot[robot]] = (robotsByNet[netIdByRobot[robot]] || 0) + 1;
-  });
-  return behaviours.flatMap(behaviour => (
-    netFindings(behaviourNet(behaviour, elements), Math.max(1, robotsByNet[behaviour.id] || 0), limit)
-  ));
+  return modelBehaviours(elements).flatMap(({ net, robots }) => netFindings(net, robots, limit));
 }
