@@ -336,7 +336,8 @@ class SolidStationTests(unittest.TestCase):
         walkways = [(w["x"], w["y"], w["length"] / 2.0, w["width"] / 2.0, w["yaw"]) for w in layout["walkways"]]
         for group in ("pickups", "dropoffs", "chargers"):
             for rec in layout[group]:
-                x, y = mas.grid.nearest_free_point((rec["x"], rec["y"]))
+                x, y = mas.grid.approach_point((rec["x"], rec["y"]))
+                self.assertTrue(mas.grid.has_room(*mas.grid.world_to_cell(x, y)), rec["name"])
                 self.assertTrue(any(in_area(w, x, y) for w in walkways), rec["name"])
         poses = {r.name: (r.x, r.y, r.heading) for r in mas.robots}
         stopped = set()
