@@ -3,6 +3,7 @@ import { Metamodel } from '../../../../shared/types';
 import { prismaMock } from '../helpers/prisma.mock';
 import { metamodelEvolutionService } from '../../services/lifecycle/metamodel-evolution.service';
 import { projectCheckpointService } from '../../services/lifecycle/project-checkpoint.service';
+import { withImports } from '../../../../shared/libraries';
 
 const projectId = 'project-uuid-1';
 const metamodelId = 'metamodel-uuid-1';
@@ -246,6 +247,52 @@ describe('MetamodelEvolutionService', () => {
     expect(emptyRules.targetHash).toBe(plain.targetHash);
     expect(plain.sourceHash).toBe(plain.targetHash);
     expect(withRule.targetHash).not.toBe(plain.targetHash);
+  });
+
+  it('evolves a metamodel that imports a library without letting it change the library classes', async () => {
+    const imports = [{ library: 'spatialdsl.behaviour', version: 1 }];
+    const robot = { ...currentMetamodel.classes[0], superTypes: ['b0000000-0000-4000-8000-000000000001'] };
+    prismaMock.metamodel.findFirst.mockResolvedValue({ ...metamodelRow, classes: [robot], imports } as any);
+    const current = await metamodelEvolutionService.preview(projectId, metamodelId, {
+      ...currentMetamodel, classes: [robot], imports,
+    });
+    expect(current.changes).toEqual([]);
+    expect(current.sourceHash).toBe(current.targetHash);
+
+    const loaded = withImports({ ...currentMetamodel, classes: [robot], imports });
+    const editedCopy = {
+      ...loaded,
+      classes: loaded.classes.map(metaClass => (metaClass.name === 'State' ? { ...metaClass, abstract: true, name: 'Mode' } : metaClass)),
+    };
+    const preview = await metamodelEvolutionService.preview(projectId, metamodelId, editedCopy);
+    expect(preview.changes).toEqual([]);
+
+    await expect(metamodelEvolutionService.preview(projectId, metamodelId, { ...loaded, imports: [] }))
+      .rejects.toThrow('Robot has unknown supertype b0000000-0000-4000-8000-000000000001');
+
+    await expect(metamodelEvolutionService.preview(projectId, metamodelId, {
+      ...loaded, imports: [{ library: 'spatialdsl.behaviour', version: 5 }],
+    })).rejects.toThrow('nextMetamodel.imports[0] names library spatialdsl.behaviour version 5, which Studio does not have');
+
+    jest.spyOn(projectCheckpointService, 'create').mockResolvedValue({
+      id: 'checkpoint-uuid-1', projectId, sequence: 1, contentHash: 'sha256:checkpoint', createdById: userId,
+      createdAt: '2026-12-21T12:00:00.000Z',
+    });
+    (prismaMock.$transaction as any).mockImplementation(async (operation: Function) => operation(prismaMock));
+    (prismaMock.metamodelMigration.create as any).mockResolvedValue({
+      id: 'migration-uuid-1', projectId, metamodelId, sourceCheckpointId: 'checkpoint-uuid-1',
+      sourceHash: preview.sourceHash, targetHash: preview.targetHash, status: 'APPLIED', changeSet: [],
+      impactReport: preview, migrationReport: {}, createdById: userId,
+      createdAt: new Date('2026-12-21T12:00:00.000Z'), appliedAt: new Date('2026-12-21T12:00:01.000Z'),
+    });
+    await metamodelEvolutionService.apply(projectId, metamodelId, {
+      nextMetamodel: editedCopy, expectedSourceHash: preview.sourceHash, rules: [],
+    }, userId);
+
+    expect(prismaMock.metamodel.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: metamodelId },
+      data: expect.objectContaining({ classes: [robot], enums: [], imports }),
+    }));
   });
 
   it('rejects a stale expected source hash before creating a recovery checkpoint', async () => {

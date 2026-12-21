@@ -24,7 +24,6 @@ import {
   SpatialQuickFixApplied,
   SpatialQuickFixPreview,
   SpatialQuickFixRequest,
-  SpatialRule,
 } from '../../../shared/types';
 import { sharingService } from './sharing.service';
 import { canPerformOperation } from '../middleware/permissions';
@@ -37,6 +36,7 @@ import {
 } from '../../../shared/spatial';
 import { contentHash } from './lifecycle/canonical';
 import { planSpatialQuickFix } from './spatial-quick-fix';
+import { metamodelFromRow } from './metamodel-row';
 
 export interface DiagramWithPermission extends Diagram, ResourceWithPermission {}
 
@@ -751,17 +751,7 @@ class DiagramService {
       throw new ApiError(404, 'Metamodel not found');
     }
 
-    const metamodel: Metamodel = {
-      id: metamodelRow.id,
-      name: metamodelRow.name,
-      eClass: metamodelRow.eClass || '',
-      uri: metamodelRow.uri,
-      prefix: metamodelRow.prefix,
-      classes: (metamodelRow.classes as unknown as MetaClass[]) || [],
-      enums: (metamodelRow.enums as any) || [],
-      constraints: (metamodelRow.constraints as any) || [],
-      conformsTo: metamodelRow.conformsToId,
-    };
+    const metamodel = metamodelFromRow(metamodelRow);
     const modelElements = (model.elements as unknown as ModelElement[]) || [];
     const elementIndex = modelElements.findIndex(e => e.id === modelElementId);
     const representation = await this.getActiveRepresentationForDiagram(diagram, userId);
@@ -838,17 +828,7 @@ class DiagramService {
       throw new ApiError(404, 'Metamodel not found');
     }
 
-    const metamodel: Metamodel = {
-      id: metamodelRow.id,
-      name: metamodelRow.name,
-      eClass: metamodelRow.eClass || '',
-      uri: metamodelRow.uri,
-      prefix: metamodelRow.prefix,
-      classes: (metamodelRow.classes as unknown as MetaClass[]) || [],
-      enums: (metamodelRow.enums as any) || [],
-      constraints: (metamodelRow.constraints as any) || [],
-      conformsTo: metamodelRow.conformsToId,
-    };
+    const metamodel = metamodelFromRow(metamodelRow);
     const metaClass = metamodel.classes.find(cls => cls.id === metaClassId);
     const representation = await this.getActiveRepresentationForDiagram(diagram, userId);
 
@@ -955,17 +935,7 @@ class DiagramService {
       throw new ApiError(404, 'Metamodel not found');
     }
 
-    const metamodel: Metamodel = {
-      id: metamodelRow.id,
-      name: metamodelRow.name,
-      eClass: metamodelRow.eClass || '',
-      uri: metamodelRow.uri,
-      prefix: metamodelRow.prefix,
-      classes: (metamodelRow.classes as unknown as MetaClass[]) || [],
-      enums: (metamodelRow.enums as any) || [],
-      constraints: (metamodelRow.constraints as any) || [],
-      conformsTo: metamodelRow.conformsToId,
-    };
+    const metamodel = metamodelFromRow(metamodelRow);
     const representation = await this.getActiveRepresentationForDiagram(diagram, userId);
     const modelElements = (model.elements as unknown as ModelElement[]) || [];
     const elementIndex = modelElements.findIndex(e => e.id === modelElementId);
@@ -1018,12 +988,7 @@ class DiagramService {
       id: row.id, name: row.name, metamodelId: row.metamodelId, conformsTo: row.conformsToId,
       elements,
     };
-    const metamodel: Metamodel = {
-      id: language.id, name: language.name, uri: language.uri, prefix: language.prefix,
-      eClass: language.eClass || '', conformsTo: language.conformsToId,
-      classes: (language.classes as unknown as MetaClass[]) || [],
-      spatialRules: (language.spatialRules as unknown as SpatialRule[]) || [],
-    };
+    const metamodel = metamodelFromRow(language);
     const result = planSpatialQuickFix(metamodel, model, request);
     if (result.status === 'stale') throw new ApiError(409, 'This spatial issue has changed. Refresh validation and try again.');
     if (result.status !== 'ready') {
@@ -1183,17 +1148,7 @@ class DiagramService {
           throw new ApiError(404, 'Metamodel not found');
         }
 
-        const metamodel: Metamodel = {
-          id: metamodelRow.id,
-          name: metamodelRow.name,
-          eClass: metamodelRow.eClass || '',
-          uri: metamodelRow.uri,
-          prefix: metamodelRow.prefix,
-          classes: (metamodelRow.classes as unknown as MetaClass[]) || [],
-          enums: (metamodelRow.enums as any) || [],
-          constraints: (metamodelRow.constraints as any) || [],
-          conformsTo: metamodelRow.conformsToId,
-        };
+        const metamodel = metamodelFromRow(metamodelRow);
         const representation = await this.getActiveRepresentationForDiagram(diagram, userId);
         nextModelElement = this.validateAndApplyPinAttachment(
           nextModelElement,

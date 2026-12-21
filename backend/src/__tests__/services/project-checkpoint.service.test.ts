@@ -207,6 +207,60 @@ describe('ProjectCheckpointService', () => {
     expect(current.artifacts.find(item => item.id === 'metamodel-1')?.data.spatialRules).toBeUndefined();
   });
 
+  it('keeps metamodel imports through checkpoint and restore, without a dependency on the library', async () => {
+    const imports = [{ library: 'spatialdsl.behaviour', version: 1 }];
+    const robot = { id: 'robot', name: 'Robot', placement: '3d', superTypes: ['b0000000-0000-4000-8000-000000000001'] };
+    prismaMock.ePackage.findMany.mockResolvedValue([{
+      id: 'package-1', name: 'Ecore', nsURI: 'urn:ecore', nsPrefix: 'ecore', classes: [], userId, projectId,
+    }] as any);
+    let metamodelRow: any = {
+      id: 'metamodel-1', name: 'Fleet DSL', description: null, uri: 'urn:fleet', prefix: 'fleet',
+      eClass: null, classes: [robot], enums: [], constraints: [], spatialRules: [], imports,
+      conformsToId: 'package-1', userId, projectId,
+    };
+    prismaMock.metamodel.findMany.mockImplementation((async () => [metamodelRow]) as any);
+
+    const manifest = await projectCheckpointService.buildManifest(projectId);
+    const snapshot = manifest.artifacts.find(item => item.id === 'metamodel-1')!;
+    expect(snapshot.data.imports).toEqual(imports);
+    expect(snapshot.data.classes).toEqual([robot]);
+    expect(snapshot.dependencies).toEqual([{ type: 'epackage', id: 'package-1' }]);
+
+    prismaMock.projectCheckpoint.findFirst.mockResolvedValue({
+      id: 'checkpoint-1', projectId, sequence: 1, tag: null, message: null, manifest,
+      contentHash: manifest.contentHash, createdById: userId, createdAt: new Date('2026-12-21T12:00:00.000Z'),
+    } as any);
+    (prismaMock.$transaction as any).mockImplementation(async (operation: Function) => operation(prismaMock));
+    (prismaMock.metamodel.upsert as any).mockImplementation(async ({ create }: any) => {
+      metamodelRow = { ...create };
+      return create;
+    });
+    metamodelRow = { ...metamodelRow, imports: [] };
+
+    const restored = await projectCheckpointService.restore(projectId, 'checkpoint-1', manifest.contentHash);
+
+    expect(metamodelRow.imports).toEqual(imports);
+    expect(restored.contentHash).toBe(manifest.contentHash);
+  });
+
+  it('hashes a metamodel without imports exactly as before imports existed', async () => {
+    const legacyRow = {
+      id: 'metamodel-1', name: 'Warehouse DSL', description: null, uri: 'urn:warehouse', prefix: 'wh',
+      eClass: null, classes: [], enums: [], constraints: [], spatialRules: [], conformsToId: 'package-1', userId, projectId,
+    };
+    prismaMock.ePackage.findMany.mockResolvedValue([{
+      id: 'package-1', name: 'Ecore', nsURI: 'urn:ecore', nsPrefix: 'ecore', classes: [], userId, projectId,
+    }] as any);
+    prismaMock.metamodel.findMany.mockResolvedValue([legacyRow] as any);
+    const legacy = await projectCheckpointService.buildManifest(projectId);
+
+    prismaMock.metamodel.findMany.mockResolvedValue([{ ...legacyRow, imports: [] }] as any);
+    const current = await projectCheckpointService.buildManifest(projectId);
+
+    expect(current.contentHash).toBe(legacy.contentHash);
+    expect(current.artifacts.find(item => item.id === 'metamodel-1')?.data.imports).toBeUndefined();
+  });
+
   it('restores a verified checkpoint and confirms the graph root hash', async () => {
     const manifest = await projectCheckpointService.buildManifest(projectId);
     prismaMock.projectCheckpoint.findFirst.mockResolvedValue({

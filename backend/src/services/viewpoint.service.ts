@@ -5,7 +5,6 @@ import {
   ConcreteSyntax,
   ConcreteSyntaxEdge,
   CreateViewpointRequest,
-  MetaClass,
   MetaReference,
   Metamodel,
   RepresentationConditionalStyle,
@@ -20,6 +19,7 @@ import {
 } from '../../../shared/types';
 import { sharingService } from './sharing.service';
 import { canPerformOperation } from '../middleware/permissions';
+import { metamodelFromRow } from './metamodel-row';
 import {
   validateConcreteSyntaxMapVerticalPlacements,
   validateConcreteSyntaxVerticalPlacement,
@@ -43,20 +43,6 @@ class ViewpointService {
   private assertValidConcreteSyntaxMap(value: unknown, path: string): void {
     const errors = validateConcreteSyntaxMapVerticalPlacements(value, path);
     if (errors.length > 0) throw new ApiError(400, errors[0]);
-  }
-
-  private mapToMetamodel(row: any): Metamodel {
-    return {
-      id: row.id,
-      name: row.name,
-      eClass: row.eClass || '',
-      uri: row.uri,
-      prefix: row.prefix,
-      classes: (row.classes as unknown as MetaClass[]) || [],
-      enums: row.enums || [],
-      constraints: row.constraints || [],
-      conformsTo: row.conformsToId,
-    };
   }
 
   private mapToViewpoint(row: any): Viewpoint {
@@ -914,7 +900,7 @@ class ViewpointService {
       throw new ApiError(404, 'Metamodel not found');
     }
 
-    const metamodel = this.mapToMetamodel(metamodelRow);
+    const metamodel = metamodelFromRow(metamodelRow);
     const viewpointId = uuidv4();
     const representationDescription = this.buildDefaultRepresentationDescription(viewpointId, metamodel);
 
@@ -952,7 +938,7 @@ class ViewpointService {
     });
     if (existing) return this.mapToViewpoint(existing);
 
-    const metamodel = this.mapToMetamodel(metamodelRow);
+    const metamodel = metamodelFromRow(metamodelRow);
     const viewpointId = uuidv4();
     const representationDescription = this.buildDefaultRepresentationDescription(viewpointId, metamodel);
     const defaultName = await this.generateUniqueDefaultName(metamodelId);

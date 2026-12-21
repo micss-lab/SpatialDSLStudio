@@ -611,4 +611,93 @@ describe('MetamodelService', () => {
       expect(result.spatialRules).toEqual([keptRule]);
     });
   });
+
+  describe('library imports', () => {
+    const BEHAVIOUR = { library: 'spatialdsl.behaviour', version: 1 };
+    const OWNER_ID = 'b0000000-0000-4000-8000-000000000001';
+    const STATE_ID = 'b0000000-0000-4000-8000-000000000004';
+    const robot = { id: 'robot', name: 'Robot', eClass: 'EClass', abstract: false, superTypes: [OWNER_ID], attributes: [], references: [] };
+    const importingRow = { ...mockMetamodelRow, classes: [robot], imports: [BEHAVIOUR] };
+    const libraryCopy = (id: string) => ({
+      id, name: 'Copy', eClass: 'EClass', abstract: false, superTypes: [], attributes: [], references: [], importedFrom: BEHAVIOUR,
+    });
+
+    beforeEach(() => {
+      sharingServiceMock.checkAccess.mockResolvedValue({ hasAccess: true, isOwner: true });
+      prismaMock.ePackage.findFirst.mockResolvedValue({ id: 'pkg-uuid-1' } as any);
+    });
+
+    it('stores only the own classes and the imports, and returns the merged metamodel', async () => {
+      prismaMock.metamodel.create.mockResolvedValue(importingRow as any);
+
+      const result = await metamodelService.create({
+        name: 'Fleet', uri: 'urn:fleet', prefix: 'fleet', conformsTo: 'pkg-uuid-1',
+        classes: [robot, libraryCopy(STATE_ID), libraryCopy('stray-copy')] as any,
+        imports: [{ ...BEHAVIOUR, extra: 'dropped' } as any],
+      }, 'user-uuid-1', 'DSL_DESIGNER');
+
+      expect(prismaMock.metamodel.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ classes: [robot], enums: [], imports: [BEHAVIOUR] }),
+      });
+      expect(result.imports).toEqual([BEHAVIOUR]);
+      expect(result.classes[0]).toEqual(robot);
+      expect(result.classes.slice(1).map(metaClass => metaClass.name)).toEqual([
+        'BehaviourOwner', 'Behaviour', 'StateMachine', 'State', 'Transition', 'PetriNet', 'Place', 'NetTransition', 'Arc',
+      ]);
+    });
+
+    it('rejects an import of a library that Studio does not have', async () => {
+      await expect(metamodelService.create({
+        name: 'Fleet', uri: 'urn:fleet', prefix: 'fleet', conformsTo: 'pkg-uuid-1',
+        imports: [{ library: 'spatialdsl.behaviour', version: 7 }],
+      }, 'user-uuid-1', 'DSL_DESIGNER')).rejects.toThrow(
+        'imports[0] names library spatialdsl.behaviour version 7, which Studio does not have'
+      );
+      expect(prismaMock.metamodel.create).not.toHaveBeenCalled();
+    });
+
+    it('strips library copies from an update with the stored imports', async () => {
+      prismaMock.metamodel.findUnique.mockResolvedValue(importingRow as any);
+      prismaMock.metamodel.update.mockResolvedValue(importingRow as any);
+
+      await metamodelService.update('mm-uuid-1', {
+        classes: [{ ...robot, name: 'Rover' }, { ...libraryCopy(STATE_ID), importedFrom: undefined }] as any,
+      }, 'user-uuid-1', 'DSL_DESIGNER');
+
+      expect(prismaMock.metamodel.update).toHaveBeenCalledWith({
+        where: { id: 'mm-uuid-1' },
+        data: { classes: [{ ...robot, name: 'Rover' }] },
+      });
+    });
+
+    it('validates spatial rules against the classes of the imported library too', async () => {
+      prismaMock.metamodel.findUnique.mockResolvedValue({ ...importingRow, imports: [] } as any);
+
+      await expect(metamodelService.update('mm-uuid-1', {
+        spatialRules: [{ id: 'r', name: 'Apart', kind: 'noOverlap', sourceClassId: STATE_ID, targetClassId: STATE_ID, severity: 'error' }],
+      }, 'user-uuid-1', 'DSL_DESIGNER')).rejects.toThrow(`references unknown metaclass ${STATE_ID}`);
+
+      prismaMock.metamodel.findUnique.mockResolvedValue(importingRow as any);
+      await expect(metamodelService.update('mm-uuid-1', {
+        spatialRules: [{ id: 'r', name: 'Apart', kind: 'noOverlap', sourceClassId: STATE_ID, targetClassId: STATE_ID, severity: 'error' }],
+      }, 'user-uuid-1', 'DSL_DESIGNER')).rejects.toThrow('which has placement None');
+    });
+
+    it('refuses changes to an imported class through the class operations', async () => {
+      prismaMock.metamodel.findFirst.mockResolvedValue(importingRow as any);
+      const readOnly = `Class ${STATE_ID} comes from library spatialdsl.behaviour version 1, which is read-only`;
+
+      await expect(metamodelService.updateClass('mm-uuid-1', STATE_ID, { name: 'Mode' }, 'user-uuid-1', 'DSL_DESIGNER'))
+        .rejects.toThrow(readOnly);
+      await expect(metamodelService.deleteClass('mm-uuid-1', STATE_ID, 'user-uuid-1', 'DSL_DESIGNER'))
+        .rejects.toThrow(readOnly);
+      await expect(metamodelService.addConstraint('mm-uuid-1', { id: 'c' } as any, STATE_ID, 'user-uuid-1', 'DSL_DESIGNER'))
+        .rejects.toThrow(readOnly);
+      await expect(metamodelService.addClass('mm-uuid-1', libraryCopy(STATE_ID) as any, 'user-uuid-1', 'DSL_DESIGNER'))
+        .rejects.toThrow(readOnly);
+      await expect(metamodelService.addClass('mm-uuid-1', libraryCopy('new-id') as any, 'user-uuid-1', 'DSL_DESIGNER'))
+        .rejects.toThrow('A class from a library cannot be added; import the library instead');
+      expect(prismaMock.metamodel.update).not.toHaveBeenCalled();
+    });
+  });
 });

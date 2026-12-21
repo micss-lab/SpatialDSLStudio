@@ -18,6 +18,7 @@ import { codeGenerationEngine } from './code-generation.engine';
 import { modelValidationEngine } from './model-validation.engine';
 import { testExecutionEngine } from './test-execution.engine';
 import { transformationEngine } from './transformation.engine';
+import { metamodelFromRow } from '../metamodel-row';
 
 class PipelineStepFailure extends Error {
   constructor(message: string, readonly output?: Record<string, any>) {
@@ -34,21 +35,6 @@ const mapModel = (row: any): Model => ({
   conformsTo: row.conformsToId,
   elements: Array.isArray(row.elements) ? row.elements : [],
   connections: Array.isArray(row.connections) ? row.connections : [],
-});
-
-const mapMetamodel = (row: any): Metamodel => ({
-  id: row.id,
-  projectId: row.projectId || undefined,
-  name: row.name,
-  description: row.description || undefined,
-  eClass: row.eClass || '',
-  uri: row.uri,
-  prefix: row.prefix,
-  conformsTo: row.conformsToId,
-  classes: Array.isArray(row.classes) ? row.classes : [],
-  enums: Array.isArray(row.enums) ? row.enums : [],
-  constraints: Array.isArray(row.constraints) ? row.constraints : [],
-  spatialRules: Array.isArray(row.spatialRules) ? row.spatialRules : [],
 });
 
 const mapRun = (row: any): HeadlessPipelineRun => {
@@ -128,7 +114,7 @@ export class HeadlessPipelineService {
       where: { id: modelRow.conformsToId, projectId },
     });
     if (!metamodelRow) throw new ApiError(409, `Model ${modelId} has no project-local metamodel`);
-    return { model: mapModel(modelRow), metamodel: mapMetamodel(metamodelRow) };
+    return { model: mapModel(modelRow), metamodel: metamodelFromRow(metamodelRow) };
   }
 
   private async executeStep(

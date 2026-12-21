@@ -22,6 +22,8 @@ import { isPlaced, resolvePlacement, validateMetaClassPlacement } from '../../..
 import { contentHash, stableStringify } from './canonical';
 import { projectCheckpointService } from './project-checkpoint.service';
 import { inheritedFeatures } from '../pipeline/model-validation.engine';
+import { importsOf, validateImports, withImports, withoutImports } from '../../../../shared/libraries';
+import { metamodelFromRow } from '../metamodel-row';
 
 const asArray = <T>(value: unknown): T[] => Array.isArray(value) ? value as T[] : [];
 const hasOwn = (value: Record<string, any>, key: string): boolean => (
@@ -46,21 +48,6 @@ const featureSummary = (value: MetaAttribute | MetaReference): Record<string, an
 });
 const classSummary = (value: MetaClass): Record<string, any> => ({ id: value.id, name: value.name });
 
-const toMetamodel = (row: any): Metamodel => ({
-  id: row.id,
-  projectId: row.projectId || undefined,
-  name: row.name,
-  description: row.description || undefined,
-  eClass: row.eClass || '',
-  uri: row.uri,
-  prefix: row.prefix,
-  classes: asArray<MetaClass>(row.classes),
-  enums: asArray(row.enums),
-  conformsTo: row.conformsToId,
-  constraints: asArray(row.constraints),
-  spatialRules: asArray(row.spatialRules),
-});
-
 const metamodelFingerprint = (metamodel: Metamodel): string => contentHash({
   id: metamodel.id,
   name: metamodel.name,
@@ -74,6 +61,7 @@ const metamodelFingerprint = (metamodel: Metamodel): string => contentHash({
   constraints: metamodel.constraints || [],
   // Omitted when empty so fingerprints of rule-free metamodels are unchanged.
   spatialRules: metamodel.spatialRules && metamodel.spatialRules.length > 0 ? metamodel.spatialRules : undefined,
+  imports: metamodel.imports && metamodel.imports.length > 0 ? metamodel.imports : undefined,
 });
 
 const matchesAttributeValue = (value: unknown, attribute: Record<string, any>): boolean => {
@@ -316,7 +304,7 @@ class MetamodelEvolutionService {
       db.testCase.findMany({ where: { projectId } }),
     ]);
     return {
-      current: toMetamodel(row),
+      current: metamodelFromRow(row),
       models: models || [], diagrams: diagrams || [], viewpoints: viewpoints || [],
       transformations: transformations || [], generators: generators || [], tests: tests || [],
     };
@@ -329,7 +317,18 @@ class MetamodelEvolutionService {
     rules: MetamodelMigrationRule[] = []
   ): Promise<MetamodelEvolutionReport> {
     const context = await this.loadContext(projectId, metamodelId);
-    return this.buildReport(context, next, rules);
+    return this.buildReport(context, this.targetOf(next), rules);
+  }
+
+  /**
+   * The target metamodel with the library classes of its imports as Studio
+   * has them, so a changed copy of a library class cannot evolve the library.
+   */
+  private targetOf(next: Metamodel): Metamodel {
+    if (!next || typeof next !== 'object' || !Array.isArray(next.classes)) return next;
+    const errors = validateImports(next.imports, 'nextMetamodel.imports');
+    if (errors.length > 0) throw new ApiError(400, errors[0]);
+    return withImports({ ...next, imports: importsOf(next) });
   }
 
   private buildReport(
@@ -636,7 +635,7 @@ class MetamodelEvolutionService {
         if (metamodelFingerprint(context.current) !== report.sourceHash) {
           throw new ApiError(409, 'Metamodel changed while the migration was being prepared');
         }
-        const next = request.nextMetamodel;
+        const next = this.targetOf(request.nextMetamodel);
         appliedReport = this.buildReport(context, next, rules);
         if (appliedReport.blockers.length > 0) {
           throw new ApiError(409, `Evolution is blocked: ${appliedReport.blockers.join('; ')}`);
@@ -703,6 +702,7 @@ class MetamodelEvolutionService {
           }
         }
 
+        const own = withoutImports(next);
         await tx.metamodel.update({
           where: { id: metamodelId },
           data: {
@@ -711,10 +711,11 @@ class MetamodelEvolutionService {
             uri: next.uri,
             prefix: next.prefix,
             eClass: next.eClass || null,
-            classes: next.classes as any,
-            enums: (next.enums || []) as any,
+            classes: own.classes as any,
+            enums: (own.enums || []) as any,
             constraints: (next.constraints || []) as any,
             spatialRules: (next.spatialRules || []) as any,
+            imports: (next.imports || []) as any,
           },
         });
 
