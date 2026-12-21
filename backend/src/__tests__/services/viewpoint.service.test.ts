@@ -445,7 +445,7 @@ describe('ViewpointService', () => {
       expect(description.visibleMetaClassIds).toEqual(expect.arrayContaining([OWNER_ID, STATE_MACHINE_ID]));
       expect(description.creatableMetaClassIds).toContain(STATE_MACHINE_ID);
       expect(description.creatableMetaClassIds).not.toContain(OWNER_ID);
-      expect(description.concreteSyntaxByMetaClassId[STATE_MACHINE_ID]).toBeDefined();
+      expect(description.concreteSyntaxByMetaClassId?.[STATE_MACHINE_ID]).toBeDefined();
     });
 
     it('does not create a default viewpoint during a project-scoped read', async () => {
