@@ -201,6 +201,15 @@ target summaries (`id`, `name`, `className`), so a template such as
 and in pipeline runs. The browser-only runtime identifiers above are not
 available there.
 
+Both generators also expose the robot behaviours. `behaviourNets` holds the
+state machines and Petri nets that robots use, as nets, and each robot has the
+ID of its net in `behaviourNetId`. `behaviourCode` holds the same nets with
+names for generated code: a type name for each net (`typeName`), a constant
+for each place and transition (`constant`), and the guard words and action
+words that the nets use, each with a method name (`behaviourCode.guards`,
+`behaviourCode.actions`). The Visual Components configuration uses them for
+its Java files.
+
 ## Placement fields
 
 Elements of classes with placement 2D or 3D get these template fields:
