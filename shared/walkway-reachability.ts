@@ -99,27 +99,11 @@ class FloorGrid {
       }
     }
 
-    layout.obstacles.forEach(area => {
-      const hx = area.length / 2 + ROBOT_RADIUS, hy = area.width / 2 + ROBOT_RADIUS;
-      this.eachCellIn(area, hx, hy, cell => { this.blocked[cell] = 1; });
-    });
-    layout.noGoAreas.map(areaGeometry).forEach(area => {
-      const hx = area.hx + ROBOT_RADIUS, hy = area.hy + ROBOT_RADIUS;
-      const cosine = Math.abs(area.cosine), sine = Math.abs(area.sine);
-      const halfCell = CELL / 2;
-      const xLimit = hx * cosine + hy * sine + halfCell;
-      const yLimit = hx * sine + hy * cosine + halfCell;
-      const projected = halfCell * (cosine + sine);
-      const expanded = { ...area, hx, hy };
-      this.eachCellIn(area, xLimit, yLimit, cell => {
-        const point = this.center(cell);
-        if (Math.abs(point.x - area.x) <= xLimit && Math.abs(point.y - area.y) <= yLimit
-            && contains(expanded, point, projected)) {
-          this.blocked[cell] = 1;
-          this.noGo.add(cell);
-        }
-      });
-    });
+    layout.obstacles.forEach(area => this.eachCellTouched(area, cell => { this.blocked[cell] = 1; }));
+    layout.noGoAreas.forEach(area => this.eachCellTouched(area, cell => {
+      this.blocked[cell] = 1;
+      this.noGo.add(cell);
+    }));
     layout.walkways.forEach((lane, index) => {
       const direction = lane.direction;
       if (direction !== 'forward' && direction !== 'backward') return;
@@ -159,32 +143,94 @@ class FloorGrid {
     }
   }
 
+  /** Visits each cell that the rotated area, grown by the robot radius, touches. */
+  private eachCellTouched(floorArea: FloorArea, visit: (cell: number) => void): void {
+    const area = areaGeometry(floorArea);
+    const hx = area.hx + ROBOT_RADIUS, hy = area.hy + ROBOT_RADIUS;
+    const cosine = Math.abs(area.cosine), sine = Math.abs(area.sine);
+    const halfCell = CELL / 2;
+    const xLimit = hx * cosine + hy * sine + halfCell;
+    const yLimit = hx * sine + hy * cosine + halfCell;
+    const projected = halfCell * (cosine + sine);
+    const expanded = { ...area, hx, hy };
+    this.eachCellIn(area, xLimit, yLimit, cell => {
+      const point = this.center(cell);
+      if (Math.abs(point.x - area.x) <= xLimit && Math.abs(point.y - area.y) <= yLimit
+          && contains(expanded, point, projected)) visit(cell);
+    });
+  }
+
   private isFree(cell: number): boolean {
     return this.blocked[cell] === 0;
+  }
+
+  private hasRoom(cell: number): boolean {
+    const x = cell % this.nx, y = Math.floor(cell / this.nx);
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) if (!this.isFree(this.index(x + dx, y + dy))) return false;
+    }
+    return true;
+  }
+
+  /** The cell nearest to (x, y) in a straight line that `accept` takes; of equally near cells, the first found. */
+  private nearest(x: number, y: number, accept: (cell: number) => boolean): number {
+    if (accept(this.index(x, y))) return this.index(x, y);
+    let best = -1, bestDistance = Infinity;
+    for (let radius = 1; radius <= Math.max(this.nx, this.ny) && radius <= bestDistance; radius += 1) {
+      for (let dx = Math.max(-radius, -x); dx <= Math.min(radius, this.nx - 1 - x); dx += 1) {
+        for (let dy = Math.max(-radius, -y); dy <= Math.min(radius, this.ny - 1 - y); dy += 1) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+          const cell = this.index(x + dx, y + dy);
+          const distance = Math.hypot(dx, dy);
+          if (distance < bestDistance && accept(cell)) {
+            best = cell;
+            bestDistance = distance;
+          }
+        }
+      }
+    }
+    return best;
   }
 
   onWalkway(point: FloorPoint): boolean {
     return this.walkways.length === 0 || this.walkways.some(area => contains(area, point));
   }
 
-  cellFor(point: FloorPoint): number {
+  /**
+   * The cell a trip starts or ends in, chosen as the brain chooses it. A robot starts in the nearest free
+   * cell. A goal that a solid element covers moves to the nearest cell with free cells all round it that
+   * joins the nearest free cell, or to the nearest free cell if no such cell has that room.
+   */
+  cellFor(point: FloorPoint, goal = false): number {
     if (!this.onWalkway(point)) return -1;
     const [px, py] = this.coordinates(point);
     if (this.noGo.has(this.index(px, py))) return -1;
     const x = Math.max(0, Math.min(px, this.nx - 1)), y = Math.max(0, Math.min(py, this.ny - 1));
     if (this.isFree(this.index(x, y))) return this.index(x, y);
+    const near = this.nearest(x, y, cell => this.isFree(cell));
+    if (!goal || near < 0) return near;
+    const region = this.region(near);
+    const roomy = this.nearest(x, y, cell => region[cell] === 1 && this.hasRoom(cell));
+    return roomy >= 0 ? roomy : near;
+  }
 
-    // Use the same search order as the brain when a physical obstacle covers a goal.
-    for (let radius = 1; radius <= Math.max(this.nx, this.ny); radius += 1) {
-      for (let dx = Math.max(-radius, -x); dx <= Math.min(radius, this.nx - 1 - x); dx += 1) {
-        for (let dy = Math.max(-radius, -y); dy <= Math.min(radius, this.ny - 1 - y); dy += 1) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
-          const cell = this.index(x + dx, y + dy);
-          if (this.isFree(cell)) return cell;
-        }
+  /** The free cells that a robot can reach from the free cell `start`, whatever the walkway directions. */
+  private region(start: number): Uint8Array {
+    const reached = new Uint8Array(this.blocked.length);
+    const queue = [start];
+    reached[start] = 1;
+    for (let cursor = 0; cursor < queue.length; cursor += 1) {
+      const cell = queue[cursor];
+      const x = cell % this.nx, y = Math.floor(cell / this.nx);
+      for (const [dx, dy] of NEIGHBORS) {
+        const next = this.index(x + dx, y + dy);
+        if (!this.isFree(next) || reached[next]) continue;
+        if (dx && dy && (!this.isFree(this.index(x + dx, y)) || !this.isFree(this.index(x, y + dy)))) continue;
+        reached[next] = 1;
+        queue.push(next);
       }
     }
-    return -1;
+    return reached;
   }
 
   routesFrom(start: number): Uint8Array {
@@ -215,7 +261,8 @@ export function checkWalkwayReachability(layout: NavigationLayout): Reachability
   const sites = [...robots, ...goals];
   if (sites.length === 0) return [];
   const grid = new FloorGrid(layout);
-  const cells = new Map(sites.map(site => [site.id, grid.cellFor(site)]));
+  const goalIds = new Set(goals.map(goal => goal.id));
+  const cells = new Map(sites.map(site => [site.id, grid.cellFor(site, goalIds.has(site.id))]));
   const goalCells = new Set(goals.map(goal => cells.get(goal.id)!).filter(cell => cell >= 0));
   const routes = new Map<number, Set<number>>();
   const reaches = (from: FloorSite, to: FloorSite): boolean => {

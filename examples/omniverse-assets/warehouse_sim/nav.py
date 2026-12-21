@@ -60,11 +60,11 @@ class Lane:
 class OccupancyGrid:
     """Uniform grid marking the cells a robot centre must not enter.
 
-    obstacles: list of axis-aligned (center_x, center_y, half_x, half_y).
-    drivable: optional list of (center_x, center_y, half_x, half_y, yaw_deg)
-    areas; when given, robots stay inside their union. `inflate` is the robot
-    radius: obstacles grow by it and the drivable union shrinks by it, so the
-    whole robot keeps clear of obstacles and stays on the drivable areas.
+    obstacles: list of solid areas, each (center_x, center_y, half_x, half_y,
+    yaw_deg); robots go round them. drivable: optional list of areas in the
+    same format; when given, robots stay inside their union. `inflate` is the
+    robot radius: obstacles grow by it and the drivable union shrinks by it, so
+    the whole robot keeps clear of obstacles and stays on the drivable areas.
     lanes: optional Lane rules. In a cell inside a one-way lane, no move may
     point against its heading; in a cell inside a speed-limited lane, the
     lowest limit applies.
@@ -81,14 +81,18 @@ class OccupancyGrid:
         self.headings = {}
         self.speed_limits = {}
         self.no_go_cells = set()
+        self._approach_cells = {}
         for lane in lanes or []:
             self._add_lane(lane)
         if drivable:
             self._block_outside(drivable, inflate)
-        for (ox, oy, hx, hy) in obstacles:
-            self._block_rect(ox, oy, hx + inflate, hy + inflate)
+        for area in obstacles:
+            for cell in self._cells_touched(area, inflate):
+                self.blocked[cell[0]][cell[1]] = True
         for area in no_go or []:
-            self._block_no_go(area, inflate)
+            for cell in self._cells_touched(area, inflate):
+                self.no_go_cells.add(cell)
+                self.blocked[cell[0]][cell[1]] = True
 
     def _block_outside(self, areas, inset):
         inside = [[any(in_area(area, *self.cell_to_world(i, j)) for area in areas) for j in range(self.ny)]
@@ -119,7 +123,8 @@ class OccupancyGrid:
         """Whether a move in direction (dx, dy) out of or into cell (i, j) keeps every one-way rule there."""
         return all(dx * hx + dy * hy > -1e-9 for hx, hy in self.headings.get((i, j), ()))
 
-    def _block_no_go(self, area, inflate):
+    def _cells_touched(self, area, inflate):
+        """The cells that a rotated area, grown by `inflate`, touches."""
         cx, cy, hx, hy, yaw = area
         hx += inflate
         hy += inflate
@@ -139,18 +144,10 @@ class OccupancyGrid:
                 if (abs(dx) <= x_limit and abs(dy) <= y_limit
                         and abs(dx * cosine + dy * sine) <= hx + projected_half_cell
                         and abs(-dx * sine + dy * cosine) <= hy + projected_half_cell):
-                    self.no_go_cells.add((i, j))
-                    self.blocked[i][j] = True
+                    yield (i, j)
 
     def speed_limit_at(self, x, y):
         return self.speed_limits.get(self.world_to_cell(x, y))
-
-    def _block_rect(self, cx, cy, hx, hy):
-        i0, j0 = self.world_to_cell(cx - hx, cy - hy)
-        i1, j1 = self.world_to_cell(cx + hx, cy + hy)
-        for i in range(max(0, i0), min(self.nx, i1 + 1)):
-            for j in range(max(0, j0), min(self.ny, j1 + 1)):
-                self.blocked[i][j] = True
 
     def world_to_cell(self, x, y):
         return int((x - self.min_x) / self.cell), int((y - self.min_y) / self.cell)
@@ -164,6 +161,10 @@ class OccupancyGrid:
     def is_free(self, i, j):
         return self.in_bounds(i, j) and not self.blocked[i][j]
 
+    def has_room(self, i, j):
+        """Whether the cell and the eight cells round it are free."""
+        return all(self.is_free(i + di, j + dj) for di in (-1, 0, 1) for dj in (-1, 0, 1))
+
     def nearest_free_point(self, xy):
         """xy when a robot centre may be there, else the centre of the nearest cell where it may be."""
         cell = self.world_to_cell(*xy)
@@ -172,19 +173,64 @@ class OccupancyGrid:
         found = _nearest_free(self, cell)
         return self.cell_to_world(*found) if found else xy
 
+    def _region(self, start):
+        """The free cells that a robot can reach from the free cell `start`, as A* moves, whatever the lanes."""
+        reached = {start}
+        queue = [start]
+        for ci, cj in queue:
+            for di, dj in NEIGHBORS:
+                nxt = (ci + di, cj + dj)
+                if nxt in reached or not self.is_free(*nxt):
+                    continue
+                if di != 0 and dj != 0 and not (self.is_free(ci + di, cj) and self.is_free(ci, cj + dj)):
+                    continue
+                reached.add(nxt)
+                queue.append(nxt)
+        return reached
 
-def _nearest_free(grid, cell):
+    def approach_point(self, xy):
+        """Where a robot stops for a goal at xy, for example the centre of a station.
+
+        xy itself when a robot centre may be there or when xy is in a no-go
+        area. Otherwise the centre of the nearest cell with free cells all round
+        it that joins the nearest free cell, because a robot that stops at a
+        solid station needs room to turn and leave; the nearest free cell when
+        no such cell has that room.
+        """
+        cell = self.world_to_cell(*xy)
+        if self.is_free(*cell) or cell in self.no_go_cells:
+            return xy
+        if cell not in self._approach_cells:
+            near = _nearest_free(self, cell)
+            region = self._region(near) if near else set()
+            self._approach_cells[cell] = _nearest_free(
+                self, cell, lambda i, j: (i, j) in region and self.has_room(i, j)) or near
+        found = self._approach_cells[cell]
+        return self.cell_to_world(*found) if found else xy
+
+
+def _nearest_free(grid, cell, accept=None):
+    """The cell nearest to `cell` in a straight line that `accept` takes (by default, a free cell).
+
+    Of equally near cells, the first found.
+    """
+    accept = accept or grid.is_free
     i, j = cell
     i = min(max(i, 0), grid.nx - 1)
     j = min(max(j, 0), grid.ny - 1)
-    if grid.is_free(i, j):
+    if accept(i, j):
         return (i, j)
+    best, best_distance = None, float("inf")
     for r in range(1, max(grid.nx, grid.ny) + 1):
+        if r > best_distance:
+            break
         for di in range(-r, r + 1):
             for dj in range(-r, r + 1):
-                if max(abs(di), abs(dj)) == r and grid.is_free(i + di, j + dj):
-                    return (i + di, j + dj)
-    return None
+                if max(abs(di), abs(dj)) == r and accept(i + di, j + dj):
+                    distance = math.hypot(di, dj)
+                    if distance < best_distance:
+                        best, best_distance = (i + di, j + dj), distance
+    return best
 
 
 def astar(grid, start_xy, goal_xy):
@@ -314,7 +360,7 @@ class NavController:
         if goal_xy is None:
             robot.goal, robot.path, robot.wp = None, [], 0
             return
-        goal_xy = self.grid.nearest_free_point(goal_xy)
+        goal_xy = self.grid.approach_point(goal_xy)
         robot.goal = goal_xy
         robot.path = astar(self.grid, (robot.x, robot.y), goal_xy) or [goal_xy]
         robot.wp = 0
@@ -342,22 +388,31 @@ class NavController:
         """Least clearance to other robots over the horizon, or None if the floor ahead is blocked.
 
         The floor is checked only up to `reach`, the distance to the robot's
-        current target point, because the robot stops or turns there.
+        current target point, because the robot stops or turns there. A robot
+        that stands on a blocked cell, for example beside a station at the
+        start, may cross blocked cells only on a move that reaches a free cell
+        in that distance.
         """
         steps = max(1, int(self.horizon / dt))
         speed = math.hypot(vx, vy)
         min_clear = 1e9
+        on_free = self.grid.is_free(*self.grid.world_to_cell(r.x, r.y))
         for k in range(1, steps + 1):
             t = k * dt
             rx, ry = r.x + vx * t, r.y + vy * t
-            if speed * t <= reach + self.grid.cell and not self.grid.is_free(*self.grid.world_to_cell(rx, ry)):
+            if speed * t <= reach + self.grid.cell:
+                if self.grid.is_free(*self.grid.world_to_cell(rx, ry)):
+                    on_free = True
+                elif on_free:
+                    return None
+            elif not on_free:
                 return None
             for o in others:
                 ox, oy = o.x + o.vx * t, o.y + o.vy * t
                 clear = _dist(rx, ry, ox, oy) - max(r.radius + o.radius, r.safe_distance, o.safe_distance)
                 if clear < min_clear:
                     min_clear = clear
-        return min_clear
+        return min_clear if on_free else None
 
     def _avoid(self, r, pref, dt):
         pvx, pvy = pref

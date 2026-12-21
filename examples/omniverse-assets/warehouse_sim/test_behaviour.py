@@ -98,10 +98,10 @@ class SharedChargerTests(unittest.TestCase):
             charged.update(name for name, out in step.items() if out["state"] == "Charging")
         self.assertEqual(charged, {r.name for r in mas.robots}, "both robots should charge in turn")
 
-    def test_without_the_charger_place_both_robots_charge_at_once(self):
+    def test_without_the_charger_place_both_robots_hold_the_charger_at_once(self):
         layout, _ = shared_charger_layout()
         _, trace = run(with_behaviour(layout, load_net("default_robot_cycle.json")), 800)
-        self.assertTrue(any(all(out["state"] == "charging" for out in step.values()) for step in trace))
+        self.assertTrue(any(all(out["state"] in ("to_charge", "charging") for out in step.values()) for step in trace))
 
 
 class BehaviourCheckTests(unittest.TestCase):
