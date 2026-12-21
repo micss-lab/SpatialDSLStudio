@@ -1,9 +1,12 @@
+import JSZip from 'jszip';
 import {
   Constraint,
+  LibraryMetamodel,
   MetaAttribute,
   MetaAttributeType,
   MetaClass,
   MetaEnum,
+  MetamodelImport,
   MetaReference,
   Metamodel,
   SpatialRule,
@@ -11,10 +14,24 @@ import {
 import { metamodelService } from './metamodel.service';
 import { mapWalkwayClasses, spatialRuleClassIds, validateSpatialRule } from '../spatial/spatial-rules';
 import { isMetaClassPlacement, migrateMetamodelPlacement } from '../spatial/placement';
+import {
+  IMPORTS_ANNOTATION_SOURCE,
+  ecoreClassifierHref,
+  getLibrary,
+  getLibraryByUri,
+  importedLibraries,
+  importsAnnotationDetails,
+  importsFromAnnotationDetails,
+  importsOf,
+  libraryEcoreFileName,
+  libraryLabel,
+  listLibraries,
+  withoutImports,
+} from '../libraries';
 import { v4 as uuidv4 } from 'uuid';
 
 export interface EcoreExportWarning {
-  type: 'dropped-reference-attributes';
+  type: 'dropped-reference-attributes' | 'unknown-library';
   message: string;
   details: string[];
 }
@@ -24,8 +41,21 @@ export interface EcoreExportResult {
   warnings: EcoreExportWarning[];
 }
 
+/** One file of an Ecore set: an EPackage document and the name it has in the set. */
+export interface EcoreFile {
+  filename: string;
+  xml: string;
+}
+
+/** The metamodel's own package first, then one package for each imported library. */
+export interface EcoreSetExportResult {
+  files: EcoreFile[];
+  warnings: EcoreExportWarning[];
+}
+
 export interface EcoreImportWarning {
-  type: 'custom-datatype-fallback' | 'unresolved-reference' | 'unresolved-supertype' | 'unresolved-opposite' | 'skipped-annotation' | 'cross-package-reference';
+  type: 'custom-datatype-fallback' | 'unresolved-reference' | 'unresolved-supertype' | 'unresolved-opposite'
+    | 'skipped-annotation' | 'cross-package-reference' | 'skipped-package' | 'library-mismatch';
   message: string;
   details?: string[];
 }
@@ -48,7 +78,18 @@ class EcoreService {
     return this.exportMetamodelToEcore(metamodelId)?.xml || null;
   }
 
+  /** The EPackage of the metamodel's own classes and enums. */
   exportMetamodelToEcore(metamodelId: string): EcoreExportResult | null {
+    const set = this.exportMetamodelToEcoreSet(metamodelId);
+    return set ? { xml: set.files[0].xml, warnings: set.warnings } : null;
+  }
+
+  /**
+   * The metamodel as an Ecore set, the way EMF splits packages into files. The
+   * own package refers to library classes across files, for example
+   * `behaviour-v1.ecore#//BehaviourOwner`.
+   */
+  exportMetamodelToEcoreSet(metamodelId: string): EcoreSetExportResult | null {
     const metamodel = metamodelService.getMetamodelById(metamodelId);
     if (!metamodel) {
       console.error(`Metamodel with ID ${metamodelId} not found`);
@@ -57,7 +98,27 @@ class EcoreService {
 
     try {
       const warnings = this.collectExportWarnings(metamodel);
-      let ecoreContent = `<?xml version="1.0" encoding="UTF-8"?>
+      const libraries = importedLibraries(metamodel).map(library => ({
+        filename: libraryEcoreFileName(library),
+        xml: this.generateEPackageXml({
+          id: library.library, name: library.name, eClass: '', uri: library.uri, prefix: library.prefix,
+          conformsTo: '', classes: library.classes, enums: library.enums,
+        }),
+      }));
+      const filename = `${metamodel.name.replace(/\s+/g, '_')}.ecore`;
+      const ownFilename = libraries.some(library => library.filename === filename)
+        ? filename.replace(/\.ecore$/, '_metamodel.ecore')
+        : filename;
+      return { files: [{ filename: ownFilename, xml: this.generateEPackageXml(metamodel) }, ...libraries], warnings };
+    } catch (error) {
+      console.error('Error converting metamodel to Ecore:', error);
+      return null;
+    }
+  }
+
+  private generateEPackageXml(metamodel: Metamodel): string {
+    const own = withoutImports(metamodel);
+    let ecoreContent = `<?xml version="1.0" encoding="UTF-8"?>
 <ecore:EPackage xmi:version="2.0"
   xmlns:xmi="http://www.omg.org/XMI"
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -66,29 +127,39 @@ class EcoreService {
   nsPrefix="${this.escapeXml(metamodel.prefix)}"
   nsURI="${this.escapeXml(metamodel.uri)}">`;
 
-      ecoreContent += this.generateSpatialRulesAnnotationXml(metamodel);
+    ecoreContent += this.generateImportsAnnotationXml(metamodel);
+    ecoreContent += this.generateSpatialRulesAnnotationXml(metamodel);
 
-      for (const metaclass of metamodel.classes) {
-        ecoreContent += this.generateEClassXml(metaclass, metamodel);
-      }
-
-      for (const metaEnum of metamodel.enums || []) {
-        ecoreContent += this.generateEEnumXml(metaEnum);
-      }
-
-      ecoreContent += '\n</ecore:EPackage>';
-      return { xml: ecoreContent, warnings };
-    } catch (error) {
-      console.error('Error converting metamodel to Ecore:', error);
-      return null;
+    for (const metaclass of own.classes) {
+      ecoreContent += this.generateEClassXml(metaclass, metamodel);
     }
+
+    for (const metaEnum of own.enums || []) {
+      ecoreContent += this.generateEEnumXml(metaEnum);
+    }
+
+    return `${ecoreContent}\n</ecore:EPackage>`;
+  }
+
+  // Ecore has no place for import settings, so an annotation keeps them for the import back into Studio.
+  private generateImportsAnnotationXml(metamodel: Metamodel): string {
+    const details = importsAnnotationDetails(metamodel)
+      .map(detail => `\n    <details key="${this.escapeXml(detail.key)}" value="${this.escapeXml(detail.value)}"/>`);
+    if (details.length === 0) return '';
+    return `\n  <eAnnotations source="${IMPORTS_ANNOTATION_SOURCE}">${details.join('')}\n  </eAnnotations>`;
+  }
+
+  /** A same-file href as is; a cross-file eType names the type of the target, the way EMF writes it. */
+  private typeRef(metamodel: Metamodel, elementId: string, kind: 'EClass' | 'EEnum'): string | undefined {
+    const href = ecoreClassifierHref(metamodel, elementId);
+    return href && !href.startsWith('#') ? `ecore:${kind} ${href}` : href;
   }
 
   private generateEClassXml(metaclass: MetaClass, metamodel: Metamodel): string {
     const superTypes = (metaclass.superTypes || [])
-      .map(supertypeId => metamodel.classes.find(c => c.id === supertypeId))
-      .filter((cls): cls is MetaClass => Boolean(cls))
-      .map(cls => `#//${this.escapeXml(cls.name)}`)
+      .map(supertypeId => ecoreClassifierHref(metamodel, supertypeId))
+      .filter((href): href is string => Boolean(href))
+      .map(href => this.escapeXml(href))
       .join(' ');
 
     let eClassXml = `\n  <eClassifiers xsi:type="ecore:EClass" name="${this.escapeXml(metaclass.name)}"${metaclass.abstract ? ' abstract="true"' : ''}${superTypes ? ` eSuperTypes="${superTypes}"` : ''}>`;
@@ -214,8 +285,8 @@ class EcoreService {
 
   private getEcoreAttributeType(type: MetaAttributeType, metamodel: Metamodel): string {
     if (typeof type === 'object' && type.enumId) {
-      const metaEnum = (metamodel.enums || []).find(en => en.id === type.enumId);
-      return metaEnum ? `#//${this.escapeXml(metaEnum.name)}` : `ecore:EDataType ${ECORE_NS}#//EString`;
+      const enumType = this.typeRef(metamodel, type.enumId, 'EEnum');
+      return enumType ? this.escapeXml(enumType) : `ecore:EDataType ${ECORE_NS}#//EString`;
     }
 
     const typeMap: Record<string, string> = {
@@ -230,8 +301,8 @@ class EcoreService {
   }
 
   private generateEReferenceXml(reference: MetaReference, metamodel: Metamodel): string {
-    const targetClass = metamodel.classes.find(c => c.id === reference.target);
-    if (!targetClass) {
+    const target = this.typeRef(metamodel, reference.target, 'EClass');
+    if (!target) {
       console.warn(`Target class with ID ${reference.target} not found for reference ${reference.name}`);
       return '';
     }
@@ -248,7 +319,7 @@ class EcoreService {
       ? this.findReferenceFragment(metamodel, reference.opposite)
       : '';
 
-    return `\n    <eStructuralFeatures xsi:type="ecore:EReference" name="${this.escapeXml(reference.name)}" eType="#//${this.escapeXml(targetClass.name)}"${upperBound}${lowerBound} containment="${reference.containment}"${opposite ? ` eOpposite="${opposite}"` : ''}/>`;
+    return `\n    <eStructuralFeatures xsi:type="ecore:EReference" name="${this.escapeXml(reference.name)}" eType="${this.escapeXml(target)}"${upperBound}${lowerBound} containment="${reference.containment}"${opposite ? ` eOpposite="${opposite}"` : ''}/>`;
   }
 
   private generateEEnumXml(metaEnum: MetaEnum): string {
@@ -269,187 +340,347 @@ class EcoreService {
   }
 
   importFromEcoreWithReport(ecoreContent: string): EcoreImportResult {
+    return this.importEcoreSetWithReport([{ filename: 'metamodel.ecore', xml: ecoreContent }]);
+  }
+
+  importEcoreSet(files: EcoreFile[]): string | null {
+    return this.importEcoreSetWithReport(files).metamodelId;
+  }
+
+  /**
+   * Imports an Ecore set: one package of the metamodel's own and any library
+   * packages. A library becomes an import when its nsURI is the nsURI of a
+   * package in the set, or when a cross-file href or the imports annotation names it.
+   */
+  importEcoreSetWithReport(files: EcoreFile[]): EcoreImportResult {
     const warnings: EcoreImportWarning[] = [];
     try {
-      const parser = new DOMParser();
-      const xmlDoc = parser.parseFromString(ecoreContent, 'text/xml');
-      const parserError = xmlDoc.querySelector('parsererror');
-      if (parserError) {
-        console.error('Error parsing Ecore XML:', parserError.textContent);
+      const packages: Array<{ filename: string; ePackage: Element }> = [];
+      for (const file of files) {
+        const xmlDoc = new DOMParser().parseFromString(file.xml, 'text/xml');
+        const parserError = xmlDoc.querySelector('parsererror');
+        if (parserError) {
+          console.error(`Error parsing Ecore XML in ${file.filename}:`, parserError.textContent);
+          return { metamodelId: null, warnings };
+        }
+        const ePackage = this.findEPackage(xmlDoc);
+        if (!ePackage) {
+          console.error(`No EPackage found in ${file.filename}`);
+          return { metamodelId: null, warnings };
+        }
+        packages.push({ filename: file.filename, ePackage });
+      }
+
+      const libraryOfPackage = (ePackage: Element) => getLibraryByUri(ePackage.getAttribute('nsURI') || '');
+      const [main, ...otherOwnPackages] = packages.filter(entry => !libraryOfPackage(entry.ePackage));
+      if (!main) {
+        console.error('The Ecore set has no package besides library packages');
         return { metamodelId: null, warnings };
       }
-
-      const ePackage = this.findEPackage(xmlDoc);
-      if (!ePackage) {
-        console.error('No EPackage found in Ecore content');
-        return { metamodelId: null, warnings };
-      }
-
-      const packageName = ePackage.getAttribute('name') || 'ImportedMetamodel';
-      const nsPrefix = ePackage.getAttribute('nsPrefix') || packageName.toLowerCase();
-      const nsURI = ePackage.getAttribute('nsURI') || `http://www.modeling-tool.com/${packageName.toLowerCase()}`;
-      const newMetamodel = metamodelService.createMetamodel(packageName);
-
-      const eClassifiers = Array.from(ePackage.children).filter(child => child.localName === 'eClassifiers');
-      const eClasses = eClassifiers.filter(classifier => this.getXsiType(classifier).endsWith('EClass'));
-      const eEnums = eClassifiers.filter(classifier => this.getXsiType(classifier).endsWith('EEnum'));
-      const pathToClassId = new Map<string, string>();
-      const nameToClassId = new Map<string, string>();
-      const pathToEnumId = new Map<string, string>();
-      const enums: MetaEnum[] = [];
-
-      eClasses.forEach(eClass => {
-        const className = eClass.getAttribute('name');
-        if (!className) return;
-
-        const newClass = metamodelService.addMetaClass(newMetamodel.id, className, eClass.getAttribute('abstract') === 'true');
-        if (!newClass) return;
-
-        metamodelService.updateMetaClass(newMetamodel.id, newClass.id, { attributes: [], references: [], constraints: [] });
-        const path = `#//${className}`;
-        pathToClassId.set(path, newClass.id);
-        nameToClassId.set(className, newClass.id);
+      otherOwnPackages.forEach(entry => warnings.push({
+        type: 'skipped-package',
+        message: `Skipped the package ${entry.ePackage.getAttribute('name') || entry.filename}; Studio imports one package of its own for each metamodel.`,
+        details: [entry.filename],
+      }));
+      packages.forEach(entry => {
+        const library = libraryOfPackage(entry.ePackage);
+        if (library) this.checkLibraryPackage(entry, library, warnings);
       });
-
-      eEnums.forEach(eEnum => {
-        const enumName = eEnum.getAttribute('name');
-        if (!enumName) return;
-        const metaEnum: MetaEnum = {
-          id: uuidv4(),
-          name: enumName,
-          eClass: '',
-          literals: Array.from(eEnum.children)
-            .filter(child => child.localName === 'eLiterals')
-            .map((literal, index) => ({
-              name: literal.getAttribute('name') || `LITERAL_${index}`,
-              value: literal.hasAttribute('value') ? Number(literal.getAttribute('value')) : undefined,
-              literal: literal.getAttribute('literal') || undefined
-            }))
-        };
-        enums.push(metaEnum);
-        pathToEnumId.set(`#//${enumName}`, metaEnum.id);
-      });
-
-      const currentMetamodel = metamodelService.getMetamodelById(newMetamodel.id);
-      if (currentMetamodel) {
-        metamodelService.updateMetamodel(newMetamodel.id, {
-          ...currentMetamodel,
-          uri: nsURI,
-          prefix: nsPrefix,
-          enums
-        });
-      }
-
-      eClasses.forEach(eClass => {
-        const className = eClass.getAttribute('name');
-        const classId = className ? nameToClassId.get(className) : undefined;
-        if (!className || !classId) return;
-
-        const constraints = this.parseOclConstraints(eClass, className, classId);
-        if (constraints.length > 0) {
-          metamodelService.updateMetaClass(newMetamodel.id, classId, { constraints });
-        }
-        const placement = this.parsePlacement(eClass, className, warnings);
-        if (placement) {
-          metamodelService.updateMetaClass(newMetamodel.id, classId, { placement });
-        }
-        this.collectSkippedAnnotations(eClass, className, warnings);
-
-        Array.from(eClass.children)
-          .filter(child => child.localName === 'eStructuralFeatures' && this.getXsiType(child).endsWith('EAttribute'))
-          .forEach(eAttribute => {
-            const attributeName = eAttribute.getAttribute('name');
-            if (!attributeName) return;
-
-            metamodelService.addMetaAttribute(
-              newMetamodel.id,
-              classId,
-              attributeName,
-              this.parseAttributeType(eAttribute.getAttribute('eType'), pathToEnumId, warnings, `${className}.${attributeName}`),
-              eAttribute.getAttribute('defaultValueLiteral') ?? undefined,
-              this.parseLowerBound(eAttribute) > 0,
-              this.parseUpperBound(eAttribute) === '*'
-            );
-          });
-
-        Array.from(eClass.children)
-          .filter(child => child.localName === 'eStructuralFeatures' && this.getXsiType(child).endsWith('EReference'))
-          .forEach(eReference => {
-            const referenceName = eReference.getAttribute('name');
-            const eType = eReference.getAttribute('eType');
-            const targetClassId = eType ? this.resolveClassifierRef(eType, pathToClassId, nameToClassId) : undefined;
-            if (!referenceName) return;
-            if (!targetClassId) {
-              warnings.push({
-                type: eType && this.isCrossPackageReference(eType) ? 'cross-package-reference' : 'unresolved-reference',
-                message: `Skipped EReference ${className}.${referenceName}; target classifier could not be resolved.`,
-                details: eType ? [eType] : undefined
-              });
-              return;
-            }
-
-            const newReference = metamodelService.addMetaReference(
-              newMetamodel.id,
-              classId,
-              referenceName,
-              targetClassId,
-              eReference.getAttribute('containment') === 'true',
-              this.parseLowerBound(eReference),
-              this.parseUpperBound(eReference)
-            );
-
-            const opposite = eReference.getAttribute('eOpposite');
-            if (newReference && opposite) {
-              (newReference as any).__pendingEOpposite = opposite;
-            }
-          });
-      });
-
-      eClasses.forEach(eClass => {
-        const className = eClass.getAttribute('name');
-        const classId = className ? nameToClassId.get(className) : undefined;
-        if (!classId) return;
-
-        const superTypeIds = this.getSuperTypeRefs(eClass)
-          .map(ref => {
-            const resolved = this.resolveClassifierRef(ref, pathToClassId, nameToClassId);
-            if (!resolved) {
-              warnings.push({
-                type: this.isCrossPackageReference(ref) ? 'cross-package-reference' : 'unresolved-supertype',
-                message: `Skipped unresolved ESuperType for ${className}.`,
-                details: [ref]
-              });
-            }
-            return resolved;
-          })
-          .filter((id): id is string => Boolean(id));
-
-        if (superTypeIds.length > 0) {
-          metamodelService.updateMetaClass(newMetamodel.id, classId, { superTypes: superTypeIds });
-        }
-      });
-
-      this.resolveOpposites(newMetamodel.id, warnings);
-
-      const spatialRules = this.parseSpatialRules(ePackage, nameToClassId, warnings);
-      const importedMetamodel = metamodelService.getMetamodelById(newMetamodel.id);
-      if (importedMetamodel) {
-        // A file from before the Placement setting has no placement annotations.
-        // Its classes get the placement that the database migration rule gives them.
-        metamodelService.updateMetamodel(newMetamodel.id, migrateMetamodelPlacement({
-          ...importedMetamodel,
-          ...(spatialRules.length > 0 && { spatialRules }),
-        }));
-      }
-      return { metamodelId: newMetamodel.id, warnings };
+      return this.importEPackage(main.ePackage, packages, this.libraryResolver(packages), warnings);
     } catch (error) {
       console.error('Error importing Ecore:', error);
       return { metamodelId: null, warnings };
     }
   }
 
-  downloadAsEcore(metamodelId: string): boolean {
-    const result = this.exportMetamodelToEcore(metamodelId);
+  private importEPackage(
+    ePackage: Element,
+    packages: Array<{ filename: string; ePackage: Element }>,
+    libraryByDocument: (document: string) => LibraryMetamodel | undefined,
+    warnings: EcoreImportWarning[]
+  ): EcoreImportResult {
+    const packageName = ePackage.getAttribute('name') || 'ImportedMetamodel';
+    const nsPrefix = ePackage.getAttribute('nsPrefix') || packageName.toLowerCase();
+    const nsURI = ePackage.getAttribute('nsURI') || `http://www.modeling-tool.com/${packageName.toLowerCase()}`;
+    const newMetamodel = metamodelService.createMetamodel(packageName);
+
+    const eClassifiers = Array.from(ePackage.children).filter(child => child.localName === 'eClassifiers');
+    const eClasses = eClassifiers.filter(classifier => this.getXsiType(classifier).endsWith('EClass'));
+    const eEnums = eClassifiers.filter(classifier => this.getXsiType(classifier).endsWith('EEnum'));
+    const pathToClassId = new Map<string, string>();
+    const nameToClassId = new Map<string, string>();
+    const pathToEnumId = new Map<string, string>();
+    const enums: MetaEnum[] = [];
+
+    eClasses.forEach(eClass => {
+      const className = eClass.getAttribute('name');
+      if (!className) return;
+
+      const newClass = metamodelService.addMetaClass(newMetamodel.id, className, eClass.getAttribute('abstract') === 'true');
+      if (!newClass) return;
+
+      metamodelService.updateMetaClass(newMetamodel.id, newClass.id, { attributes: [], references: [], constraints: [] });
+      const path = `#//${className}`;
+      pathToClassId.set(path, newClass.id);
+      nameToClassId.set(className, newClass.id);
+    });
+
+    eEnums.forEach(eEnum => {
+      const enumName = eEnum.getAttribute('name');
+      if (!enumName) return;
+      const metaEnum: MetaEnum = {
+        id: uuidv4(),
+        name: enumName,
+        eClass: '',
+        literals: Array.from(eEnum.children)
+          .filter(child => child.localName === 'eLiterals')
+          .map((literal, index) => ({
+            name: literal.getAttribute('name') || `LITERAL_${index}`,
+            value: literal.hasAttribute('value') ? Number(literal.getAttribute('value')) : undefined,
+            literal: literal.getAttribute('literal') || undefined
+          }))
+      };
+      enums.push(metaEnum);
+      pathToEnumId.set(`#//${enumName}`, metaEnum.id);
+    });
+
+    const imports = this.collectImports(ePackage, packages, libraryByDocument, enums, warnings);
+    const currentMetamodel = metamodelService.getMetamodelById(newMetamodel.id);
+    if (currentMetamodel) {
+      metamodelService.updateMetamodel(newMetamodel.id, {
+        ...currentMetamodel,
+        uri: nsURI,
+        prefix: nsPrefix,
+        enums,
+        ...(imports.length > 0 && { imports }),
+      });
+    }
+
+    eClasses.forEach(eClass => {
+      const className = eClass.getAttribute('name');
+      const classId = className ? nameToClassId.get(className) : undefined;
+      if (!className || !classId) return;
+
+      const constraints = this.parseOclConstraints(eClass, className, classId);
+      if (constraints.length > 0) {
+        metamodelService.updateMetaClass(newMetamodel.id, classId, { constraints });
+      }
+      const placement = this.parsePlacement(eClass, className, warnings);
+      if (placement) {
+        metamodelService.updateMetaClass(newMetamodel.id, classId, { placement });
+      }
+      this.collectSkippedAnnotations(eClass, className, warnings);
+
+      Array.from(eClass.children)
+        .filter(child => child.localName === 'eStructuralFeatures' && this.getXsiType(child).endsWith('EAttribute'))
+        .forEach(eAttribute => {
+          const attributeName = eAttribute.getAttribute('name');
+          if (!attributeName) return;
+          const eType = eAttribute.getAttribute('eType');
+          const libraryEnumId = eType ? this.libraryTarget(eType, libraryByDocument, 'enum')?.id : undefined;
+
+          metamodelService.addMetaAttribute(
+            newMetamodel.id,
+            classId,
+            attributeName,
+            libraryEnumId
+              ? { enumId: libraryEnumId }
+              : this.parseAttributeType(eType, pathToEnumId, warnings, `${className}.${attributeName}`),
+            eAttribute.getAttribute('defaultValueLiteral') ?? undefined,
+            this.parseLowerBound(eAttribute) > 0,
+            this.parseUpperBound(eAttribute) === '*'
+          );
+        });
+
+      Array.from(eClass.children)
+        .filter(child => child.localName === 'eStructuralFeatures' && this.getXsiType(child).endsWith('EReference'))
+        .forEach(eReference => {
+          const referenceName = eReference.getAttribute('name');
+          const eType = eReference.getAttribute('eType');
+          const targetClassId = eType ? this.resolveClassRef(eType, pathToClassId, nameToClassId, libraryByDocument) : undefined;
+          if (!referenceName) return;
+          if (!targetClassId) {
+            warnings.push({
+              type: eType && this.isCrossPackageReference(eType) ? 'cross-package-reference' : 'unresolved-reference',
+              message: `Skipped EReference ${className}.${referenceName}; target classifier could not be resolved.`,
+              details: eType ? [eType] : undefined
+            });
+            return;
+          }
+
+          const newReference = metamodelService.addMetaReference(
+            newMetamodel.id,
+            classId,
+            referenceName,
+            targetClassId,
+            eReference.getAttribute('containment') === 'true',
+            this.parseLowerBound(eReference),
+            this.parseUpperBound(eReference)
+          );
+
+          const opposite = eReference.getAttribute('eOpposite');
+          if (newReference && opposite) {
+            (newReference as any).__pendingEOpposite = opposite;
+          }
+        });
+    });
+
+    eClasses.forEach(eClass => {
+      const className = eClass.getAttribute('name');
+      const classId = className ? nameToClassId.get(className) : undefined;
+      if (!classId) return;
+
+      const superTypeIds = this.getSuperTypeRefs(eClass)
+        .map(ref => {
+          const resolved = this.resolveClassRef(ref, pathToClassId, nameToClassId, libraryByDocument);
+          if (!resolved) {
+            warnings.push({
+              type: this.isCrossPackageReference(ref) ? 'cross-package-reference' : 'unresolved-supertype',
+              message: `Skipped unresolved ESuperType for ${className}.`,
+              details: [ref]
+            });
+          }
+          return resolved;
+        })
+        .filter((id): id is string => Boolean(id));
+
+      if (superTypeIds.length > 0) {
+        metamodelService.updateMetaClass(newMetamodel.id, classId, { superTypes: superTypeIds });
+      }
+    });
+
+    this.resolveOpposites(newMetamodel.id, warnings);
+
+    const ruleClassIds = new Map([
+      ...importedLibraries({ imports }).flatMap(library => library.classes.map(cls => [cls.name, cls.id] as [string, string])),
+      ...Array.from(nameToClassId.entries()),
+    ]);
+    const spatialRules = this.parseSpatialRules(ePackage, ruleClassIds, warnings);
+    const importedMetamodel = metamodelService.getMetamodelById(newMetamodel.id);
+    if (importedMetamodel) {
+      // A file from before the Placement setting has no placement annotations.
+      // Its classes get the placement that the database migration rule gives them.
+      metamodelService.updateMetamodel(newMetamodel.id, migrateMetamodelPlacement({
+        ...importedMetamodel,
+        ...(spatialRules.length > 0 && { spatialRules }),
+      }));
+    }
+    return { metamodelId: newMetamodel.id, warnings };
+  }
+
+  /** The imports that the annotation, the library packages of the set and the cross-file hrefs name. */
+  private collectImports(
+    ePackage: Element,
+    packages: Array<{ filename: string; ePackage: Element }>,
+    libraryByDocument: (document: string) => LibraryMetamodel | undefined,
+    enums: MetaEnum[],
+    warnings: EcoreImportWarning[]
+  ): MetamodelImport[] {
+    const details = Array.from(ePackage.children)
+      .filter(child => child.localName === 'eAnnotations' && child.getAttribute('source') === IMPORTS_ANNOTATION_SOURCE)
+      .flatMap(annotation => Array.from(annotation.children).filter(child => child.localName === 'details'))
+      .map(detail => ({ key: detail.getAttribute('key') || '', value: detail.getAttribute('value') || '' }));
+    const problems: string[] = [];
+    const imports = importsFromAnnotationDetails(details, enums, problems);
+    problems.forEach(problem => warnings.push({
+      type: 'skipped-annotation',
+      message: `Skipped part of the imports annotation: ${problem}.`,
+      details: [IMPORTS_ANNOTATION_SOURCE],
+    }));
+
+    const add = (library: LibraryMetamodel, source: string) => {
+      const existing = imports.find(entry => entry.library === library.library);
+      if (!existing) {
+        imports.push({ library: library.library, version: library.version });
+      } else if (existing.version !== library.version) {
+        warnings.push({
+          type: 'library-mismatch',
+          message: `${source} uses ${libraryLabel(library)}, but the metamodel imports version ${existing.version} of that library. Studio keeps version ${existing.version}.`,
+          details: [source],
+        });
+      }
+    };
+    packages.forEach(entry => {
+      const library = getLibraryByUri(entry.ePackage.getAttribute('nsURI') || '');
+      if (library) add(library, entry.filename);
+    });
+    this.classifierRefs(ePackage).forEach(ref => {
+      const target = this.libraryTarget(ref, libraryByDocument);
+      if (target) add(target.library, ref);
+    });
+    return imports;
+  }
+
+  /** Every eSuperTypes and eType href of the package's classes. */
+  private classifierRefs(ePackage: Element): string[] {
+    return Array.from(ePackage.children)
+      .filter(child => child.localName === 'eClassifiers')
+      .flatMap(eClass => [
+        ...this.getSuperTypeRefs(eClass),
+        ...Array.from(eClass.children)
+          .filter(child => child.localName === 'eStructuralFeatures')
+          .map(feature => feature.getAttribute('eType') || '')
+          .filter(Boolean),
+      ]);
+  }
+
+  /** Finds the library of a document that an href names: a file of the set, a library nsURI, or a library file name. */
+  private libraryResolver(packages: Array<{ filename: string; ePackage: Element }>): (document: string) => LibraryMetamodel | undefined {
+    const baseName = (path: string) => path.split('/').pop() || path;
+    const uriByFile = new Map(packages.map(entry => [baseName(entry.filename), entry.ePackage.getAttribute('nsURI') || '']));
+    return document => getLibraryByUri(uriByFile.get(baseName(document)) ?? document)
+      ?? listLibraries().find(library => libraryEcoreFileName(library) === baseName(document));
+  }
+
+  /** The library classifier that a cross-file href names; `id` is missing when the library has no classifier of that name. */
+  private libraryTarget(
+    ref: string,
+    libraryByDocument: (document: string) => LibraryMetamodel | undefined,
+    kind: 'class' | 'enum' = 'class'
+  ): { library: LibraryMetamodel; id?: string } | undefined {
+    const token = ref.trim().split(/\s+/).pop() || '';
+    const hash = token.indexOf('#');
+    if (hash <= 0) return undefined;
+    const library = libraryByDocument(token.slice(0, hash));
+    if (!library) return undefined;
+    const name = token.slice(hash + 1).replace(/^\/\//, '').split('/')[0];
+    const candidates: Array<{ id: string; name: string }> = kind === 'class' ? library.classes : library.enums;
+    return { library, id: candidates.find(candidate => candidate.name === name)?.id };
+  }
+
+  private resolveClassRef(
+    ref: string,
+    pathToId: Map<string, string>,
+    nameToId: Map<string, string>,
+    libraryByDocument: (document: string) => LibraryMetamodel | undefined
+  ): string | undefined {
+    const libraryClass = this.libraryTarget(ref, libraryByDocument);
+    return libraryClass ? libraryClass.id : this.resolveClassifierRef(ref, pathToId, nameToId);
+  }
+
+  /** Studio uses its own copy of a library, so a classifier that only the uploaded copy has is lost. */
+  private checkLibraryPackage(
+    entry: { filename: string; ePackage: Element },
+    library: LibraryMetamodel,
+    warnings: EcoreImportWarning[]
+  ): void {
+    const known = new Set([...library.classes, ...library.enums].map(classifier => classifier.name));
+    const extra = Array.from(entry.ePackage.children)
+      .filter(child => child.localName === 'eClassifiers')
+      .map(child => child.getAttribute('name') || '')
+      .filter(name => name && !known.has(name));
+    if (extra.length > 0) {
+      warnings.push({
+        type: 'library-mismatch',
+        message: `${entry.filename} has classifiers that ${libraryLabel(library)} does not have. Studio uses its own copy of the library and skips them.`,
+        details: extra,
+      });
+    }
+  }
+
+  /** Downloads one .ecore file, or a ZIP of the Ecore set when the metamodel imports libraries. */
+  async downloadAsEcore(metamodelId: string): Promise<boolean> {
+    const result = this.exportMetamodelToEcoreSet(metamodelId);
     if (!result) return false;
 
     const metamodel = metamodelService.getMetamodelById(metamodelId);
@@ -461,8 +692,21 @@ class EcoreService {
       if (!proceed) return false;
     }
 
-    this.download(`${metamodel.name.replace(/\s+/g, '_')}.ecore`, result.xml, 'application/xml');
+    if (result.files.length === 1) {
+      this.download(result.files[0].filename, result.files[0].xml, 'application/xml');
+      return true;
+    }
+    const zip = new JSZip();
+    result.files.forEach(file => zip.file(file.filename, file.xml));
+    this.downloadBlob(`${metamodel.name.replace(/\s+/g, '_')}_ecore.zip`, await zip.generateAsync({ type: 'blob' }));
     return true;
+  }
+
+  /** The .ecore files of an uploaded ZIP, such as the one `downloadAsEcore` writes. */
+  async ecoreFilesFromZip(data: ArrayBuffer): Promise<EcoreFile[]> {
+    const zip = await JSZip.loadAsync(data);
+    const entries = Object.values(zip.files).filter(entry => !entry.dir && entry.name.toLowerCase().endsWith('.ecore'));
+    return Promise.all(entries.map(async entry => ({ filename: entry.name, xml: await entry.async('string') })));
   }
 
   metamodelToUmlClassDiagram(metamodelId: string): string | null {
@@ -546,25 +790,34 @@ package "${metamodel.name}" #DDDDFF {
   }
 
   private collectExportWarnings(metamodel: Metamodel): EcoreExportWarning[] {
+    const warnings: EcoreExportWarning[] = [];
     const dropped = metamodel.classes.flatMap(cls =>
       cls.references.flatMap(ref =>
         (ref.attributes || []).map(attr => `${cls.name}.${ref.name}.${attr.name}`)
       )
     );
-
-    return dropped.length > 0
-      ? [{
+    if (dropped.length > 0) {
+      warnings.push({
         type: 'dropped-reference-attributes',
         message: `Dropped ${dropped.length} reference attribute(s); Ecore EReference has no direct attribute slot.`,
         details: dropped
-      }]
-      : [];
+      });
+    }
+    const unknown = importsOf(metamodel).filter(entry => !getLibrary(entry.library, entry.version));
+    if (unknown.length > 0) {
+      warnings.push({
+        type: 'unknown-library',
+        message: 'Studio does not have these imported libraries, so their classes are not in the Ecore set.',
+        details: unknown.map(entry => `${entry.library} version ${entry.version}`)
+      });
+    }
+    return warnings;
   }
 
   private findReferenceFragment(metamodel: Metamodel, referenceId: string): string {
     for (const cls of metamodel.classes) {
       const ref = cls.references.find(candidate => candidate.id === referenceId);
-      if (ref) return `#//${this.escapeXml(cls.name)}/${this.escapeXml(ref.name)}`;
+      if (ref) return this.escapeXml(`${ecoreClassifierHref(metamodel, cls.id)}/${ref.name}`);
     }
     return '';
   }
@@ -720,7 +973,10 @@ package "${metamodel.name}" #DDDDFF {
   }
 
   private download(filename: string, content: string, type: string): void {
-    const blob = new Blob([content], { type });
+    this.downloadBlob(filename, new Blob([content], { type }));
+  }
+
+  private downloadBlob(filename: string, blob: Blob): void {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

@@ -42,6 +42,18 @@ import { diagramService } from './diagram.service';
 import { normalizePosition3D } from '../../../shared/spatial';
 import { mapWalkwayClasses, spatialRuleClassIds } from '../../../shared/spatial-rules';
 import { isMetaClassPlacement } from '../../../shared/placement';
+import {
+  IMPORTS_ANNOTATION_SOURCE,
+  ecoreClassifierHref,
+  getLibrary,
+  importedLibraries,
+  importedLibraryOf,
+  importsAnnotationDetails,
+  importsOf,
+  libraryEcoreFileName,
+  libraryLabel,
+  withoutImports,
+} from '../../../shared/libraries';
 
 interface XmlNode {
   name: string;
@@ -396,7 +408,6 @@ class SiriusInteropService {
     const metamodelFilename = `${this.toFileSlug(metamodel.name || 'metamodel')}.ecore`;
     const modelFilename = `${this.toFileSlug(model.name || 'model')}.xmi`;
     const odesignFilename = `${this.toFileSlug(metamodel.name || 'viewpoints')}.odesign`;
-    const ecorePath = `model/${metamodelFilename}`;
     const xmiPath = `model/${modelFilename}`;
     const odesignPath = `description/${odesignFilename}`;
     const airdPath = 'representations.aird';
@@ -404,7 +415,8 @@ class SiriusInteropService {
     const report = this.createReport('project-zip', 'sirius-project');
 
     const odesign = this.buildOdesignXml(metamodel, selectedViewpoints, report);
-    const ecore = this.buildEcoreXml(metamodel, report);
+    const ecoreFiles = this.buildEcoreSet(metamodel, metamodelFilename, report)
+      .map(file => ({ path: `model/${file.filename}`, content: file.content }));
     const xmi = this.buildSemanticXmi(model, metamodel, report);
     const preparedDiagrams = selectedDiagrams.map(diagram => this.prepareAirdDiagramForExport(
       diagram,
@@ -424,14 +436,14 @@ class SiriusInteropService {
 
     const zip = new JSZip();
     zip.file('.project', this.buildEclipseProjectXml(projectSlug));
-    zip.file(ecorePath, ecore);
+    ecoreFiles.forEach(file => zip.file(file.path, file.content));
     zip.file(xmiPath, xmi);
     zip.file(odesignPath, odesign);
     zip.file(airdPath, aird);
     zip.file(presentationSidecarPath, presentationSidecar);
     zip.file('compatibility-report.json', JSON.stringify(report, null, 2));
     const content = await zip.generateAsync({ type: 'base64', compression: 'DEFLATE' });
-    const entries = ['.project', ecorePath, xmiPath, odesignPath, airdPath, presentationSidecarPath, 'compatibility-report.json'];
+    const entries = ['.project', ...ecoreFiles.map(file => file.path), xmiPath, odesignPath, airdPath, presentationSidecarPath, 'compatibility-report.json'];
     return {
       filename: `${projectSlug}.sirius-project.zip`,
       content,
@@ -584,7 +596,49 @@ class SiriusInteropService {
 `;
   }
 
+  /**
+   * The metamodel as an Ecore set, the way EMF splits packages into files: its
+   * own package first, then one package for each imported library. The own
+   * package refers to library classes across files, for example
+   * `behaviour-v1.ecore#//BehaviourOwner`.
+   */
+  private buildEcoreSet(
+    metamodel: Metamodel,
+    metamodelFilename: string,
+    report: SiriusCompatibilityReport
+  ): Array<{ filename: string; content: string }> {
+    importsOf(metamodel)
+      .filter(entry => !getLibrary(entry.library, entry.version))
+      .forEach(entry => this.addWarning(report, 'unresolvedReferences', {
+        severity: 'error',
+        code: 'SPATIALDSL_ECORE_LIBRARY_UNKNOWN',
+        message: `The metamodel imports library ${entry.library} version ${entry.version}, which Studio does not have. Its classes are not in the Ecore set.`,
+      }));
+    const libraries = importedLibraries(metamodel).map(library => {
+      const filename = libraryEcoreFileName(library);
+      this.addWarning(report, 'warnings', {
+        severity: 'info',
+        code: 'SPATIALDSL_ECORE_LIBRARY_PACKAGE',
+        message: `The imported library ${libraryLabel(library)} is the EPackage ${library.name} in ${filename}, nsURI ${library.uri}.`,
+        sourcePath: filename,
+      });
+      return {
+        filename,
+        content: this.buildEcoreXml({
+          id: library.library, name: library.name, eClass: '', uri: library.uri, prefix: library.prefix,
+          conformsTo: '', classes: library.classes, enums: library.enums,
+        }, report),
+      };
+    });
+    const ownFilename = libraries.some(library => library.filename === metamodelFilename)
+      ? metamodelFilename.replace(/\.ecore$/, '-metamodel.ecore')
+      : metamodelFilename;
+    return [{ filename: ownFilename, content: this.buildEcoreXml(metamodel, report) }, ...libraries];
+  }
+
+  /** The EPackage of the metamodel's own classes and enums. */
   private buildEcoreXml(metamodel: Metamodel, report: SiriusCompatibilityReport): string {
+    const own = withoutImports(metamodel);
     const lines = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<ecore:EPackage xmi:version="2.0"',
@@ -595,6 +649,20 @@ class SiriusInteropService {
       `    nsPrefix="${this.escapeXml(metamodel.prefix)}"`,
       `    nsURI="${this.escapeXml(metamodel.uri)}">`,
     ];
+    // Ecore has no place for import settings, so an annotation keeps them for the import back into Studio.
+    const importDetails = importsAnnotationDetails(metamodel);
+    if (importDetails.length > 0) {
+      lines.push(`  <eAnnotations source="${IMPORTS_ANNOTATION_SOURCE}">`);
+      importDetails.forEach(detail => {
+        lines.push(`    <details key="${this.escapeXml(detail.key)}" value="${this.escapeXml(detail.value)}"/>`);
+      });
+      lines.push('  </eAnnotations>');
+    }
+    // A cross-file eType names the type of the target, the way EMF writes it.
+    const typeRef = (elementId: string, kind: 'EClass' | 'EEnum'): string | undefined => {
+      const href = ecoreClassifierHref(metamodel, elementId);
+      return href && !href.startsWith('#') ? `ecore:${kind} ${href}` : href;
+    };
 
     const classNames = new Map(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
     const spatialRules = (metamodel.spatialRules || []).filter(rule => (
@@ -625,11 +693,21 @@ class SiriusInteropService {
       });
     }
 
-    metamodel.classes.forEach(metaClass => {
+    own.classes.forEach(metaClass => {
       const superTypes = (metaClass.superTypes || [])
-        .map(id => metamodel.classes.find(candidate => candidate.id === id))
-        .filter((candidate): candidate is MetaClass => Boolean(candidate))
-        .map(candidate => `#//${candidate.name}`)
+        .map(id => {
+          const href = ecoreClassifierHref(metamodel, id);
+          if (!href) {
+            this.addWarning(report, 'unresolvedReferences', {
+              severity: 'error',
+              code: 'SPATIALDSL_ECORE_SUPERTYPE_UNRESOLVED',
+              message: `EClass ${metaClass.name} extends unknown metaclass ${id}.`,
+              spatialElementId: metaClass.id,
+            });
+          }
+          return href;
+        })
+        .filter((href): href is string => Boolean(href))
         .join(' ');
       lines.push(
         `  <eClassifiers xsi:type="ecore:EClass" name="${this.escapeXml(metaClass.name)}"` +
@@ -652,8 +730,17 @@ class SiriusInteropService {
         const attributeType = attribute.type;
         let eType = 'ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString';
         if (typeof attributeType === 'object') {
-          const metaEnum = (metamodel.enums || []).find(candidate => candidate.id === attributeType.enumId);
-          if (metaEnum) eType = `#//${metaEnum.name}`;
+          const enumType = typeRef(attributeType.enumId, 'EEnum');
+          if (enumType) {
+            eType = enumType;
+          } else {
+            this.addWarning(report, 'unresolvedReferences', {
+              severity: 'warning',
+              code: 'SPATIALDSL_ECORE_ENUM_UNRESOLVED',
+              message: `EAttribute ${metaClass.name}.${attribute.name} uses unknown enumeration ${attributeType.enumId}; it is exported as EString.`,
+              spatialElementId: attribute.id,
+            });
+          }
         } else if (attributeType === 'number') {
           eType = 'ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EDouble';
         } else if (attributeType === 'boolean') {
@@ -669,7 +756,7 @@ class SiriusInteropService {
         lines.push(`    <eStructuralFeatures xsi:type="ecore:EAttribute" name="${this.escapeXml(attribute.name)}" eType="${this.escapeXml(eType)}"${upperBound}${lowerBound}${defaultValue}/>`);
       });
       (metaClass.references || []).forEach(reference => {
-        const target = metamodel.classes.find(candidate => candidate.id === reference.target);
+        const target = typeRef(reference.target, 'EClass');
         if (!target) {
           this.addWarning(report, 'unresolvedReferences', {
             severity: 'error',
@@ -692,14 +779,14 @@ class SiriusInteropService {
           : undefined;
         lines.push(
           `    <eStructuralFeatures xsi:type="ecore:EReference" name="${this.escapeXml(reference.name)}"` +
-          ` eType="#//${this.escapeXml(target.name)}"${upperBound}${lowerBound}` +
+          ` eType="${this.escapeXml(target)}"${upperBound}${lowerBound}` +
           ` containment="${reference.containment}"${opposite ? ` eOpposite="${this.escapeXml(opposite)}"` : ''}/>`
         );
       });
       lines.push('  </eClassifiers>');
     });
 
-    (metamodel.enums || []).forEach(metaEnum => {
+    (own.enums || []).forEach(metaEnum => {
       lines.push(`  <eClassifiers xsi:type="ecore:EEnum" name="${this.escapeXml(metaEnum.name)}">`);
       metaEnum.literals.forEach((literal, index) => {
         const value = literal.value !== undefined && literal.value !== index
@@ -719,7 +806,7 @@ class SiriusInteropService {
   private ecoreOppositeFragment(metamodel: Metamodel, oppositeId: string): string | undefined {
     for (const metaClass of metamodel.classes) {
       const reference = (metaClass.references || []).find(candidate => candidate.id === oppositeId);
-      if (reference) return `#//${metaClass.name}/${reference.name}`;
+      if (reference) return `${ecoreClassifierHref(metamodel, metaClass.id)}/${reference.name}`;
     }
     return undefined;
   }
@@ -731,6 +818,14 @@ class SiriusInteropService {
   ): string {
     const elementById = new Map(model.elements.map(element => [element.id, element] as const));
     const classById = new Map(metamodel.classes.map(metaClass => [metaClass.id, metaClass] as const));
+    // An element of a library class belongs to the namespace of the library package.
+    const qualifiedName = (metaClass: MetaClass): string => (
+      `${importedLibraryOf(metamodel, metaClass.id)?.prefix ?? metamodel.prefix}:${metaClass.name}`
+    );
+    const namespaces = [
+      `xmlns:${metamodel.prefix}="${this.escapeXml(metamodel.uri)}"`,
+      ...importedLibraries(metamodel).map(library => `xmlns:${library.prefix}="${this.escapeXml(library.uri)}"`),
+    ];
     const referenceTargets = (element: ModelElement, reference: MetaReference): string[] => {
       const raw = element.references?.[reference.name] ?? element.references?.[reference.id];
       const targets = Array.isArray(raw) ? [...raw] : raw ? [raw] : [];
@@ -824,11 +919,11 @@ class SiriusInteropService {
           'xmi:version="2.0"',
           'xmlns:xmi="http://www.omg.org/XMI"',
           'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"',
-          `xmlns:${metamodel.prefix}="${this.escapeXml(metamodel.uri)}"`
+          ...namespaces
         );
       }
       if (declaredClassId && declaredClassId !== element.modelElementId) {
-        attributes.push(`xsi:type="${this.escapeXml(`${metamodel.prefix}:${metaClass.name}`)}"`);
+        attributes.push(`xsi:type="${this.escapeXml(qualifiedName(metaClass))}"`);
       }
 
       const children: string[] = [];
@@ -865,7 +960,7 @@ class SiriusInteropService {
       if (rootClass) {
         lines.push(...serializeElement(
           roots[0],
-          `${metamodel.prefix}:${rootClass.name}`,
+          qualifiedName(rootClass),
           '',
           undefined,
           true
@@ -876,11 +971,11 @@ class SiriusInteropService {
         '<xmi:XMI xmi:version="2.0"',
         '    xmlns:xmi="http://www.omg.org/XMI"',
         '    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"',
-        `    xmlns:${metamodel.prefix}="${this.escapeXml(metamodel.uri)}">`
+        ...namespaces.map((namespace, index) => `    ${namespace}${index === namespaces.length - 1 ? '>' : ''}`)
       );
       roots.forEach(root => {
         const metaClass = classById.get(root.modelElementId);
-        if (metaClass) lines.push(...serializeElement(root, `${metamodel.prefix}:${metaClass.name}`, '  '));
+        if (metaClass) lines.push(...serializeElement(root, qualifiedName(metaClass), '  '));
       });
       lines.push('</xmi:XMI>');
     }
@@ -2274,11 +2369,12 @@ class SiriusInteropService {
 
     const normalized = this.normalizeQualifiedName(value);
     const match = context.metamodel.classes.find(metaClass => {
+      const owner = importedLibraryOf(context.metamodel!, metaClass.id) ?? context.metamodel!;
       const candidates = [
         metaClass.id,
         metaClass.name,
-        `${context.metamodel!.prefix}::${metaClass.name}`,
-        `${context.metamodel!.uri}#//${metaClass.name}`,
+        `${owner.prefix}::${metaClass.name}`,
+        `${owner.uri}#//${metaClass.name}`,
       ];
       return candidates.some(candidate => this.normalizeQualifiedName(candidate) === normalized);
     });
@@ -2892,7 +2988,8 @@ class SiriusInteropService {
   }
 
   private toSiriusDomainClass(metamodel: Metamodel, metaClass: MetaClass): string {
-    return metamodel.prefix ? `${metamodel.prefix}::${metaClass.name}` : metaClass.name;
+    const prefix = importedLibraryOf(metamodel, metaClass.id)?.prefix ?? metamodel.prefix;
+    return prefix ? `${prefix}::${metaClass.name}` : metaClass.name;
   }
 
   private findReference(metamodel: Metamodel, referenceId: string): MetaReference | undefined {

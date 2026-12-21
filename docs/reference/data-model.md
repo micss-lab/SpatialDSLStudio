@@ -123,7 +123,7 @@ Key fields:
 - `enums` (JSON)
 - `constraints` (JSON)
 - `spatialRules` (JSON, `SpatialRule[]`; see [Spatial Rules](../user-guide/spatial-rules.md))
-- `imports` (JSON, `MetamodelImport[]`: the built-in library metamodels it imports, each by `library` and `version`; see [Library metamodels](../user-guide/metamodels.md#library-metamodels))
+- `imports` (JSON, `MetamodelImport[]`: the built-in library metamodels it imports, each by `library` and `version`, with optional `settings` as text values; an `enum` setting that the library declares holds an enumeration ID; see [Import a library](../user-guide/metamodels.md#import-a-library))
 - `conformsToId` (EPackage FK)
 - `userId`
 

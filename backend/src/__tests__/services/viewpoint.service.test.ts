@@ -426,6 +426,28 @@ describe('ViewpointService', () => {
       }));
     });
 
+    it('maps the classes of an imported library in the default representation', async () => {
+      sharingServiceMock.checkAccess.mockResolvedValue({ hasAccess: true, isOwner: true });
+      prismaMock.viewpoint.findFirst.mockResolvedValue(null);
+      prismaMock.metamodel.findFirst.mockResolvedValue({
+        ...mockMetamodelRow,
+        classes: [],
+        imports: [{ library: 'spatialdsl.behaviour', version: 1 }],
+      } as any);
+      prismaMock.viewpoint.findMany.mockResolvedValue([]);
+      (prismaMock.viewpoint.create as any).mockImplementation(async ({ data }: any) => ({ ...mockViewpointRow, ...data }));
+
+      const result = await viewpointService.getDefaultForMetamodel('metamodel-uuid-1', 'metamodel-owner-1');
+
+      const [description] = result.representationDescriptions;
+      const STATE_MACHINE_ID = 'b0000000-0000-4000-8000-000000000003';
+      const OWNER_ID = 'b0000000-0000-4000-8000-000000000001';
+      expect(description.visibleMetaClassIds).toEqual(expect.arrayContaining([OWNER_ID, STATE_MACHINE_ID]));
+      expect(description.creatableMetaClassIds).toContain(STATE_MACHINE_ID);
+      expect(description.creatableMetaClassIds).not.toContain(OWNER_ID);
+      expect(description.concreteSyntaxByMetaClassId?.[STATE_MACHINE_ID]).toBeDefined();
+    });
+
     it('does not create a default viewpoint during a project-scoped read', async () => {
       sharingServiceMock.checkAccess.mockResolvedValue({ hasAccess: true, isOwner: false, permission: 'VIEWER' });
       prismaMock.viewpoint.findFirst.mockResolvedValue(null);

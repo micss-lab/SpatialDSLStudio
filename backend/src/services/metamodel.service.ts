@@ -16,7 +16,7 @@ import { canPerformOperation } from '../middleware/permissions';
 import { validateConcreteSyntaxVerticalPlacement } from '../../../shared/spatial';
 import { spatialRuleClassIds, validateSpatialRules } from '../../../shared/spatial-rules';
 import { validateMetaClassPlacement } from '../../../shared/placement';
-import { importedLibraryOf, importsOf, validateImports, withImports, withoutImports } from '../../../shared/libraries';
+import { importedLibraryOf, importsOf, libraryLabel, libraryUsages, validateImports, withImports, withoutImports } from '../../../shared/libraries';
 import { metamodelFromRow } from './metamodel-row';
 
 // Extended metamodel type with permission info
@@ -56,6 +56,29 @@ class MetamodelService {
     const errors = validateImports(imports);
     if (errors.length > 0) throw new ApiError(400, errors[0]);
     return importsOf({ imports });
+  }
+
+  /**
+   * A metamodel keeps an import while its own classes, its spatial rules or the
+   * models of the metamodel use the library: refuse an update that drops it.
+   */
+  private async assertDroppedImportsUnused(
+    id: string,
+    storedImports: MetamodelImport[],
+    nextImports: MetamodelImport[],
+    next: { classes: MetaClass[]; spatialRules: SpatialRule[] }
+  ): Promise<void> {
+    const dropped = storedImports.filter(entry => !nextImports.some(kept => (
+      kept.library === entry.library && kept.version === entry.version
+    )));
+    if (dropped.length === 0) return;
+    const models = await prisma.model.findMany({ where: { conformsToId: id }, select: { name: true, elements: true } });
+    for (const entry of dropped) {
+      const usages = libraryUsages(next, entry, models as Array<{ name: string; elements: any }>);
+      if (usages.length > 0) {
+        throw new ApiError(400, `The metamodel cannot stop importing ${libraryLabel(entry)}, because it is in use: ${usages.join('; ')}`);
+      }
+    }
   }
 
   /** Library classes are read-only: refuse a change to one that the metamodel imports. */
@@ -250,6 +273,12 @@ class MetamodelService {
     });
     if (data.classes !== undefined) {
       this.assertValidClasses(own.classes);
+    }
+    if (importsChange !== undefined) {
+      await this.assertDroppedImportsUnused(id, importsOf(stored ?? {}), importsChange, {
+        classes: own.classes,
+        spatialRules: ((data.spatialRules !== undefined ? data.spatialRules : stored?.spatialRules) ?? []) as SpatialRule[],
+      });
     }
     if (data.spatialRules !== undefined || touchesClasses) {
       this.assertValidSpatialRules(
