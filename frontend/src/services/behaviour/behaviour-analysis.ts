@@ -417,14 +417,19 @@ const settingProblem = (list: WordList): string => (
 /**
  * The guard and action words of each transition that are not words of the
  * language. A setting that names no enumeration leaves the words open, and
- * gives one warning.
+ * gives one warning when the transitions use words of that kind.
  */
 export function wordFindings(elements: BehaviourElement[], language: BehaviourLanguage): BehaviourFinding[] {
   const location = 'behaviourWords';
   const transitions = elements.filter(isTransition);
-  if (transitions.length === 0) return [];
+  const guardOf = (transition: BehaviourElement): string => (
+    typeof transition.attributes.Guard === 'string' ? transition.attributes.Guard.trim() : ''
+  );
+  const used = (list: WordList): boolean => transitions.some(transition => (
+    list === language.guards ? guardOf(transition) !== '' : parseActions(transition.attributes.Action).length > 0
+  ));
   const findings: BehaviourFinding[] = [];
-  const open = [language.guards, language.actions].filter(list => list.words === undefined);
+  const open = [language.guards, language.actions].filter(list => list.words === undefined && used(list));
   if (open.length > 0) {
     findings.push({
       severity: 'warning', location: `${location}.setting`,
@@ -440,7 +445,7 @@ export function wordFindings(elements: BehaviourElement[], language: BehaviourLa
       + ` of ${list.enumName}.${use}`;
   };
   transitions.forEach(transition => {
-    const guard = typeof transition.attributes.Guard === 'string' ? transition.attributes.Guard.trim() : '';
+    const guard = guardOf(transition);
     const guards = language.guards.words;
     const actions = language.actions.words;
     const badGuard = guards !== undefined && guard !== '' && guards.indexOf(guard) < 0 ? [guard] : [];

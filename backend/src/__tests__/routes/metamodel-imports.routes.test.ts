@@ -162,8 +162,7 @@ describe('a metamodel that imports the Behaviour library', () => {
     });
     expect(run.status).toBe(201);
     const issues: any[] = run.body.data.results[0].output.issues;
-    // The behaviour analysis still looks for the Smart Warehouse class names, such as StateTransition.
-    expect(issues.filter(issue => !issue.location.startsWith('behaviourAnalysis'))).toEqual([]);
+    expect(issues).toEqual([]);
 
     tables.model.get(modelId)!.elements[0].references.behaviour = 'idle';
     const wrong = await api('post', '/pipelines/runs').send({
