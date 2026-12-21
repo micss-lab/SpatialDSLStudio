@@ -133,6 +133,12 @@ Base: `/api/metamodels`
 `POST /` and `PUT /:id` accept an optional `spatialRules` array. Each rule is validated (kind, required
 distance, severity, and source and target classes that exist in the metamodel); an invalid rule returns 400.
 
+`POST /` and `PUT /:id` also accept an optional `imports` array of `{ library, version, settings? }`. An
+import of a library or version that Studio does not have returns 400. Every response includes the classes
+of the imported libraries, each marked with `importedFrom`. The server stores only the metamodel's own
+classes: it removes library classes from a request. The class and constraint endpoints return 400 for a
+class that comes from a library.
+
 Metamodel evolution (project-scoped mount only):
 
 - `POST /:id/evolution/preview`
