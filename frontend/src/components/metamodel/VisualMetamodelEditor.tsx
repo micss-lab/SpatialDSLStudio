@@ -1,17 +1,21 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Stage, Layer, Circle } from 'react-konva';
 import { Box, Typography } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useProject } from '../../contexts/ProjectContext';
 import { Metamodel, MetaClass, MetaAttribute, MetaReference } from '../../models/types';
 import { metamodelService } from '../../services/metamodel';
-import { parseBendPoints, setupMetamodelExport } from './utils';
+import { showError } from '../../services/common/error-notification.service';
+import { parseBendPoints, setupMetamodelExport, CLASS_WIDTH, getClassHeight } from './utils';
+import { layoutLibraryGroups } from './utils/libraryLayout';
+import { classLibraryLabel } from './libraryClassOptions';
 import {
   ClassNode,
   ReferenceEdge,
   ReferenceLabels,
   InheritanceArrows,
-  TempReference
+  TempReference,
+  LibraryGroupFrame
 } from './components/canvas';
 import {
   ClassDialog,
@@ -68,6 +72,22 @@ const TabPanel = (props: TabPanelProps) => {
 const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodelId, readOnly = false }) => {
   // Metamodel state
   const [metamodel, setMetamodel] = useState<Metamodel | null>(null);
+  const [expandedLibraries, setExpandedLibraries] = useState<Record<string, boolean>>({});
+  const toggleLibrary = (library: string) => {
+    setExpandedLibraries(current => ({ ...current, [library]: !current[library] }));
+  };
+  const libraryGroups = useMemo(
+    () => (metamodel ? layoutLibraryGroups(metamodel, expandedLibraries) : []),
+    [metamodel, expandedLibraries]
+  );
+  // The diagram shows the own classes where the user put them and the library classes in their frames.
+  const displayMetamodel = useMemo<Metamodel | null>(() => (metamodel ? {
+    ...metamodel,
+    classes: [
+      ...metamodel.classes.filter(metaClass => !metaClass.importedFrom),
+      ...libraryGroups.flatMap(group => group.classes),
+    ],
+  } : null), [metamodel, libraryGroups]);
   
   // Canvas state
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
@@ -98,7 +118,7 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
   
   // Search hook (depends on other hooks)
   const [searchState, searchHandlers] = useMetamodelSearch({
-    metamodel,
+    metamodel: displayMetamodel,
     scale,
     stageSize,
     setSelectedClass,
@@ -162,7 +182,7 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
   // Setup global export function using utility
   useEffect(() => {
     return setupMetamodelExport(
-      metamodel,
+      displayMetamodel,
       stageRef,
       scale,
       stagePosition,
@@ -171,7 +191,7 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
       { pixelRatio: 2, padding: 100 }
     );
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [metamodel, scale, stagePosition]);
+  }, [displayMetamodel, scale, stagePosition]);
   
   // State for temporary bend points during edge creation
   const [tempReferencePoints, setTempReferencePoints] = useState<Array<{x: number, y: number}> | null>(null);
@@ -211,8 +231,8 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
     const loadMetamodel = () => {
       const metamodelData = metamodelService.getMetamodelById(metamodelId);
       if (metamodelData) {
-        // Initialize class positions if they don't exist
-        metamodelData.classes.forEach((metaClass, index) => {
+        // Initialize class positions if they don't exist. Library classes get theirs from the library frames.
+        metamodelData.classes.filter(metaClass => !metaClass.importedFrom).forEach((metaClass, index) => {
           if (!metaClass.position) {
             metaClass.position = {
               x: 50 + (index % 3) * 250,
@@ -327,9 +347,9 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
   
   // Center view on elements
   const centerViewOnElements = () => {
-    if (!metamodel || !containerRef.current) return;
+    if (!displayMetamodel || !containerRef.current) return;
     
-    if (metamodel.classes.length === 0) {
+    if (displayMetamodel.classes.length === 0 && libraryGroups.length === 0) {
       // If no classes, just reset to center
       setScale(1);
       setStagePosition({ x: 0, y: 0 });
@@ -342,15 +362,18 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
     let maxX = -Infinity;
     let maxY = -Infinity;
     
-    metamodel.classes.forEach(cls => {
+    displayMetamodel.classes.forEach(cls => {
       const pos = cls.position || { x: 0, y: 0 };
-      const width = 200;
-      const height = 30 + (cls.attributes.length * 20) + 10;
-      
       minX = Math.min(minX, pos.x);
       minY = Math.min(minY, pos.y);
-      maxX = Math.max(maxX, pos.x + width);
-      maxY = Math.max(maxY, pos.y + height);
+      maxX = Math.max(maxX, pos.x + CLASS_WIDTH);
+      maxY = Math.max(maxY, pos.y + getClassHeight(cls));
+    });
+    libraryGroups.forEach(group => {
+      minX = Math.min(minX, group.x);
+      minY = Math.min(minY, group.y);
+      maxX = Math.max(maxX, group.x + group.width);
+      maxY = Math.max(maxY, group.y + group.height);
     });
     
     // Add some padding
@@ -397,6 +420,17 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
     }
   };
   
+  // Keeps the selection only while its class is still in the metamodel, for example after an import is removed.
+  const updateMetamodelState = (updatedMetamodel: Metamodel) => {
+    setMetamodel(updatedMetamodel);
+    const keeps = (classId: string) => updatedMetamodel.classes.some(cls => cls.id === classId);
+    if (selectedClass && !keeps(selectedClass.id)) setSelectedClass(null);
+    if (selectedReference && !keeps(selectedReference.sourceClass.id)) setSelectedReference(null);
+    if (selectedInheritance && !(keeps(selectedInheritance.childClass.id) && keeps(selectedInheritance.parentClass.id))) {
+      setSelectedInheritance(null);
+    }
+  };
+
   // Save changes to metamodel
   const saveChanges = (updatedMetamodel?: Metamodel | null) => {
     const modelToSave = updatedMetamodel || metamodel;
@@ -416,6 +450,11 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
     
     if (isDrawingReference) {
       if (!referenceStartClass) {
+        const library = classLibraryLabel(metaClass);
+        if (library) {
+          showError(`${metaClass.name} comes from the library ${library}, which is read-only. Start the reference at one of your own classes.`);
+          return;
+        }
         // Start drawing a reference from this class
         setReferenceStartClass(metaClass);
       } else {
@@ -845,11 +884,11 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
   
   // Render draggable bend points for self-references
   const renderSelfReferenceBendPoints = () => {
-    if (!metamodel || !selectedReference) return null;
+    if (!displayMetamodel || !selectedReference) return null;
     
     const bendPointElements: React.ReactElement[] = [];
     
-    metamodel.classes.forEach(sourceClass => {
+    displayMetamodel.classes.filter(sourceClass => !sourceClass.importedFrom).forEach(sourceClass => {
       sourceClass.references.forEach(reference => {
         // Only show bend points for the currently selected self-reference
         const isSelfReference = sourceClass.id === reference.target;
@@ -1049,7 +1088,7 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
   };
   
   // Render stage with zoom and pan
-  if (!metamodel) {
+  if (!metamodel || !displayMetamodel) {
     return <Typography>Loading metamodel...</Typography>;
   }
   
@@ -1084,10 +1123,14 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
           onClick={handleStageClick}
         >
           <Layer>
+            {libraryGroups.map(group => (
+              <LibraryGroupFrame key={group.library.library} group={group} onToggle={toggleLibrary} />
+            ))}
+
             {/* Draw reference lines first so they appear under classes */}
-            {metamodel.classes.map(sourceClass => 
+            {displayMetamodel.classes.map(sourceClass => 
               sourceClass.references.map(reference => {
-                const targetClass = metamodel.classes.find(c => c.id === reference.target);
+                const targetClass = displayMetamodel.classes.find(c => c.id === reference.target);
                 if (!targetClass) return null;
                 
                 const isSelected = !!(selectedReference && 
@@ -1101,7 +1144,7 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
                     sourceClass={sourceClass}
                     targetClass={targetClass}
                     reference={reference}
-                    metamodel={metamodel}
+                    metamodel={displayMetamodel}
                     isSelected={isSelected}
                     isHighlighted={isHighlighted}
                     onReferenceClick={handleReferenceClick}
@@ -1111,7 +1154,7 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
             )}
             
             {/* Draw classes */}
-            {metamodel.classes.map(metaClass => (
+            {displayMetamodel.classes.map(metaClass => (
               <ClassNode
                 key={metaClass.id}
                 metaClass={metaClass}
@@ -1122,13 +1165,14 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
                 isAttributeHighlighted={isAttributeHighlighted}
                 onClassClick={handleClassClick}
                 onClassDrag={handleClassDrag}
+                libraryLabel={classLibraryLabel(metaClass)}
               />
             ))}
             
             {/* Draw reference labels with intelligent positioning to avoid overlap */}
-            {metamodel.classes.map(sourceClass => 
+            {displayMetamodel.classes.map(sourceClass => 
               sourceClass.references.map(reference => {
-                const targetClass = metamodel.classes.find(c => c.id === reference.target);
+                const targetClass = displayMetamodel.classes.find(c => c.id === reference.target);
                 if (!targetClass) return null;
                 
                 const isSelected = !!(selectedReference && 
@@ -1142,7 +1186,7 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
                     sourceClass={sourceClass}
                     targetClass={targetClass}
                     reference={reference}
-                    metamodel={metamodel}
+                    metamodel={displayMetamodel}
                     isSelected={isSelected}
                     isHighlighted={isHighlighted}
                     highlightColor={getHighlightColor()}
@@ -1154,7 +1198,7 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
             
             {/* Draw inheritance arrows on top */}
             <InheritanceArrows
-              metamodel={metamodel}
+              metamodel={displayMetamodel}
               selectedInheritance={selectedInheritance}
               onInheritanceClick={(inheritance) => {
                 setSelectedInheritance(inheritance);
@@ -1222,7 +1266,7 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
         highlightedConstraints={highlightedConstraints}
         readOnly={readOnly}
         onChangeTab={handleChangeTab}
-        onUpdateMetamodel={setMetamodel}
+        onUpdateMetamodel={updateMetamodelState}
         onUpdateSelectedClass={setSelectedClass}
         onUpdateSelectedReference={setSelectedReference}
         onUpdateSelectedInheritance={setSelectedInheritance}
@@ -1234,6 +1278,8 @@ const VisualMetamodelEditor: React.FC<VisualMetamodelEditorProps> = ({ metamodel
         onAddReferenceAttribute={() => setIsReferenceAttributeDialogOpen(true)}
         isConstraintHighlighted={isConstraintHighlighted}
         getHighlightColor={getHighlightColor}
+        expandedLibraries={expandedLibraries}
+        onToggleLibrary={toggleLibrary}
       />
       
       {/* Dialogs */}

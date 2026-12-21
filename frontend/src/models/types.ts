@@ -225,8 +225,23 @@ export interface LibraryMetamodel extends LibraryRef {
   name: string;
   uri: string;
   prefix: string;
+  /** One sentence that says what the library gives a language. */
+  description: string;
+  /** The named import settings that the library reads. */
+  settings?: LibrarySetting[];
   classes: MetaClass[];
   enums: MetaEnum[];
+}
+
+/**
+ * A named import setting of a library. The value of an `enum` setting is the
+ * ID of one of the importing metamodel's own enumerations.
+ */
+export interface LibrarySetting {
+  key: string;
+  label: string;
+  description: string;
+  kind: 'enum' | 'text';
 }
 
 export interface ConcreteSyntax2D {

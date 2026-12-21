@@ -1,4 +1,4 @@
-import { MetaClass, Metamodel, MetaAttribute, MetaAttributeType, MetaReference, Viewpoint } from '../../models/types';
+import { LibraryRef, MetaClass, Metamodel, MetamodelImport, MetaAttribute, MetaAttributeType, MetaReference, Viewpoint } from '../../models/types';
 import { v4 as uuidv4 } from 'uuid';
 import { metaMetamodelService } from '../metametamodel';
 import { exampleDataService } from './exampleData.service';
@@ -16,7 +16,7 @@ import {
   validateMetaClassPlacement,
   validateSpatialRules,
 } from '../spatial';
-import { validateImports, withImports, withoutImports } from '../libraries';
+import { LibraryUsageModel, importedLibraryOf, importsOf, libraryLabel, libraryUsages, validateImports, withImports, withoutImports } from '../libraries';
 import { addMetaClass, updateMetaClass, deleteMetaClass } from './metaclass-crud.service';
 import { addMetaAttribute, updateMetaAttribute, deleteMetaAttribute } from './metaattribute-crud.service';
 import { 
@@ -138,6 +138,55 @@ class MetamodelService {
         syncMetamodelToAPI(metamodel, this.syncedToDb, this.pendingSaves);
       }
     }
+  }
+
+  /** Library classes are read-only: refuse a change to one, the way the backend does. */
+  private assertOwnClass(metamodel: Metamodel, classId: string): void {
+    const library = importedLibraryOf(metamodel, classId);
+    if (!library) return;
+    const name = metamodel.classes.find(metaClass => metaClass.id === classId)?.name || classId;
+    throw new Error(`${name} comes from the library ${libraryLabel(library)}, which is read-only`);
+  }
+
+  private replaceImports(metamodelId: string, imports: MetamodelImport[]): Metamodel | undefined {
+    const metamodel = this.getMetamodelById(metamodelId);
+    if (!metamodel) return undefined;
+    const errors = validateImports(imports);
+    if (errors.length > 0) throw new Error(errors[0]);
+    return this.updateMetamodel(metamodelId, { ...metamodel, imports });
+  }
+
+  /** Imports a library: its classes and enums join the metamodel, read-only. */
+  addImport(metamodelId: string, library: LibraryRef): Metamodel | undefined {
+    const metamodel = this.getMetamodelById(metamodelId);
+    if (!metamodel) return undefined;
+    return this.replaceImports(metamodelId, [...importsOf(metamodel), { library: library.library, version: library.version }]);
+  }
+
+  /**
+   * Stops importing a library. Refused while an own class, reference, attribute
+   * or spatial rule, or an element of one of `models`, uses the library.
+   */
+  removeImport(metamodelId: string, library: LibraryRef, models: LibraryUsageModel[] = []): Metamodel | undefined {
+    const metamodel = this.getMetamodelById(metamodelId);
+    if (!metamodel) return undefined;
+    const usages = libraryUsages(metamodel, library, models);
+    if (usages.length > 0) {
+      throw new Error(`Studio cannot remove the import of ${libraryLabel(library)}, because it is in use: ${usages.join('; ')}.`);
+    }
+    return this.replaceImports(metamodelId, importsOf(metamodel).filter(entry => entry.library !== library.library));
+  }
+
+  /** Replaces the settings of the metamodel's import of a library. Empty values are left out. */
+  updateImportSettings(metamodelId: string, library: string, settings: Record<string, string>): Metamodel | undefined {
+    const metamodel = this.getMetamodelById(metamodelId);
+    if (!metamodel) return undefined;
+    const kept = Object.fromEntries(Object.entries(settings).filter(([key, value]) => key.trim() && value !== ''));
+    return this.replaceImports(metamodelId, importsOf(metamodel).map(entry => {
+      if (entry.library !== library) return entry;
+      const { settings: _previous, ...rest } = entry;
+      return Object.keys(kept).length > 0 ? { ...rest, settings: kept } : rest;
+    }));
   }
 
   getAllMetamodels(): Metamodel[] {
@@ -267,6 +316,7 @@ class MetamodelService {
   ): MetaAttribute | null {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return null;
+    this.assertOwnClass(metamodel, classId);
 
     const corePackage = metaMetamodelService.getCoreEPackage();
     const newAttribute = addMetaAttribute(
@@ -300,6 +350,7 @@ class MetamodelService {
   ): MetaReference | null {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return null;
+    this.assertOwnClass(metamodel, sourceClassId);
 
     const corePackage = metaMetamodelService.getCoreEPackage();
     const newReference = addMetaReference(
@@ -335,6 +386,7 @@ class MetamodelService {
   ): MetaAttribute | null {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return null;
+    this.assertOwnClass(metamodel, classId);
 
     const corePackage = metaMetamodelService.getCoreEPackage();
     const newAttribute = addReferenceAttribute(
@@ -365,6 +417,7 @@ class MetamodelService {
   ): boolean {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return false;
+    this.assertOwnClass(metamodel, classId);
 
     const result = deleteReferenceAttribute(metamodel, classId, referenceId, attributeId);
     
@@ -384,6 +437,7 @@ class MetamodelService {
   ): boolean {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return false;
+    this.assertOwnClass(metamodel, classId);
 
     const result = updateReferenceAttribute(metamodel, classId, referenceId, attributeId, updates);
 
@@ -397,6 +451,7 @@ class MetamodelService {
   updateMetaClass(metamodelId: string, classId: string, updates: Partial<MetaClass>): boolean {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return false;
+    this.assertOwnClass(metamodel, classId);
 
     const currentClass = metamodel.classes.find(metaClass => metaClass.id === classId);
     if (!currentClass) return false;
@@ -425,6 +480,7 @@ class MetamodelService {
   ): boolean {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return false;
+    this.assertOwnClass(metamodel, classId);
 
     const result = updateMetaAttribute(metamodel, classId, attributeId, updates);
 
@@ -442,6 +498,7 @@ class MetamodelService {
   ): boolean {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return false;
+    this.assertOwnClass(metamodel, classId);
 
     const result = updateMetaReference(metamodel, classId, referenceId, updates);
 
@@ -454,6 +511,7 @@ class MetamodelService {
   deleteMetaClass(metamodelId: string, classId: string): boolean {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return false;
+    this.assertOwnClass(metamodel, classId);
 
     const result = deleteMetaClass(metamodel, classId);
     
@@ -466,6 +524,7 @@ class MetamodelService {
   deleteMetaAttribute(metamodelId: string, classId: string, attributeId: string): boolean {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return false;
+    this.assertOwnClass(metamodel, classId);
 
     const result = deleteMetaAttribute(metamodel, classId, attributeId);
     
@@ -478,6 +537,7 @@ class MetamodelService {
   deleteMetaReference(metamodelId: string, classId: string, referenceId: string): boolean {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return false;
+    this.assertOwnClass(metamodel, classId);
 
     const result = deleteMetaReference(metamodel, classId, referenceId);
     

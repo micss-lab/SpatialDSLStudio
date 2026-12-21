@@ -28,3 +28,5 @@ export {
 } from './exportUtils';
 
 export type { ExportOptions } from './exportUtils';
+export { layoutLibraryGroups, LIBRARY_GROUP_HEADER_HEIGHT } from './libraryLayout';
+export type { LibraryGroupLayout } from './libraryLayout';

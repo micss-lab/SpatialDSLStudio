@@ -37,6 +37,8 @@ jest.mock('../../services/diagram.service', () => ({
 
 import { siriusInteropService } from '../../services/sirius-interop.service';
 import { Metamodel, Model, Viewpoint } from '../../../../shared/types';
+import { withImports } from '../../../../shared/libraries';
+import { DOMParser } from '@xmldom/xmldom';
 import JSZip from 'jszip';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -976,5 +978,96 @@ describe('SiriusInteropService .aird export', () => {
     expect(preview.report.warnings).toEqual(expect.arrayContaining([
       expect.objectContaining({ code: 'SPATIALDSL_PRESENTATION_SIDECAR_RECOGNIZED' }),
     ]));
+  });
+});
+
+describe('SiriusInteropService Ecore set of a metamodel that imports a library', () => {
+  const OWNER_ID = 'b0000000-0000-4000-8000-000000000001';
+  const STATE_MACHINE_ID = 'b0000000-0000-4000-8000-000000000003';
+  const home: Metamodel = withImports({
+    id: 'metamodel-1', name: 'Home', eClass: 'EPackage', uri: 'http://example.com/home', prefix: 'home', conformsTo: 'ecore',
+    enums: [{ id: 'enum-words', name: 'LampWords', eClass: 'EEnum', literals: [{ name: 'on' }, { name: 'off' }] }],
+    imports: [{ library: 'spatialdsl.behaviour', version: 1, settings: { guardWords: 'enum-words' } }],
+    classes: [{
+      id: 'cls-lamp', name: 'Lamp', eClass: 'EClass', abstract: false, superTypes: [OWNER_ID], attributes: [],
+      references: [{
+        id: 'ref-fallback', name: 'fallback', eClass: 'EReference', target: STATE_MACHINE_ID, containment: false,
+        cardinality: { lowerBound: 0, upperBound: 1 },
+      }],
+    }],
+  } as Metamodel);
+  const kitchen: Model = {
+    id: 'model-1', name: 'Kitchen', metamodelId: 'metamodel-1', conformsTo: 'metamodel-1',
+    elements: [
+      { id: 'lamp-1', modelElementId: 'cls-lamp', style: { name: 'Lamp 1' }, references: { fallback: 'blink' } },
+      { id: 'blink', modelElementId: STATE_MACHINE_ID, style: { name: 'Blink' }, references: {} },
+    ],
+  };
+  const parse = (xml: string) => {
+    const errors: string[] = [];
+    const document = new DOMParser({ onError: (_level: string, message: string) => { errors.push(message); } })
+      .parseFromString(xml, 'text/xml');
+    expect(errors).toEqual([]);
+    return document;
+  };
+
+  it('writes the library as its own EPackage and refers to it across files', async () => {
+    metamodelServiceMock.getById.mockResolvedValue(home);
+    modelServiceMock.getById.mockResolvedValue(kitchen);
+    viewpointServiceMock.getAll.mockResolvedValue([{ ...mockAirdViewpoint, representationDescriptions: [{
+      ...mockAirdViewpoint.representationDescriptions[0], containerMappings: [], edgeMappings: [],
+      visibleMetaClassIds: ['cls-lamp', STATE_MACHINE_ID], creatableMetaClassIds: ['cls-lamp', STATE_MACHINE_ID],
+    }] }]);
+    diagramServiceMock.getByModelId.mockResolvedValue([{ ...mockExportDiagram, modelId: 'model-1', elements: [] }]);
+
+    const result = await siriusInteropService.exportProject({ metamodelId: 'metamodel-1', modelId: 'model-1' }, 'user-1');
+
+    expect(result.entries).toEqual(expect.arrayContaining(['model/home.ecore', 'model/behaviour-v1.ecore']));
+    const zip = await JSZip.loadAsync(result.content, { base64: true });
+    const [own, library, xmi, odesign] = await Promise.all([
+      zip.file('model/home.ecore')!.async('text'),
+      zip.file('model/behaviour-v1.ecore')!.async('text'),
+      zip.file('model/kitchen.xmi')!.async('text'),
+      zip.file('description/home.odesign')!.async('text'),
+    ]);
+
+    const ownClassifiers = Array.from(parse(own).getElementsByTagName('eClassifiers')).map(node => node.getAttribute('name'));
+    expect(ownClassifiers).toEqual(['Lamp', 'LampWords']);
+    expect(own).toContain('eSuperTypes="behaviour-v1.ecore#//BehaviourOwner"');
+    expect(own).toContain('name="fallback" eType="ecore:EClass behaviour-v1.ecore#//StateMachine"');
+    expect(own).toContain('<eAnnotations source="spatialdsl/imports">');
+    expect(own).toContain('<details key="spatialdsl.behaviour" value="{&quot;version&quot;:1,&quot;settings&quot;:{&quot;guardWords&quot;:&quot;LampWords&quot;}}"/>');
+
+    const libraryPackage = parse(library).documentElement!;
+    expect(libraryPackage.getAttribute('nsURI')).toBe('http://www.modeling-tool.com/libraries/behaviour/1');
+    expect(libraryPackage.getAttribute('nsPrefix')).toBe('behaviour');
+    expect(Array.from(libraryPackage.getElementsByTagName('eClassifiers')).map(node => node.getAttribute('name'))).toEqual([
+      'BehaviourOwner', 'Behaviour', 'StateMachine', 'State', 'Transition', 'PetriNet', 'Place', 'NetTransition', 'Arc',
+    ]);
+    expect(library).toContain('name="behaviour" eType="#//Behaviour"');
+
+    parse(xmi);
+    expect(xmi).toContain('xmlns:home="http://example.com/home"');
+    expect(xmi).toContain('xmlns:behaviour="http://www.modeling-tool.com/libraries/behaviour/1"');
+    expect(xmi).toContain('<behaviour:StateMachine xmi:id="blink"');
+    expect(odesign).toContain('domainClass="behaviour::StateMachine"');
+    expect(result.report.warnings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'SPATIALDSL_ECORE_LIBRARY_PACKAGE', sourcePath: 'behaviour-v1.ecore' }),
+    ]));
+    expect(result.report.unresolvedReferences).toEqual([]);
+  });
+
+  it('reports an import of a library that Studio does not have', async () => {
+    metamodelServiceMock.getById.mockResolvedValue({ ...home, imports: [{ library: 'acme.robots', version: 2 }] });
+    modelServiceMock.getById.mockResolvedValue(kitchen);
+    viewpointServiceMock.getAll.mockResolvedValue([mockAirdViewpoint]);
+    diagramServiceMock.getByModelId.mockResolvedValue([mockExportDiagram]);
+
+    const result = await siriusInteropService.exportProject({ metamodelId: 'metamodel-1', modelId: 'model-1' }, 'user-1');
+
+    expect(result.report.unresolvedReferences).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'SPATIALDSL_ECORE_LIBRARY_UNKNOWN', severity: 'error' }),
+    ]));
+    expect(result.entries.filter(entry => entry.endsWith('.ecore'))).toEqual(['model/home.ecore']);
   });
 });

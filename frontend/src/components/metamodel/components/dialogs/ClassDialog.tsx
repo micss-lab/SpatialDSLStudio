@@ -12,11 +12,11 @@ import {
   FormControl,
   InputLabel,
   Select,
-  MenuItem,
   Box,
   Chip
 } from '@mui/material';
 import { Metamodel } from '../../../../models/types';
+import { classLibraryLabel, classMenuItems } from '../../libraryClassOptions';
 
 interface ClassDialogProps {
   open: boolean;
@@ -74,8 +74,10 @@ export const ClassDialog: React.FC<ClassDialogProps> = ({
         
         {/* Supertype Selection */}
         <FormControl fullWidth sx={{ mt: 2 }}>
-          <InputLabel>Supertypes</InputLabel>
+          <InputLabel id="class-dialog-supertypes-label">Supertypes</InputLabel>
           <Select
+            labelId="class-dialog-supertypes-label"
+            label="Supertypes"
             multiple
             value={superTypes}
             onChange={(e) => onSuperTypesChange(e.target.value as string[])}
@@ -83,18 +85,15 @@ export const ClassDialog: React.FC<ClassDialogProps> = ({
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                 {(selected as string[]).map((value) => {
                   const supertype = metamodel?.classes.find(cls => cls.id === value);
+                  const library = classLibraryLabel(supertype);
                   return (
-                    <Chip key={value} label={supertype?.name || value} size="small" />
+                    <Chip key={value} label={library ? `${supertype?.name} (${library})` : supertype?.name || value} size="small" />
                   );
                 })}
               </Box>
             )}
           >
-            {metamodel?.classes.map(cls => (
-              <MenuItem key={cls.id} value={cls.id}>
-                {cls.name} {cls.abstract ? '(abstract)' : ''}
-              </MenuItem>
-            ))}
+            {classMenuItems(metamodel?.classes || [])}
           </Select>
         </FormControl>
       </DialogContent>

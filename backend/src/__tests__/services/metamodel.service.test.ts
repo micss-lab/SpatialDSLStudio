@@ -683,6 +683,30 @@ describe('MetamodelService', () => {
       }, 'user-uuid-1', 'DSL_DESIGNER')).rejects.toThrow('which has placement None');
     });
 
+    it('refuses to drop an import that own classes or models still use', async () => {
+      prismaMock.metamodel.findUnique.mockResolvedValue(importingRow as any);
+      prismaMock.model.findMany.mockResolvedValue([] as any);
+
+      await expect(metamodelService.update('mm-uuid-1', { imports: [] }, 'user-uuid-1', 'DSL_DESIGNER')).rejects.toThrow(
+        'The metamodel cannot stop importing Behaviour v1, because it is in use: Robot extends BehaviourOwner'
+      );
+
+      const plainRobot = { ...robot, superTypes: [] };
+      prismaMock.model.findMany.mockResolvedValue([{ name: 'Yard', elements: [{ id: 'e', modelElementId: STATE_ID }] }] as any);
+      await expect(metamodelService.update('mm-uuid-1', { classes: [plainRobot], imports: [] }, 'user-uuid-1', 'DSL_DESIGNER'))
+        .rejects.toThrow('because it is in use: The model Yard has 1 element(s) of State');
+      expect(prismaMock.model.findMany).toHaveBeenCalledWith({ where: { conformsToId: 'mm-uuid-1' }, select: { name: true, elements: true } });
+      expect(prismaMock.metamodel.update).not.toHaveBeenCalled();
+
+      prismaMock.model.findMany.mockResolvedValue([] as any);
+      prismaMock.metamodel.update.mockResolvedValue({ ...importingRow, classes: [plainRobot], imports: [] } as any);
+      await metamodelService.update('mm-uuid-1', { classes: [plainRobot], imports: [] }, 'user-uuid-1', 'DSL_DESIGNER');
+      expect(prismaMock.metamodel.update).toHaveBeenCalledWith({
+        where: { id: 'mm-uuid-1' },
+        data: { classes: [plainRobot], imports: [] },
+      });
+    });
+
     it('refuses changes to an imported class through the class operations', async () => {
       prismaMock.metamodel.findFirst.mockResolvedValue(importingRow as any);
       const readOnly = `Class ${STATE_ID} comes from library spatialdsl.behaviour version 1, which is read-only`;
