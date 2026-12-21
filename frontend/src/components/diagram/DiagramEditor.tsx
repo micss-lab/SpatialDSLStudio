@@ -157,7 +157,7 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
     setToolFeedback({ severity: 'info', message: instruction });
   }, []);
 
-  // Stage size handler
+  // Stage size handler. The behaviour run panel changes the canvas width, so it runs again when the panel opens or closes.
   useEffect(() => {
     const updateSize = () => {
       if (containerRef.current) {
