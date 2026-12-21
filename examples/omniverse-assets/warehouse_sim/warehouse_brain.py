@@ -50,6 +50,8 @@ DEFAULT_PRIORITY = 999.0
 DEFAULT_COLLISION_THRESHOLD = 2.8
 DEFAULT_AVOIDANCE_OFFSET = 1.5
 STEP_WINDOW = 32
+# The generated scene gives every rack, dock, conveyor, output location and charger a collider.
+SOLID_GROUPS = ("obstacles", "pickups", "dropoffs", "chargers")
 
 
 def check_on_walkways(layout, walkways):
@@ -62,6 +64,13 @@ def check_on_walkways(layout, walkways):
     if off:
         raise ValueError("Not on any walkway in the model: %s. Move them onto a walkway, or extend a "
                          "walkway to reach them." % ", ".join(off))
+
+
+def solid_areas(layout):
+    """The floor area of each solid element. A station without a size is only a point to drive to."""
+    return [(rec["x"], rec["y"], rec["length"] / 2.0, rec["width"] / 2.0, rec.get("yaw") or 0.0)
+            for group in SOLID_GROUPS for rec in layout.get(group, [])
+            if rec.get("length") and rec.get("width")]
 
 
 def walkway_lanes(layout):
@@ -79,10 +88,12 @@ def walkway_lanes(layout):
 
 
 def check_reachable(grid, layout):
-    """Every trip must keep the lane directions and avoid closed areas."""
-    named = lambda group: [(rec["name"], (rec["x"], rec["y"])) for rec in layout.get(group, [])]
-    pickups, dropoffs, chargers = named("pickups"), named("dropoffs"), named("chargers")
-    trips = [(a, b) for a in named("robots") for b in pickups]
+    """Every trip, from the robots' start and between the points where robots stop at the stations, must keep
+    the lane directions and avoid closed areas."""
+    stops = lambda group: [(rec["name"], grid.approach_point((rec["x"], rec["y"]))) for rec in layout.get(group, [])]
+    pickups, dropoffs, chargers = stops("pickups"), stops("dropoffs"), stops("chargers")
+    robots = [(rec["name"], (rec["x"], rec["y"])) for rec in layout.get("robots", [])]
+    trips = [(a, b) for a in robots for b in pickups]
     trips += [(a, b) for a in pickups for b in dropoffs] + [(a, b) for a in dropoffs for b in pickups]
     trips += [(a, b) for a in pickups + dropoffs for b in chargers] + [(a, b) for a in chargers for b in pickups]
     blocked = ["%s to %s" % (a[0], b[0]) for a, b in trips if nav.astar(grid, a[1], b[1]) is None]
@@ -117,13 +128,16 @@ class WarehouseMAS:
     has walkways, robots plan and avoid on the walkways only, and keep each
     walkway's direction and speed limit; a layout without walkways leaves the
     whole floor drivable. No-go areas block the floor in both cases.
+    Racks, docks and stations block the floor as their colliders do in the
+    simulator. A robot sent to a station stops beside it, at the nearest point
+    with room to turn (see nav.OccupancyGrid.approach_point), and Arrived
+    fires there.
     """
 
     def __init__(self, layout, *, bounds=None, cell=0.5, radius=0.7, max_speed=1.4,
                  control_dt=0.1, lookahead=0.7, goal_tol=1.0, drain_per_m=DRAIN_PER_M):
         if bounds is None:
             bounds = scene_bounds(layout, include_drones=False)
-        obstacles = [(o["x"], o["y"], o["length"] / 2.0, o["width"] / 2.0) for o in layout["obstacles"]]
         walkways = [(w["x"], w["y"], w["length"] / 2.0, w["width"] / 2.0, w.get("yaw", 0.0))
                     for w in layout.get("walkways", [])]
         if walkways:
@@ -131,7 +145,7 @@ class WarehouseMAS:
         lanes = walkway_lanes(layout)
         no_go = [(area["x"], area["y"], area["length"] / 2.0, area["width"] / 2.0, area.get("yaw", 0.0))
                  for area in layout.get("noGoAreas", [])]
-        self.grid = nav.OccupancyGrid(bounds[0], bounds[1], bounds[2], bounds[3], cell, obstacles,
+        self.grid = nav.OccupancyGrid(bounds[0], bounds[1], bounds[2], bounds[3], cell, solid_areas(layout),
                                       inflate=radius, drivable=walkways, lanes=lanes, no_go=no_go)
         if no_go or any(lane.heading for lane in lanes):
             check_reachable(self.grid, layout)

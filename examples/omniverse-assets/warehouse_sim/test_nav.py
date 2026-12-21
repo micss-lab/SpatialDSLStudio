@@ -14,9 +14,35 @@ class AStarTests(unittest.TestCase):
         self.assertTrue(grid.is_free(0, 0))
         self.assertIsNone(nav.astar(grid, (0.5, 0.5), (2.5, 1.5)))
 
+    def test_blocks_cells_touched_by_a_rotated_obstacle_grown_by_the_robot_radius(self):
+        grid = nav.OccupancyGrid(0, 0, 10, 10, 0.5, [(5, 5, 3.0, 1.0, 90)], inflate=0.5)
+        self.assertFalse(grid.is_free(*grid.world_to_cell(5, 8.3)))
+        self.assertTrue(grid.is_free(*grid.world_to_cell(7.3, 5)))
+        self.assertEqual(grid.no_go_cells, set())
+
+    def test_the_nearest_free_point_is_the_nearest_in_a_straight_line(self):
+        grid = nav.OccupancyGrid(-10, -10, 10, 10, 0.5, [(0, 0, 3.0, 1.0, 0)], inflate=0.7)
+        x, y = grid.nearest_free_point((0.1, 0.1))
+        self.assertAlmostEqual(x, 0.25)
+        self.assertLess(abs(y), 2.5)
+
+    def test_a_robot_stops_for_a_solid_station_where_it_has_room_to_turn(self):
+        # The station leaves a strip two cells wide beside it and open floor at its east end.
+        grid = nav.OccupancyGrid(-10, -4, 10, 4, 0.5, [(-5, -1.2, 2.5, 0.8, 0)], inflate=0.7,
+                                 drivable=[(0, 0, 8, 2, 0)])
+        x, y = grid.approach_point((-5, -1.2))
+        self.assertTrue(grid.has_room(*grid.world_to_cell(x, y)))
+        self.assertGreater(x, -2.5)
+        self.assertEqual(grid.approach_point((-1.0, 1.0)), (-1.0, 1.0))
+
+    def test_a_robot_stops_at_the_nearest_free_cell_when_no_joined_cell_has_room(self):
+        grid = nav.OccupancyGrid(-10, -4, 10, 4, 0.5, [(-5, -1.2, 2.5, 0.8, 0)], inflate=0.7,
+                                 drivable=[(-4.5, 0, 4, 2, 0), (6, 0, 3, 2, 0)])
+        self.assertEqual(grid.approach_point((-5, -1.2)), grid.nearest_free_point((-5, -1.2)))
+
     def test_routes_around_a_wall(self):
         # Vertical wall at x=5 spanning y in [1, 9], with a gap only at the top/bottom.
-        grid = nav.OccupancyGrid(0, 0, 10, 10, 0.5, [(5, 5, 0.6, 4.0)], inflate=0.3)
+        grid = nav.OccupancyGrid(0, 0, 10, 10, 0.5, [(5, 5, 0.6, 4.0, 0)], inflate=0.3)
         path = nav.astar(grid, (1, 5), (9, 5))
         self.assertIsNotNone(path)
         # Straight line would cross x=5 at y=5 (blocked), so the route must detour.
@@ -28,7 +54,7 @@ class AStarTests(unittest.TestCase):
         self.assertGreater(length, nav._dist(1, 5, 9, 5))
 
     def test_returns_none_when_fully_walled_off(self):
-        grid = nav.OccupancyGrid(0, 0, 10, 10, 0.5, [(5, 5, 0.6, 6.0)], inflate=0.3)
+        grid = nav.OccupancyGrid(0, 0, 10, 10, 0.5, [(5, 5, 0.6, 6.0, 0)], inflate=0.3)
         self.assertIsNone(nav.astar(grid, (1, 5), (9, 5)))
 
 
@@ -73,7 +99,7 @@ class AvoidanceTests(unittest.TestCase):
         self.assertTrue(all(r.arrived for r in robots))
 
     def test_robot_reaches_goal_around_obstacle(self):
-        grid = nav.OccupancyGrid(-2, -6, 22, 6, 0.5, [(10, 0, 1.0, 3.0)], inflate=0.6)
+        grid = nav.OccupancyGrid(-2, -6, 22, 6, 0.5, [(10, 0, 1.0, 3.0, 0)], inflate=0.6)
         r = nav.Robot("R", 0, 0)
         ctrl = nav.NavController(grid, [r])
         ctrl.set_goal(r, (20, 0))
@@ -84,6 +110,20 @@ class AvoidanceTests(unittest.TestCase):
             self.assertTrue(grid.is_free(*grid.world_to_cell(r.x, r.y)))
         self.assertTrue(r.arrived)
 
+    def test_a_robot_that_stands_beside_an_obstacle_leaves_it_without_going_nearer(self):
+        grid = nav.OccupancyGrid(-2, -6, 22, 6, 0.5, [(10, 0, 1.0, 3.0, 0)], inflate=0.7)
+        r = nav.Robot("R", 8.6, 0, radius=0.7)
+        in_the_way = nav.Robot("O", 7.4, 0, radius=0.7)
+        self.assertFalse(grid.is_free(*grid.world_to_cell(r.x, r.y)))
+        ctrl = nav.NavController(grid, [r, in_the_way])
+        ctrl.set_goal(r, (0, 0))
+        ctrl.set_goal(in_the_way, None)
+        for _ in range(400):
+            ctrl.step(0.1)
+            self.assertLessEqual(r.x, 8.6 + 1e-9)
+            if r.arrived:
+                break
+        self.assertTrue(r.arrived)
 
 
 class DrivableAreaTests(unittest.TestCase):

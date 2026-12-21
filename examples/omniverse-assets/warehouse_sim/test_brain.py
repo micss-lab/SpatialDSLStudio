@@ -8,16 +8,23 @@ OPC UA transport carries, minus the wire.
 
 import json
 import math
+import os
 import unittest
 
+from behaviour import DEFAULT_NET
+from layout import load_layout
 from nav import in_area
-from warehouse_brain import WarehouseMAS, step_window
+from warehouse_brain import WarehouseMAS, check_reachable, solid_areas, step_window
+
+STARTER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "unity-warehouse", "Assets",
+                       "StreamingAssets", "warehouse_layout.json")
 
 
 def make_layout(battery=None, chargers=True):
+    """Each station stands at the outer edge of a lane of ring_walkways(), so robots can pass it."""
     robots = [
-        {"name": "Robot A", "x": -18.0, "y": -8.0},
-        {"name": "Robot B", "x": 12.0, "y": -8.0},
+        {"name": "Robot A", "x": -12.0, "y": -8.0},
+        {"name": "Robot B", "x": 6.0, "y": -8.0},
     ]
     if battery is not None:
         for r in robots:
@@ -26,14 +33,14 @@ def make_layout(battery=None, chargers=True):
         "robots": robots,
         "obstacles": [{"name": "Rack", "x": 0.0, "y": 0.0, "length": 3.0, "width": 6.0, "height": 2.5}],
         "pickups": [
-            {"name": "Conv A", "x": -18.0, "y": -9.0, "length": 6.0, "width": 2.0, "height": 3.0},
-            {"name": "Conv B", "x": 12.0, "y": -8.0, "length": 6.0, "width": 2.0, "height": 3.0},
+            {"name": "Conv A", "x": -18.0, "y": -10.4, "length": 6.0, "width": 2.0, "height": 3.0},
+            {"name": "Conv B", "x": 12.0, "y": -10.4, "length": 6.0, "width": 2.0, "height": 3.0},
         ],
-        "dropoffs": [{"name": "Output", "x": 0.0, "y": 8.0, "length": 3.0, "width": 3.0, "height": 0.5}],
+        "dropoffs": [{"name": "Output", "x": 0.0, "y": 10.4, "length": 3.0, "width": 3.0, "height": 0.5}],
         "chargers": [],
     }
     if chargers:
-        layout["chargers"] = [{"name": "Charger", "x": -18.0, "y": -6.0, "length": 2.0, "width": 2.0, "height": 2.0}]
+        layout["chargers"] = [{"name": "Charger", "x": -20.4, "y": -4.0, "length": 2.0, "width": 2.0, "height": 2.0}]
     return layout
 
 
@@ -53,6 +60,25 @@ def bridge_step(mas, poses, outputs, dt):
             heading = math.degrees(math.atan2(dy, dx))
         new_poses[r.name] = (x, y, heading)
     return new_poses
+
+
+def solid_bridge_step(mas, layout, poses, outputs, dt, body=0.25):
+    """bridge_step, but a rack, dock or station stops a robot whose body would enter it, as its collider does.
+
+    `body` is half the chassis length. Returns the new poses and the names of the robots that were stopped.
+    """
+    moved = bridge_step(mas, poses, outputs, dt)
+    bodies = [(cx, cy, hx + body, hy + body, yaw) for cx, cy, hx, hy, yaw in solid_areas(layout)]
+    stopped = {name for name, (x, y, _) in moved.items() if any(in_area(area, x, y) for area in bodies)}
+    return {name: poses[name] if name in stopped else pose for name, pose in moved.items()}, stopped
+
+
+def fired_names(mas, layout):
+    names = {t["id"]: t["name"] for net in [DEFAULT_NET] + layout.get("behaviours", []) for t in net["transitions"]}
+    fired = {robot.name: set() for robot in mas.robots}
+    for record in mas.fired:
+        fired[record["robot"]].add(names[record["transition"]])
+    return fired
 
 
 class MASControlTests(unittest.TestCase):
@@ -249,6 +275,78 @@ class LaneRuleTests(unittest.TestCase):
             w["direction"] = "Forward"  # south and north both point east: no way back west
         with self.assertRaisesRegex(ValueError, "No route keeps the walkway directions: .*Output to Conv A"):
             WarehouseMAS(layout)
+
+
+class SolidStationTests(unittest.TestCase):
+    def test_racks_docks_and_stations_block_the_floor_with_the_robot_radius(self):
+        layout = make_layout()
+        mas = WarehouseMAS(layout)
+        for group in ("obstacles", "pickups", "dropoffs", "chargers"):
+            for rec in layout[group]:
+                edge_x = rec["x"] + rec["length"] / 2.0
+                self.assertFalse(mas.grid.is_free(*mas.grid.world_to_cell(rec["x"], rec["y"])), rec["name"])
+                self.assertFalse(mas.grid.is_free(*mas.grid.world_to_cell(edge_x + 0.6, rec["y"])), rec["name"])
+                self.assertTrue(mas.grid.is_free(*mas.grid.world_to_cell(edge_x + 1.4, rec["y"])), rec["name"])
+
+    def test_a_station_blocks_its_rotated_floor_area(self):
+        layout = make_layout()
+        layout["pickups"][1].update(x=12.0, y=-1.0, yaw=90)
+        mas = WarehouseMAS(layout)
+        self.assertFalse(mas.grid.is_free(*mas.grid.world_to_cell(12.0, 1.5)))
+        self.assertTrue(mas.grid.is_free(*mas.grid.world_to_cell(14.5, -1.0)))
+
+    def test_a_station_without_a_size_is_a_point_to_drive_to(self):
+        layout = make_layout()
+        for key in ("length", "width"):
+            del layout["dropoffs"][0][key]
+        mas = WarehouseMAS(layout)
+        self.assertTrue(mas.grid.is_free(*mas.grid.world_to_cell(0.0, 10.4)))
+
+    def test_the_goal_at_a_station_is_the_nearest_point_beside_it_with_room_on_a_walkway(self):
+        layout = make_layout()
+        layout["walkways"] = ring_walkways()
+        mas = WarehouseMAS(layout)
+        conveyor = layout["pickups"][0]
+        gx, gy = mas.robots[0].goal
+        self.assertTrue(mas.grid.has_room(*mas.grid.world_to_cell(gx, gy)))
+        self.assertTrue(on_walkway(layout, gx, gy))
+        self.assertLess(abs(gx - conveyor["x"]), mas.grid.cell)
+        self.assertGreater(gy - conveyor["y"], conveyor["width"] / 2.0 + mas.robots[0].radius)
+        self.assertLess(gy - conveyor["y"], conveyor["width"] / 2.0 + mas.robots[0].radius + 2 * mas.grid.cell)
+
+    def test_robots_pick_up_and_drop_off_beside_solid_stations(self):
+        layout = make_layout(chargers=False)
+        layout["walkways"] = ring_walkways()
+        mas = WarehouseMAS(layout, control_dt=0.1)
+        poses = {r.name: (r.x, r.y, r.heading) for r in mas.robots}
+        stopped = set()
+        for _ in range(1500):
+            outputs = mas.update(poses)
+            poses, blocked = solid_bridge_step(mas, layout, poses, outputs, 0.1)
+            stopped |= blocked
+        self.assertEqual(stopped, set(), "the brain steered a robot into a station")
+        for name, fired in fired_names(mas, layout).items():
+            self.assertTrue({"Picked up", "Dropped off"} <= fired, "%s fired %s" % (name, sorted(fired)))
+
+    @unittest.skipUnless(os.path.exists(STARTER), "needs the Unity sample layout of the repository")
+    def test_the_starter_robots_pick_up_beside_the_solid_conveyors(self):
+        layout = load_layout(STARTER)
+        mas = WarehouseMAS(layout, control_dt=0.1)
+        check_reachable(mas.grid, layout)
+        walkways = [(w["x"], w["y"], w["length"] / 2.0, w["width"] / 2.0, w["yaw"]) for w in layout["walkways"]]
+        for group in ("pickups", "dropoffs", "chargers"):
+            for rec in layout[group]:
+                x, y = mas.grid.nearest_free_point((rec["x"], rec["y"]))
+                self.assertTrue(any(in_area(w, x, y) for w in walkways), rec["name"])
+        poses = {r.name: (r.x, r.y, r.heading) for r in mas.robots}
+        stopped = set()
+        for _ in range(600):
+            outputs = mas.update(poses)
+            poses, blocked = solid_bridge_step(mas, layout, poses, outputs, 0.1)
+            stopped |= blocked
+        self.assertEqual(stopped, set(), "the brain steered a robot into a station")
+        for name, fired in fired_names(mas, layout).items():
+            self.assertIn("Picked up", fired, name)
 
 
 class ModelSettingsTests(unittest.TestCase):
