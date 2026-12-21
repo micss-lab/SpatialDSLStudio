@@ -4,6 +4,21 @@
   "name": "Behaviour",
   "uri": "http://www.modeling-tool.com/libraries/behaviour/1",
   "prefix": "behaviour",
+  "description": "State machines and Petri nets that give the elements of a language a behaviour.",
+  "settings": [
+    {
+      "key": "guardWords",
+      "label": "Guard words",
+      "description": "The enumeration that lists the guard words of this language",
+      "kind": "enum"
+    },
+    {
+      "key": "actionWords",
+      "label": "Action words",
+      "description": "The enumeration that lists the action words of this language",
+      "kind": "enum"
+    }
+  ],
   "classes": [
     {
       "id": "b0000000-0000-4000-8000-000000000001",

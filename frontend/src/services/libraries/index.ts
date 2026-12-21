@@ -1,4 +1,5 @@
 import { LibraryMetamodel, LibraryRef, MetaClass, MetaEnum, Metamodel, MetamodelImport } from '../../models/types';
+import { spatialRuleClassIds } from '../spatial/spatial-rules';
 import behaviourV1 from './behaviour-v1.json';
 
 // Mirrored by shared/libraries/ (backend) and frontend/src/services/libraries/.
@@ -143,4 +144,182 @@ export function withImports<T extends ImportingMetamodel>(metamodel: T): T {
       ...libraries.flatMap(library => library.enums.map(metaEnum => importedCopy(metaEnum, library))),
     ],
   };
+}
+
+/** The library that Studio has under a namespace URI, for example the nsURI of an Ecore package. */
+export function getLibraryByUri(uri: string): LibraryMetamodel | undefined {
+  return LIBRARIES.find(candidate => candidate.uri === uri);
+}
+
+/** A library name and version as people read it, for example "Behaviour v1". */
+export function libraryLabel(ref: LibraryRef): string {
+  const library = getLibrary(ref.library, ref.version);
+  return `${library ? library.name : ref.library} v${ref.version}`;
+}
+
+/** A model as `libraryUsages` reads it. */
+export interface LibraryUsageModel {
+  name?: string;
+  elements?: Array<{ modelElementId?: string }>;
+}
+
+const distinct = (values: string[]): string[] => values.filter((value, index) => values.indexOf(value) === index);
+
+/**
+ * Why a metamodel must keep its import of a library: one reason for each own
+ * class, reference, attribute or spatial rule that uses a class or enum of the
+ * library, and for each model with elements of library classes. Empty when
+ * nothing uses the library.
+ */
+export function libraryUsages(
+  metamodel: ImportingMetamodel & Partial<Pick<Metamodel, 'spatialRules'>>,
+  ref: LibraryRef,
+  models: LibraryUsageModel[] = [],
+): string[] {
+  const library = getLibrary(ref.library, ref.version);
+  if (!library) return [];
+  const classNames: Record<string, string> = {};
+  library.classes.forEach(metaClass => { classNames[metaClass.id] = metaClass.name; });
+  const enumNames: Record<string, string> = {};
+  library.enums.forEach(metaEnum => { enumNames[metaEnum.id] = metaEnum.name; });
+
+  const reasons: string[] = [];
+  const own = withoutImports(metamodel);
+  (Array.isArray(own.classes) ? own.classes : []).forEach(metaClass => {
+    (metaClass.superTypes || []).filter(id => classNames[id]).forEach(id => {
+      reasons.push(`${metaClass.name} extends ${classNames[id]}`);
+    });
+    (metaClass.references || []).filter(reference => classNames[reference.target]).forEach(reference => {
+      reasons.push(`${metaClass.name}.${reference.name} refers to ${classNames[reference.target]}`);
+    });
+    (metaClass.attributes || []).forEach(attribute => {
+      const type = attribute.type;
+      if (typeof type === 'object' && type !== null && enumNames[type.enumId]) {
+        reasons.push(`${metaClass.name}.${attribute.name} uses the enumeration ${enumNames[type.enumId]}`);
+      }
+    });
+  });
+  (Array.isArray(metamodel.spatialRules) ? metamodel.spatialRules : []).forEach(rule => {
+    const used = spatialRuleClassIds(rule).filter(id => classNames[id]);
+    if (used.length > 0) {
+      reasons.push(`The spatial rule ${rule.name} uses ${distinct(used.map(id => classNames[id])).join(', ')}`);
+    }
+  });
+  models.forEach(model => {
+    const used = (Array.isArray(model.elements) ? model.elements : [])
+      .map(element => (element && typeof element.modelElementId === 'string' ? classNames[element.modelElementId] : undefined))
+      .filter((name): name is string => name !== undefined);
+    if (used.length > 0) {
+      reasons.push(`The model ${model.name || 'without a name'} has ${used.length} element(s) of ${distinct(used).join(', ')}`);
+    }
+  });
+  return reasons;
+}
+
+/** The file name of a library's package in an Ecore set, for example `behaviour-v1.ecore`. */
+export function libraryEcoreFileName(library: LibraryRef & Pick<LibraryMetamodel, 'prefix'>): string {
+  return `${library.prefix}-v${library.version}.ecore`;
+}
+
+/**
+ * How a file of the metamodel's own Ecore package refers to a class or enum:
+ * `#//Name` for its own, and `behaviour-v1.ecore#//Name` for one of an
+ * imported library, the relative reference across files that EMF writes.
+ * Undefined for an ID that the metamodel does not have.
+ */
+export function ecoreClassifierHref(metamodel: ImportingMetamodel, elementId: string): string | undefined {
+  const library = importedLibraryOf(metamodel, elementId);
+  if (library) {
+    const element = [...library.classes, ...library.enums].find(candidate => candidate.id === elementId);
+    return element && `${libraryEcoreFileName(library)}#//${element.name}`;
+  }
+  const own = withoutImports(metamodel);
+  const ownElements: Array<MetaClass | MetaEnum> = [
+    ...(Array.isArray(own.classes) ? own.classes : []),
+    ...(Array.isArray(own.enums) ? own.enums : []),
+  ];
+  const element = ownElements.find(candidate => candidate.id === elementId);
+  return element && `#//${element.name}`;
+}
+
+/**
+ * The EPackage annotation of an Ecore set that keeps the version and the
+ * settings of each import, which Ecore has no place for.
+ */
+export const IMPORTS_ANNOTATION_SOURCE = 'spatialdsl/imports';
+
+/** One detail of an Ecore annotation. */
+export interface AnnotationDetail {
+  key: string;
+  value: string;
+}
+
+const enumSettingKeys = (ref: LibraryRef): string[] => (
+  (getLibrary(ref.library, ref.version)?.settings || []).filter(setting => setting.kind === 'enum').map(setting => setting.key)
+);
+
+/**
+ * The details of the imports annotation: one for each import, keyed by library
+ * name, whose value is a JSON object with the version and the settings. An
+ * enumeration setting gives the enumeration name, because IDs change on import.
+ */
+export function importsAnnotationDetails(metamodel: ImportingMetamodel): AnnotationDetail[] {
+  const own = withoutImports(metamodel);
+  const enums = Array.isArray(own.enums) ? own.enums : [];
+  return importsOf(metamodel).map(entry => {
+    const enumKeys = enumSettingKeys(entry);
+    const settings: Record<string, string> = {};
+    Object.entries(entry.settings || {}).forEach(([key, value]) => {
+      settings[key] = enumKeys.includes(key) ? (enums.find(metaEnum => metaEnum.id === value)?.name ?? value) : value;
+    });
+    return {
+      key: entry.library,
+      value: JSON.stringify({ version: entry.version, ...(entry.settings && { settings }) }),
+    };
+  });
+}
+
+/**
+ * The imports that the details of an imports annotation give, with each
+ * enumeration setting resolved against `enums`, the metamodel's own enums.
+ * `problems` gets one message for each detail or setting that Studio cannot use.
+ */
+export function importsFromAnnotationDetails(details: AnnotationDetail[], enums: MetaEnum[], problems: string[]): MetamodelImport[] {
+  const imports: MetamodelImport[] = [];
+  details.forEach(({ key, value }) => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      problems.push(`The import of ${key} is not valid JSON`);
+      return;
+    }
+    const version = isRecord(parsed) ? parsed.version : undefined;
+    if (typeof version !== 'number' || !getLibrary(key, version)) {
+      problems.push(`Studio does not have library ${key} version ${String(version)}`);
+      return;
+    }
+    const entry: MetamodelImport = { library: key, version };
+    const rawSettings = isRecord(parsed) && isRecord(parsed.settings) ? parsed.settings : undefined;
+    if (rawSettings) {
+      const enumKeys = enumSettingKeys(entry);
+      const settings: Record<string, string> = {};
+      Object.entries(rawSettings).forEach(([name, raw]) => {
+        if (typeof raw !== 'string') {
+          problems.push(`The setting ${name} of ${key} is not text`);
+          return;
+        }
+        if (!enumKeys.includes(name)) {
+          settings[name] = raw;
+          return;
+        }
+        const metaEnum = enums.find(candidate => candidate.name === raw);
+        if (metaEnum) settings[name] = metaEnum.id;
+        else problems.push(`The setting ${name} of ${key} names the enumeration ${raw}, which the metamodel does not have`);
+      });
+      entry.settings = settings;
+    }
+    imports.push(entry);
+  });
+  return imports;
 }

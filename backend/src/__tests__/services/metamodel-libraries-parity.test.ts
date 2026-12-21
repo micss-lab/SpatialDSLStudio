@@ -47,5 +47,11 @@ describe('parity between shared/libraries and the frontend mirror', () => {
     expect(frontendLibraries.listLibraries()).toEqual(sharedLibraries.listLibraries());
     expect(frontendLibraries.validateImports([{ library: 'x', version: 1 }, 7]))
       .toEqual(sharedLibraries.validateImports([{ library: 'x', version: 1 }, 7]));
+    const models = [{ name: 'Yard', elements: [{ modelElementId: 'b0000000-0000-4000-8000-000000000003' }] }];
+    expect(frontendLibraries.libraryUsages(merged, metamodel.imports![0], models))
+      .toEqual(sharedLibraries.libraryUsages(merged, metamodel.imports![0], models));
+    expect(frontendLibraries.ecoreClassifierHref(merged, 'b0000000-0000-4000-8000-000000000001'))
+      .toBe(sharedLibraries.ecoreClassifierHref(merged, 'b0000000-0000-4000-8000-000000000001'));
+    expect(frontendLibraries.importsAnnotationDetails(merged)).toEqual(sharedLibraries.importsAnnotationDetails(merged));
   });
 });
