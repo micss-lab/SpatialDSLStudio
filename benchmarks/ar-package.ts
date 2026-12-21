@@ -13,6 +13,7 @@ import './lib/offline-env';
 import fs from 'fs';
 import path from 'path';
 import { CodeGenerationTemplate, Metamodel, Model } from '../shared/types';
+import { withImports } from '../shared/libraries';
 import { codeGenerationEngine } from '../backend/src/services/pipeline/code-generation.engine';
 import { Check, checksTable, loadWithRealityKit, usdcheckerArkit, validateGlb } from './lib/ar-checks';
 
@@ -20,7 +21,7 @@ const repoRoot = path.resolve(__dirname, '..');
 const resultsDir = path.join(__dirname, 'results');
 const outDir = path.join(resultsDir, 'ar-package');
 const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
-const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
+const metamodel = withImports(readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel);
 const model = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
 const arProject = readJson('examples/codegen-projects/smart-warehouse-ar-project.json');
 const templates = arProject.templates as CodeGenerationTemplate[];

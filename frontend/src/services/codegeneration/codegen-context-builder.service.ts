@@ -9,7 +9,7 @@ import { metamodelService } from '../metamodel';
 import { modelService } from '../model';
 import { codegenInheritanceUtilsService } from './codegen-inheritance-utils.service';
 import { elementPlacement, isPlaced, placementLookup, resolvePlacement } from '../spatial';
-import { behaviourElements, robotBehaviours } from '../behaviour/behaviour-net';
+import { behaviourElements, behaviourLanguage, ownerBehaviours } from '../behaviour/behaviour-net';
 import { behaviourCode } from '../behaviour/behaviour-code';
 import { PlacementReadTracker } from './packaging/placement-reads';
 import {
@@ -349,10 +349,11 @@ export class CodegenContextBuilderService {
       elementContext.generationIndex = index + 1;
     });
 
-    const behaviourInputs = behaviourElements(elements, metaclassIdToName);
-    const behaviours = robotBehaviours(behaviourInputs);
-    Object.keys(behaviours.netIdByRobot).forEach(robotId => {
-      if (elementContextById[robotId]) elementContextById[robotId].behaviourNetId = behaviours.netIdByRobot[robotId];
+    const language = behaviourLanguage(metamodel);
+    const behaviourInputs = behaviourElements(elements, language);
+    const behaviours = ownerBehaviours(behaviourInputs);
+    Object.keys(behaviours.netIdByOwner).forEach(ownerId => {
+      if (elementContextById[ownerId]) elementContextById[ownerId].behaviourNetId = behaviours.netIdByOwner[ownerId];
     });
 
     // Preserve raw reference IDs for backwards compatibility and additionally
@@ -391,7 +392,7 @@ export class CodegenContextBuilderService {
     context.placedElementsByClassName = placedElementsByClassName;
     context.assetManifest = plan.manifest;
     context.behaviourNets = behaviours.nets;
-    context.behaviourCode = behaviourCode(behaviours.nets, behaviourInputs, metamodel.classes);
+    context.behaviourCode = behaviourCode(behaviours.nets, behaviourInputs, language);
     
     // Count elements by type (using IDs)
     context.countByClass = {};

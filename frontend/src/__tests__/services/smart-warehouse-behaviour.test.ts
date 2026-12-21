@@ -7,6 +7,7 @@ import viewpointsData from '../../examples/data/smart-warehouse-viewpoints.json'
 import viewsData from '../../examples/data/smart-warehouse-views.json';
 import omniverseProject from '../../examples/data/smart-warehouse-omniverse-project.json';
 import { metamodelService } from '../../services/metamodel';
+import { withImports } from '../../services/libraries';
 import { exampleDataService } from '../../services/metamodel/exampleData.service';
 import { modelService } from '../../services/model';
 import { jsService } from '../../services/constraint';
@@ -18,12 +19,12 @@ import { codegenContextBuilderService } from '../../services/codegeneration/code
 import { AssetBindings } from '../../services/codegeneration/packaging/scene-assets';
 import { getElementLabel } from '../../components/diagram/2d/utils/appearanceUtils';
 
-const metamodel = metamodelData as unknown as Metamodel;
+const metamodel = withImports(metamodelData as unknown as Metamodel);
 const model = modelData as unknown as Model;
 const viewpoints = viewpointsData as unknown as Viewpoint[];
 const views = viewsData as unknown as Diagram[];
 
-const BEHAVIOUR_CLASSES = ['StateMachine', 'State', 'StateTransition', 'PetriNet', 'Place', 'NetTransition', 'Arc'];
+const BEHAVIOUR_CLASSES = ['StateMachine', 'State', 'RobotTransition', 'PetriNet', 'WarehousePlace', 'RobotNetTransition', 'Arc'];
 const classId = (name: string, target: Metamodel = metamodel) => target.classes.find(cls => cls.name === name)!.id;
 const named = (name: string, target: Model = model) => target.elements.find(element => element.style.name === name)!;
 const nameOf = (id: string | undefined) => model.elements.find(element => element.id === id)?.style.name;
@@ -37,12 +38,13 @@ const validate = (target: Model, targetMetamodel: Metamodel) => {
   return modelValidationService.validateModel(target).issues;
 };
 
-/** The names of the constraints and other checks that fail, for each element ID. */
+/** The names of the constraints, the locations of the behaviour checks and the other messages that fail, for each element ID. */
 const failedChecksByElement = (target: Model, targetMetamodel: Metamodel) => {
   const constraints = targetMetamodel.classes.flatMap(cls => cls.constraints || []);
   const checks = new Map<string, string[]>();
   validate(target, targetMetamodel).forEach(issue => {
-    const name = constraints.find(constraint => constraint.id === issue.constraintId)?.name || issue.message;
+    const name = constraints.find(constraint => constraint.id === issue.constraintId)?.name
+      || (issue.location?.startsWith('behaviour') ? issue.location : issue.message);
     const elementId = issue.elementId || '';
     checks.set(elementId, [...(checks.get(elementId) || []), name]);
   });
@@ -58,7 +60,7 @@ const behaviourIssues = (target: Model, targetMetamodel: Metamodel) => {
   return target.elements
     .filter(element => isBehaviour(targetMetamodel)(element) || element.modelElementId === robotClass)
     .flatMap(element => (checks.get(element.id) || [])
-      .filter(check => element.modelElementId !== robotClass || check === 'One behaviour')
+      .filter(check => element.modelElementId !== robotClass || check.startsWith('behaviour'))
       .map(check => `${element.style.name}: ${check}`));
 };
 
@@ -78,7 +80,7 @@ describe('Smart Warehouse behaviour models', () => {
         transition.style.Action,
       ]);
 
-    expect(stateMachine.style.DefaultForMobileRobots).toBe(true);
+    expect(stateMachine.style.Default).toBe(true);
     expect(states.map(state => [state.style.name, state.style.Initial])).toEqual([
       ['to_pickup', true], ['to_dropoff', false], ['to_charge', false], ['charging', false],
     ]);
@@ -92,7 +94,7 @@ describe('Smart Warehouse behaviour models', () => {
     ]);
     model.elements
       .filter(element => element.modelElementId === classId('MobileRobot'))
-      .forEach(robot => expect([robot.references.stateMachine, robot.references.petriNet]).toEqual([undefined, undefined]));
+      .forEach(robot => expect(robot.references.behaviour).toBeUndefined());
   });
 
   it('gives the starter a Petri net in which robots share one charger of capacity 1', () => {
@@ -103,7 +105,7 @@ describe('Smart Warehouse behaviour models', () => {
       .filter(id => arcs.some(arc => arc.references.fromPlace === charger.id && arc.references.toTransition === id))
       .map(nameOf);
 
-    expect(net.style.DefaultForMobileRobots).toBe(false);
+    expect(net.style.Default).toBe(false);
     expect(charger.style).toEqual(expect.objectContaining({ InitialTokens: 1, Capacity: 1 }));
     expect(nameOf(charger.references.charger as string)).toBe('Idle Location');
     expect(claims).toEqual([
@@ -122,21 +124,31 @@ describe('Smart Warehouse behaviour models', () => {
   });
 
   it.each([
-    ['two initial states', 'to_dropoff', (state: ModelElement) => { state.style.Initial = true; }, 'Default robot cycle', 'One initial state'],
-    ['a second default behaviour', 'Shared charger', (net: ModelElement) => { net.style.DefaultForMobileRobots = true; }, 'Shared charger', 'One default behaviour'],
-    ['a guard outside the vocabulary', 'Charged', (transition: ModelElement) => { transition.style.Guard = 'Sometimes'; }, 'Charged', 'Guard and action words'],
-    ['an action outside the vocabulary', 'Pick', (transition: ModelElement) => { transition.style.Action = 'Pick, Fly'; }, 'Pick', 'Guard and action words'],
+    ['two initial states', 'to_dropoff', (state: ModelElement) => { state.style.Initial = true; }, 'Default robot cycle', 'behaviourStructure.start'],
+    ['a second default behaviour', 'Shared charger', (net: ModelElement) => { net.style.Default = true; }, 'Shared charger', 'behaviourStructure.default'],
+    ['a guard outside the language', 'Charged', (transition: ModelElement) => { transition.style.Guard = 'Sometimes'; }, 'Charged', 'behaviourWords.unknown'],
+    ['an action outside the language', 'Pick', (transition: ModelElement) => { transition.style.Action = 'Pick, Fly'; }, 'Pick', 'behaviourWords.unknown'],
     ['a charger with a pickup action', 'Claim the charger on the way to a pickup', (transition: ModelElement) => { transition.style.Action = 'GoToPickup'; }, 'Claim the charger on the way to a pickup', 'Destination fits the action'],
-    ['more tokens than the capacity', 'Charger free', (place: ModelElement) => { place.style.InitialTokens = 2; }, 'Charger free', 'Tokens and capacity'],
-    ['an arc between two places', 'Arc 1', (arc: ModelElement) => { arc.references = { fromPlace: arc.references.fromPlace, toPlace: arc.references.fromPlace }; }, 'Arc 1', 'Place and transition'],
-    ['a robot with two behaviours', 'Mobile Robot Resource', (robot: ModelElement) => {
-      robot.references.stateMachine = named('Default robot cycle').id;
-      robot.references.petriNet = named('Shared charger').id;
-    }, 'Mobile Robot Resource', 'One behaviour'],
+    ['more tokens than the capacity', 'Charger free', (place: ModelElement) => { place.style.InitialTokens = 2; }, 'Charger free', 'behaviourStructure.tokens'],
+    ['a place for a charger and a walkway', 'Charger free', (place: ModelElement) => {
+      place.references.walkway = named('Pathway Area').id;
+    }, 'Charger free', 'One charger or walkway'],
+    ['an arc between two places', 'Arc 1', (arc: ModelElement) => { arc.references = { fromPlace: arc.references.fromPlace, toPlace: arc.references.fromPlace }; }, 'Arc 1', 'behaviourStructure.arcEnds'],
   ])('reports %s', (_case, elementName, change, reportedOn, constraintName) => {
     const copy = JSON.parse(JSON.stringify(model)) as Model;
     change(named(elementName, copy));
     expect(failedChecks(copy, metamodel, named(reportedOn, copy))).toEqual([constraintName]);
+  });
+
+  it('has the guard and action words that the robot brain runs', () => {
+    const brain = fs.readFileSync(path.resolve(process.cwd(), '../examples/omniverse-assets/warehouse_sim/behaviour.py'), 'utf8');
+    const brainWords = (name: string) => Array.from(brain.match(new RegExp(`^${name} = \\((.*)\\)$`, 'm'))![1].matchAll(/"([^"]*)"/g), ([, word]) => word)
+      .filter(Boolean);
+    const words = (setting: string) => (metamodel.enums || []).find(metaEnum => metaEnum.id === metamodel.imports![0].settings![setting])!
+      .literals.map(literal => literal.name);
+
+    expect(words('guardWords')).toEqual(brainWords('GUARDS'));
+    expect(words('actionWords')).toEqual(brainWords('ACTIONS'));
   });
 
   it('accepts only the dispatch policies that the robot brain accepts', () => {
@@ -164,7 +176,7 @@ describe('Smart Warehouse behaviour models', () => {
       ['error', 'Start charging', 'behaviourAnalysis.deadTransition'],
       ['error', 'Release the charger', 'behaviourAnalysis.deadTransition'],
     ]);
-    expect(issues[0].message).toContain('1 robot in "To charger"');
+    expect(issues[0].message).toContain('1 owner in "To charger"');
     expect(issues[0].message).toContain('This check treats every guard as possibly true.');
   });
 
@@ -178,7 +190,7 @@ describe('Smart Warehouse behaviour models', () => {
     const withoutTarget = JSON.parse(JSON.stringify(model)) as Model;
     delete named('Charged', withoutTarget).references.target;
 
-    expect(failedChecks(withoutOutput, metamodel, named('Start charging'))).toEqual(['Input and output arcs']);
+    expect(failedChecks(withoutOutput, metamodel, named('Start charging'))).toEqual(['behaviourStructure.transitionArcs']);
     expect(failedChecks(withoutTarget, metamodel, named('Charged'))).toEqual(["Required reference 'target' is missing"]);
   });
 });

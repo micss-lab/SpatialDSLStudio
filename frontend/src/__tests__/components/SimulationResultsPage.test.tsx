@@ -98,9 +98,9 @@ it('shows the behaviour steps of each robot on a timeline and opens each transit
     behaviour: [{
       robot,
       steps: [
-        { t: 35.7, transition: ref('Picked up', 'StateTransition'), behaviour: machine,
+        { t: 35.7, transition: ref('Picked up', 'RobotTransition'), behaviour: machine,
           from: ref('to_pickup', 'State'), to: ref('to_dropoff', 'State') },
-        { t: 52, transition: ref('Dropped off', 'StateTransition'), behaviour: machine,
+        { t: 52, transition: ref('Dropped off', 'RobotTransition'), behaviour: machine,
           from: ref('to_dropoff', 'State'), to: ref('to_pickup', 'State') },
       ],
     }],

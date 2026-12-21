@@ -12,6 +12,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { CodeGenerationTemplate, Metamodel } from '../shared/types';
+import { withImports } from '../shared/libraries';
 import { evaluateSpatialRules } from '../shared/spatial-rules';
 import { modelValidationEngine } from '../backend/src/services/pipeline/model-validation.engine';
 import { codeGenerationEngine } from '../backend/src/services/pipeline/code-generation.engine';
@@ -25,7 +26,7 @@ const repoRoot = path.resolve(__dirname, '..');
 const resultsDir = path.join(__dirname, 'results');
 const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
 
-const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
+const metamodel = withImports(readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel);
 const omniverseProject = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json');
 const templates = omniverseProject.templates as CodeGenerationTemplate[];
 

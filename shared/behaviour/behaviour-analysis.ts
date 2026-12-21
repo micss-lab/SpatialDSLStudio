@@ -1,14 +1,26 @@
-import { BehaviourElement, BehaviourNet, modelBehaviours } from './behaviour-net';
+import {
+  BehaviourElement,
+  BehaviourLanguage,
+  BehaviourNet,
+  WordList,
+  hasRole,
+  isBehaviour,
+  isTransition,
+  lookup,
+  modelBehaviours,
+  parseActions,
+  single,
+} from './behaviour-net';
 
 /**
  * Checks of a behaviour net before a run.
  *
- * The firing rule is the rule of the robot brain (warehouse_sim/behaviour.py).
- * A place with `initialTokens` above 0 holds shared tokens. Every other place
- * holds robots, and each robot is one token. A transition fires when its input
- * places hold enough tokens and its output places have room within their
- * capacity after the step. The brain also needs the guard to be true; these
- * checks treat every guard as possibly true.
+ * The firing rule is the rule of the runtimes, such as the robot brain
+ * (warehouse_sim/behaviour.py). A place with `initialTokens` above 0 holds
+ * shared tokens. Every other place holds owners, and each owner is one token.
+ * A transition fires when its input places hold enough tokens and its output
+ * places have room within their capacity after the step. A runtime also needs
+ * the guard to be true; these checks treat every guard as possibly true.
  */
 
 export const MARKING_LIMIT = 10000;
@@ -44,8 +56,8 @@ export interface NetAnalysis {
 export interface BehaviourFinding {
   severity: 'error' | 'warning';
   message: string;
-  /** The behaviour, transition, place or state that the finding is about. */
-  elementId: string;
+  /** The behaviour, transition, place, state or arc that the finding is about. Not set for a finding about the language. */
+  elementId?: string;
   relatedElementIds?: string[];
   location: string;
 }
@@ -93,9 +105,9 @@ const fire = (step: Step, marking: Marking): Marking => {
   return next;
 };
 
-/** The start marking: the shared tokens, and one token for each robot in the place where robots start. */
-export const initialMarking = (net: BehaviourNet, robots: number): Marking => (
-  net.places.map(place => place.initialTokens + (place.robotStart ? robots : 0))
+/** The start marking: the shared tokens, and one token for each owner in the place where owners start. */
+export const initialMarking = (net: BehaviourNet, owners: number): Marking => (
+  net.places.map(place => place.initialTokens + (place.robotStart ? owners : 0))
 );
 
 /** The IDs of the transitions that can fire in a marking, in the order of `net.transitions`. Guards are not read. */
@@ -114,15 +126,15 @@ export function fireTransition(net: BehaviourNet, marking: Marking, transitionId
 }
 
 /**
- * The reachability graph of a net for a number of robots, stopped at `limit` markings.
+ * The reachability graph of a net for a number of owners, stopped at `limit` markings.
  * If a marking covers an earlier marking on its path and grows only in places
  * without a capacity, the firing sequence between them can repeat without end,
  * so those places become Infinity. This keeps the graph finite.
  */
-export function reachabilityGraph(net: BehaviourNet, robots: number, limit = MARKING_LIMIT): ReachabilityGraph {
+export function reachabilityGraph(net: BehaviourNet, owners: number, limit = MARKING_LIMIT): ReachabilityGraph {
   const capacities = net.places.map(place => place.capacity);
   const steps = stepsOf(net);
-  const initial = initialMarking(net, robots);
+  const initial = initialMarking(net, owners);
   const markings: Marking[] = [initial];
   const parents: number[] = [-1];
   const indexByKey = new Map<string, number>([[initial.join(','), 0]]);
@@ -159,8 +171,8 @@ export function reachabilityGraph(net: BehaviourNet, robots: number, limit = MAR
   return { markings, edges, complete };
 }
 
-export function analyseNet(net: BehaviourNet, robots: number, limit = MARKING_LIMIT): NetAnalysis {
-  const graph = reachabilityGraph(net, robots, limit);
+export function analyseNet(net: BehaviourNet, owners: number, limit = MARKING_LIMIT): NetAnalysis {
+  const graph = reachabilityGraph(net, owners, limit);
   const capacities = net.places.map(place => place.capacity);
   const steps = stepsOf(net);
   const fired = new Set(graph.edges.map(edge => edge.transition));
@@ -178,12 +190,12 @@ export function analyseNet(net: BehaviourNet, robots: number, limit = MARKING_LI
 
 const quoted = (name: string) => `"${name}"`;
 
-const robotWord = (robots: number) => (robots === 1 ? '1 robot' : `${robots} robots`);
+const ownerWord = (owners: number) => (owners === 1 ? '1 owner' : `${owners} owners`);
 
 const GUARD_NOTE = 'This check treats every guard as possibly true.';
 
-/** The problems that stop the robot brain before a run, as the brain reports them. */
-function runProblems(net: BehaviourNet, robots: number, location: string): BehaviourFinding[] | null {
+/** The problems that stop a runtime before a run, as the robot brain reports them. */
+function runProblems(net: BehaviourNet, owners: number, location: string): BehaviourFinding[] | null {
   const starts = net.places.filter(place => place.robotStart);
   if (starts.length !== 1) return null;
   const owner = `of behaviour ${quoted(net.name)}`;
@@ -191,17 +203,17 @@ function runProblems(net: BehaviourNet, robots: number, location: string): Behav
   if (start.initialTokens > 0) {
     return [{
       severity: 'error', elementId: start.id, location,
-      message: `Place ${quoted(start.name)} ${owner} is where robots start, so it cannot hold shared tokens (InitialTokens).`,
+      message: `Place ${quoted(start.name)} ${owner} is where owners start, so it cannot hold shared tokens (InitialTokens).`,
     }];
   }
   const findings: BehaviourFinding[] = [];
-  if (start.capacity !== null && start.capacity < robots) {
+  if (start.capacity !== null && start.capacity < owners) {
     findings.push({
       severity: 'error', elementId: start.id, location,
-      message: `Place ${quoted(start.name)} ${owner} has Capacity ${start.capacity}, but ${robotWord(robots)} start there.`,
+      message: `Place ${quoted(start.name)} ${owner} has Capacity ${start.capacity}, but ${ownerWord(owners)} start there.`,
     });
   }
-  const robotPlaces = new Set(net.places.filter(place => place.initialTokens === 0).map(place => place.id));
+  const ownerPlaces = new Set(net.places.filter(place => place.initialTokens === 0).map(place => place.id));
   let incomplete = false;
   net.transitions.forEach(transition => {
     const inputs = net.arcs.filter(arc => arc.to === transition.id);
@@ -210,27 +222,27 @@ function runProblems(net: BehaviourNet, robots: number, location: string): Behav
       incomplete = true;
       return;
     }
-    const robotIn = inputs.filter(arc => robotPlaces.has(arc.from));
-    const robotOut = outputs.filter(arc => robotPlaces.has(arc.to));
-    if (robotIn.length !== 1 || robotOut.length !== 1 || robotIn[0].weight !== 1 || robotOut[0].weight !== 1) {
+    const ownerIn = inputs.filter(arc => ownerPlaces.has(arc.from));
+    const ownerOut = outputs.filter(arc => ownerPlaces.has(arc.to));
+    if (ownerIn.length !== 1 || ownerOut.length !== 1 || ownerIn[0].weight !== 1 || ownerOut[0].weight !== 1) {
       findings.push({
         severity: 'error', elementId: transition.id, location,
-        message: `Transition ${quoted(transition.name)} ${owner} needs one arc of weight 1 from a place that holds robots`
-          + ' and one arc of weight 1 to such a place. A place with InitialTokens holds shared tokens, not robots.',
+        message: `Transition ${quoted(transition.name)} ${owner} needs one arc of weight 1 from a place that holds owners`
+          + ' and one arc of weight 1 to such a place. A place with InitialTokens holds shared tokens, not owners.',
       });
     }
   });
   return incomplete && findings.length === 0 ? null : findings;
 }
 
-/** The findings for one net. Missing starts and missing arcs are left to the structure constraints. */
-export function netFindings(net: BehaviourNet, robots: number, limit = MARKING_LIMIT): BehaviourFinding[] {
+/** The findings for one net. Missing starts and missing arcs are left to the structure checks. */
+export function netFindings(net: BehaviourNet, owners: number, limit = MARKING_LIMIT): BehaviourFinding[] {
   const location = 'behaviourAnalysis';
-  const problems = runProblems(net, robots, `${location}.cannotRun`);
+  const problems = runProblems(net, owners, `${location}.cannotRun`);
   if (problems === null) return [];
   if (problems.length > 0) return problems;
 
-  const analysis = analyseNet(net, robots, limit);
+  const analysis = analyseNet(net, owners, limit);
   const { graph } = analysis;
   const owner = `of behaviour ${quoted(net.name)}`;
   const nameOf: Record<string, string> = {};
@@ -241,32 +253,32 @@ export function netFindings(net: BehaviourNet, robots: number, limit = MARKING_L
     findings.push({
       severity: 'warning', elementId: net.id, location: `${location}.limit`,
       message: `The check of behaviour ${quoted(net.name)} stopped after ${limit} situations, before it saw all of them.`
-        + ' It can miss deadlocks, and it does not report transitions that never fire or states that no robot reaches.',
+        + ' It can miss deadlocks, and it does not report transitions that never fire or states that no owner reaches.',
     });
   }
 
   if (analysis.deadlocks.length > 0) {
     const marking = graph.markings[analysis.deadlocks[0]];
-    const robotPlaces = net.places
+    const ownerPlaces = net.places
       .map((place, index) => ({ place, tokens: marking[index] }))
       .filter(({ place, tokens }) => place.initialTokens === 0 && tokens > 0);
-    const where = robotPlaces.map(({ place, tokens }) => `${robotWord(tokens)} in ${quoted(place.name)}`).join(' and ');
+    const where = ownerPlaces.map(({ place, tokens }) => `${ownerWord(tokens)} in ${quoted(place.name)}`).join(' and ');
     const path = pathTo(graph, analysis.deadlocks[0]).map(id => quoted(nameOf[id]));
     const others = analysis.deadlocks.length - 1;
     findings.push({
       severity: 'error', elementId: net.id, location: `${location}.deadlock`,
-      relatedElementIds: robotPlaces.map(({ place }) => place.id),
-      message: `Deadlock in behaviour ${quoted(net.name)} with ${robotWord(robots)}: no transition can fire`
-        + ` when there is ${where}, so the robots stop for good.`
+      relatedElementIds: ownerPlaces.map(({ place }) => place.id),
+      message: `Deadlock in behaviour ${quoted(net.name)} with ${ownerWord(owners)}: no transition can fire`
+        + ` when there is ${where}, so the owners stop for good.`
         + (path.length > 0 ? ` These transitions lead there: ${path.join(', ')}.` : '')
-        + (others > 0 ? ` ${others} other ${others === 1 ? 'situation also stops' : 'situations also stop'} the robots.` : '')
+        + (others > 0 ? ` ${others} other ${others === 1 ? 'situation also stops' : 'situations also stop'} the owners.` : '')
         + ` ${GUARD_NOTE}`,
     });
   }
 
   analysis.deadTransitions.forEach(id => findings.push({
     severity: 'error', elementId: id, relatedElementIds: [net.id], location: `${location}.deadTransition`,
-    message: `Transition ${quoted(nameOf[id])} ${owner} can never fire with ${robotWord(robots)}. ${GUARD_NOTE}`,
+    message: `Transition ${quoted(nameOf[id])} ${owner} can never fire with ${ownerWord(owners)}. ${GUARD_NOTE}`,
   }));
 
   analysis.unboundedPlaces.forEach(id => findings.push({
@@ -278,7 +290,7 @@ export function netFindings(net: BehaviourNet, robots: number, limit = MARKING_L
   if (net.source === 'StateMachine') {
     analysis.emptyPlaces.forEach(id => findings.push({
       severity: 'warning', elementId: id, relatedElementIds: [net.id], location: `${location}.unreachableState`,
-      message: `No robot can reach state ${quoted(nameOf[id])} ${owner}. ${GUARD_NOTE}`,
+      message: `No owner can reach state ${quoted(nameOf[id])} ${owner}. ${GUARD_NOTE}`,
     }));
   }
   return findings;
@@ -299,10 +311,175 @@ const pathTo = (graph: ReachabilityGraph, target: number): string[] => {
   return path;
 };
 
+
+const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === '';
+
 /**
- * The findings for every StateMachine and PetriNet of a model. Each behaviour
- * is checked once, for the number of mobile robots that use it (at least 1).
+ * The structure checks of the Behaviour library: one start in each state
+ * machine and Petri net, one default behaviour at most, valid tokens and
+ * capacities, arcs that join a place and a transition, and net transitions
+ * with arcs in and out.
  */
-export function behaviourFindings(elements: BehaviourElement[], limit = MARKING_LIMIT): BehaviourFinding[] {
-  return modelBehaviours(elements).flatMap(({ net, robots }) => netFindings(net, robots, limit));
+export function structureFindings(elements: BehaviourElement[]): BehaviourFinding[] {
+  const location = 'behaviourStructure';
+  const find = lookup(elements);
+  const arcs = elements.filter(element => hasRole(element, 'Arc'));
+  const defaults = elements.filter(element => isBehaviour(element) && element.attributes.Default === true);
+  const findings: BehaviourFinding[] = [];
+  elements.forEach(element => {
+    const name = quoted(element.name);
+    if (isBehaviour(element)) {
+      const machine = hasRole(element, 'StateMachine');
+      const starts = (machine ? find(element.references.states, 'State') : find(element.references.places, 'Place'))
+        .filter(start => start.attributes.Initial === true);
+      if (starts.length !== 1) {
+        findings.push({
+          severity: 'error', elementId: element.id, relatedElementIds: starts.map(start => start.id), location: `${location}.start`,
+          message: machine
+            ? `State machine ${name} needs exactly one initial state (Initial), but it has ${starts.length}. Each owner starts in it.`
+            : `Petri net ${name} needs exactly one start place (Initial), but it has ${starts.length}.`
+              + ' Each owner that follows the net is a token that starts in it.',
+        });
+      }
+      if (defaults.length > 1 && element.attributes.Default === true) {
+        findings.push({
+          severity: 'error', elementId: element.id, location: `${location}.default`,
+          relatedElementIds: defaults.filter(other => other.id !== element.id).map(other => other.id),
+          message: `Behaviour ${name} is one of ${defaults.length} default behaviours (Default). Only one behaviour can be`
+            + ' the default. An owner without its own behaviour follows the default behaviour.',
+        });
+      }
+    }
+    if (hasRole(element, 'Place')) {
+      const tokens = Number(element.attributes.InitialTokens || 0);
+      const capacity = Number(element.attributes.Capacity);
+      if (!Number.isInteger(tokens) || tokens < 0) {
+        findings.push({
+          severity: 'error', elementId: element.id, location: `${location}.tokens`,
+          message: `Place ${name} has InitialTokens ${String(element.attributes.InitialTokens)}. Use a whole number of 0 or more.`
+            + ' These tokens are not owners, for example a free charger.',
+        });
+      } else if (!isEmpty(element.attributes.Capacity) && (!Number.isInteger(capacity) || capacity < 1 || capacity < tokens)) {
+        findings.push({
+          severity: 'error', elementId: element.id, location: `${location}.tokens`,
+          message: `Place ${name} has Capacity ${String(element.attributes.Capacity)}. Use a whole number of 1 or more that is`
+            + ' not less than InitialTokens, or leave Capacity empty for no limit.',
+        });
+      }
+    }
+    if (hasRole(element, 'Arc')) {
+      const linked = (reference: string) => single(element.references[reference]) !== undefined;
+      const fromPlace = linked('fromPlace') && linked('toTransition') && !linked('fromTransition') && !linked('toPlace');
+      const fromTransition = linked('fromTransition') && linked('toPlace') && !linked('fromPlace') && !linked('toTransition');
+      const weight = isEmpty(element.attributes.Weight) ? 1 : Number(element.attributes.Weight);
+      if (!fromPlace && !fromTransition) {
+        findings.push({
+          severity: 'error', elementId: element.id, location: `${location}.arcEnds`,
+          message: `Arc ${name} must go from a place to a transition (fromPlace and toTransition), or from a transition`
+            + ' to a place (fromTransition and toPlace). An arc never joins two places or two transitions.',
+        });
+      }
+      if (!Number.isInteger(weight) || weight < 1) {
+        findings.push({
+          severity: 'error', elementId: element.id, location: `${location}.arcWeight`,
+          message: `Arc ${name} has Weight ${String(element.attributes.Weight)}. Use a whole number of 1 or more:`
+            + ' the number of tokens that the arc moves.',
+        });
+      }
+    }
+    if (hasRole(element, 'NetTransition')) {
+      const into = arcs.some(arc => single(arc.references.toTransition) === element.id);
+      const out = arcs.some(arc => single(arc.references.fromTransition) === element.id);
+      if (!into || !out) {
+        findings.push({
+          severity: 'error', elementId: element.id, location: `${location}.transitionArcs`,
+          message: `Net transition ${name} needs at least one arc from a place and at least one arc to a place.`,
+        });
+      }
+    }
+  });
+  return findings;
+}
+
+const kindOf = (list: WordList): string => (list.setting === 'guardWords' ? 'guard' : 'action');
+
+const listed = (words: string[]): string => (
+  words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`
+);
+
+const settingTarget = (list: WordList): string => (
+  list.description
+    ? list.description.charAt(0).toLowerCase() + list.description.slice(1)
+    : `the enumeration of the ${kindOf(list)} words`
+);
+
+const settingProblem = (list: WordList): string => (
+  list.unknownEnum !== undefined
+    ? `The import setting ${list.setting} of the Behaviour library names ${quoted(list.unknownEnum)},`
+      + ' which is not an enumeration of this metamodel.'
+    : `The import of the Behaviour library has no setting ${list.setting}.`
+);
+
+/**
+ * The guard and action words of each transition that are not words of the
+ * language. A setting that names no enumeration leaves the words open, and
+ * gives one warning when the transitions use words of that kind.
+ */
+export function wordFindings(elements: BehaviourElement[], language: BehaviourLanguage): BehaviourFinding[] {
+  const location = 'behaviourWords';
+  const transitions = elements.filter(isTransition);
+  const guardOf = (transition: BehaviourElement): string => (
+    typeof transition.attributes.Guard === 'string' ? transition.attributes.Guard.trim() : ''
+  );
+  const used = (list: WordList): boolean => transitions.some(transition => (
+    list === language.guards ? guardOf(transition) !== '' : parseActions(transition.attributes.Action).length > 0
+  ));
+  const findings: BehaviourFinding[] = [];
+  const open = [language.guards, language.actions].filter(list => list.words === undefined && used(list));
+  if (open.length > 0) {
+    findings.push({
+      severity: 'warning', location: `${location}.setting`,
+      message: open.map(list => `${settingProblem(list)} Set it to ${settingTarget(list)}.`
+        + ` Until then, any ${kindOf(list)} word is accepted.`).join(' '),
+    });
+  }
+  const unknown = (list: WordList, words: string[]): string => {
+    const known = list.words || [];
+    const use = known.length > 0 ? ` Use ${listed(known)}${list.setting === 'guardWords' ? ', or leave the guard empty' : ''}.` : '';
+    const plural = words.length > 1;
+    return ` It has the ${kindOf(list)}${plural ? 's' : ''} ${words.map(quoted).join(', ')}, which ${plural ? 'are not words' : 'is not a word'}`
+      + ` of ${list.enumName}.${use}`;
+  };
+  transitions.forEach(transition => {
+    const guard = guardOf(transition);
+    const guards = language.guards.words;
+    const actions = language.actions.words;
+    const badGuard = guards !== undefined && guard !== '' && guards.indexOf(guard) < 0 ? [guard] : [];
+    const badActions = actions !== undefined ? parseActions(transition.attributes.Action).filter(action => actions.indexOf(action) < 0) : [];
+    if (badGuard.length === 0 && badActions.length === 0) return;
+    findings.push({
+      severity: 'error', elementId: transition.id, location: `${location}.unknown`,
+      message: `Transition ${quoted(transition.name)} uses words that the language does not have.`
+        + (badGuard.length > 0 ? unknown(language.guards, badGuard) : '')
+        + (badActions.length > 0 ? unknown(language.actions, badActions) : ''),
+    });
+  });
+  return findings;
+}
+
+/**
+ * The findings for the behaviours of a model: the structure checks, the words
+ * of the language, and the check of each state machine and Petri net for the
+ * number of owners that use it (at least 1).
+ */
+export function behaviourFindings(
+  elements: BehaviourElement[],
+  language: BehaviourLanguage,
+  limit = MARKING_LIMIT
+): BehaviourFinding[] {
+  return [
+    ...structureFindings(elements),
+    ...wordFindings(elements, language),
+    ...modelBehaviours(elements).flatMap(({ net, owners }) => netFindings(net, owners, limit)),
+  ];
 }

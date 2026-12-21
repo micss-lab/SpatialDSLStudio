@@ -1,7 +1,7 @@
 import metamodelData from '../../examples/data/smart-warehouse-metamodel.json';
 import modelData from '../../examples/data/smart-warehouse-model.json';
 import { Metamodel, Model } from '../../models/types';
-import { BehaviourNet, behaviourElements, modelBehaviours } from '../../services/behaviour/behaviour-net';
+import { BehaviourNet, behaviourElements, behaviourLanguage, modelBehaviours } from '../../services/behaviour/behaviour-net';
 import {
   ClickThrough,
   back,
@@ -15,8 +15,7 @@ import {
 
 const metamodel = metamodelData as unknown as Metamodel;
 const model = modelData as unknown as Model;
-const classNames = Object.fromEntries(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
-const behaviours = modelBehaviours(behaviourElements(model.elements, classNames));
+const behaviours = modelBehaviours(behaviourElements(model.elements, behaviourLanguage(metamodel)));
 const behaviour = (name: string) => behaviours.find(candidate => candidate.net.name === name)!;
 
 const idOf = (net: BehaviourNet, name: string) => (
@@ -32,7 +31,7 @@ const occupied = (run: ClickThrough) => Object.entries(tokensByPlace(run))
 
 describe('behaviour click-through', () => {
   it('starts each starter behaviour with one token for each robot that uses it, and at least 1', () => {
-    expect(behaviours.map(({ net, robots }) => [net.name, net.source, robots])).toEqual([
+    expect(behaviours.map(({ net, owners }) => [net.name, net.source, owners])).toEqual([
       ['Default robot cycle', 'StateMachine', 2],
       ['Shared charger', 'PetriNet', 1],
     ]);

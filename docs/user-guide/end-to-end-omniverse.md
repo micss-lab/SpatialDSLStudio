@@ -95,21 +95,29 @@ for every field.
 ### Robot behaviour
 
 The starter models what each robot does in two ways. Open the `Robot
-Behaviour` viewpoint to see them.
+Behaviour` viewpoint to see them. The behaviour classes come from the built-in
+Behaviour library (see [Library metamodels](metamodels.md#library-metamodels)),
+and `MobileRobot` extends its `BehaviourOwner`.
 
 - **State machine.** One robot is in one state at a time. `Default robot cycle`
   is the cycle that the robot brain runs: `to_pickup`, `to_dropoff`,
   `to_charge` and `charging`. The classes are `StateMachine`, `State` (one is
-  `Initial`) and `StateTransition` (from a `source` state to a `target` state).
+  `Initial`) and `RobotTransition` (from a `source` state to a `target` state).
 - **Petri net.** Places hold tokens, and each robot is a token. A transition
   fires when its input places hold enough tokens. In `Shared charger`, two
   robots share one charger: the place `Charger free` has a capacity of 1, so
-  only one robot can take the charger. The classes are `PetriNet`, `Place`
-  (`Initial`, `InitialTokens`, `Capacity`, and an optional `charger` or
-  `walkway`), `NetTransition` and `Arc` (from a place to a transition or back,
-  with a `Weight`).
+  only one robot can take the charger. The classes are `PetriNet`,
+  `WarehousePlace` (`Initial`, `InitialTokens`, `Capacity`, and an optional
+  `charger` or `walkway`), `RobotNetTransition` and `Arc` (from a place to a
+  transition or back, with a `Weight`).
 
-Each transition has a `Guard` and an `Action`:
+`RobotTransition` and `RobotNetTransition` extend the library's `Transition`
+and `NetTransition` with the links `pickup`, `dropoff` and `charger`.
+`WarehousePlace` extends the library's `Place` with `charger` and `walkway`.
+
+Each transition has a `Guard` and an `Action`. The words are the literals of
+the enumerations `WarehouseGuards` and `WarehouseActions`, which the import
+settings **Guard words** and **Action words** name:
 
 | Attribute | Values |
 | --- | --- |
@@ -157,11 +165,11 @@ Robots with the same `Priority` do not give way. The `GiveWay` action does the
 same check at once. In the starter, `Mobile Robot Resource #2` (`Priority` 2)
 gives way to `Mobile Robot Resource` (`Priority` 1) within 2.8 m.
 
-The behaviour with `DefaultForMobileRobots` set applies to every mobile robot.
-To give one robot a different behaviour, set its `stateMachine` or
-`petriNet`. Validation checks the structure: one initial state, a source and a
-target for each state transition, arcs that join a place and a transition,
-and only words from the table above.
+The behaviour with `Default` set applies to every mobile robot. To give one
+robot a different behaviour, set its `behaviour`. Validation checks the
+structure: one initial state, a source and a target for each state
+transition, arcs that join a place and a transition, and only words from the
+table above.
 
 Validation also checks what each behaviour can do before a run. It counts
 the mobile robots that use the behaviour (at least 1) and follows every

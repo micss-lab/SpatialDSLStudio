@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { analyseNet, behaviourFindings, netFindings, reachabilityGraph } from '../../../../shared/behaviour/behaviour-analysis';
-import { BehaviourElement, BehaviourNet, NetArc, NetPlace, behaviourElements } from '../../../../shared/behaviour/behaviour-net';
+import { BehaviourNet, ModelElementLike, NetArc, NetPlace, behaviourElements, behaviourLanguage } from '../../../../shared/behaviour/behaviour-net';
+import { withImports } from '../../../../shared/libraries';
 import { Metamodel, Model } from '../../../../shared/types';
 import { modelValidationEngine } from '../../services/pipeline/model-validation.engine';
 
@@ -59,8 +60,8 @@ describe('behaviour analysis', () => {
       severity: 'error', elementId: 'net', location: 'behaviourAnalysis.deadlock', relatedElementIds: ['hasA', 'hasB'],
     })]);
     expect(findings[0].message).toBe(
-      'Deadlock in behaviour "Test net" with 2 robots: no transition can fire when there is 1 robot in "hasA" and 1 robot in "hasB",'
-      + ' so the robots stop for good. These transitions lead there: "takeA", "takeB". This check treats every guard as possibly true.'
+      'Deadlock in behaviour "Test net" with 2 owners: no transition can fire when there is 1 owner in "hasA" and 1 owner in "hasB",'
+      + ' so the owners stop for good. These transitions lead there: "takeA", "takeB". This check treats every guard as possibly true.'
     );
     expect(netFindings(twoChargers, 1)).toEqual([]);
   });
@@ -87,8 +88,8 @@ describe('behaviour analysis', () => {
       ['error', 'out', 'behaviourAnalysis.deadTransition'],
       ['warning', 'lost', 'behaviourAnalysis.unreachableState'],
     ]);
-    expect(findings[0].message).toBe('Transition "out" of behaviour "Test net" can never fire with 1 robot. This check treats every guard as possibly true.');
-    expect(findings[1].message).toBe('No robot can reach state "lost" of behaviour "Test net". This check treats every guard as possibly true.');
+    expect(findings[0].message).toBe('Transition "out" of behaviour "Test net" can never fire with 1 owner. This check treats every guard as possibly true.');
+    expect(findings[1].message).toBe('No owner can reach state "lost" of behaviour "Test net". This check treats every guard as possibly true.');
   });
 
   it('reports a place without a token limit whose tokens grow without end', () => {
@@ -128,7 +129,7 @@ describe('behaviour analysis', () => {
     expect(netFindings(sharedStart, 1).map(finding => finding.elementId)).toEqual(['start']);
     expect(netFindings(twoRobotArcs, 1).map(finding => finding.elementId)).toEqual(['split']);
     expect(netFindings(smallStart, 2).map(finding => finding.message)).toEqual([
-      'Place "a" of behaviour "Test net" has Capacity 1, but 2 robots start there.',
+      'Place "a" of behaviour "Test net" has Capacity 1, but 2 owners start there.',
     ]);
   });
 
@@ -142,39 +143,40 @@ describe('behaviour analysis', () => {
 });
 
 describe('behaviour findings of a model', () => {
-  const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
+  const metamodel = withImports(readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel);
   const model = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
-  const classNames = Object.fromEntries(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
-  const starter = behaviourElements(model.elements, classNames);
+  const language = behaviourLanguage(metamodel);
+  const starter = behaviourElements(model.elements, language);
 
   it('finds no issue in the two starter behaviours', () => {
     expect(starter.filter(element => ['StateMachine', 'PetriNet'].includes(element.className)).map(element => element.name))
       .toEqual(['Default robot cycle', 'Shared charger']);
-    expect(behaviourFindings(starter)).toEqual([]);
+    expect(behaviourFindings(starter, language)).toEqual([]);
   });
 
   it('checks each behaviour once, with the number of robots that use it', () => {
-    const element = (id: string, className: string, attributes: Record<string, unknown> = {}, references: Record<string, unknown> = {}): BehaviourElement => (
-      { id, name: id, className, attributes, references }
+    const element = (id: string, className: string, style: Record<string, unknown> = {}, references: Record<string, unknown> = {}): ModelElementLike => (
+      { id, modelElementId: metamodel.classes.find(metaClass => metaClass.name === className)!.id, style, references }
     );
-    const elements = [
+    const elements = behaviourElements([
       element('robot-1', 'MobileRobot'),
       element('robot-2', 'MobileRobot'),
-      element('chargers', 'PetriNet', { DefaultForMobileRobots: true }, {
+      element('chargers', 'PetriNet', { Default: true }, {
         places: ['idle', 'hasA', 'hasB', 'charging', 'freeA', 'freeB'],
         transitions: ['takeA', 'takeB', 'thenB', 'thenA', 'release'],
         arcs: twoChargers.arcs.map((_, index) => `arc-${index}`),
       }),
       ...twoChargers.places.map(item => element(item.id, 'Place', { Initial: item.robotStart, InitialTokens: item.initialTokens, Capacity: item.capacity })),
-      ...twoChargers.transitions.map(item => element(item.id, 'NetTransition')),
+      ...twoChargers.transitions.map(item => element(item.id, 'RobotNetTransition')),
       ...twoChargers.arcs.map((item, index) => element(`arc-${index}`, 'Arc', { Weight: item.weight },
         twoChargers.places.some(candidate => candidate.id === item.from)
           ? { fromPlace: item.from, toTransition: item.to }
           : { fromTransition: item.from, toPlace: item.to })),
-    ];
+    ], language);
 
-    expect(behaviourFindings(elements).map(finding => [finding.elementId, finding.location])).toEqual([['chargers', 'behaviourAnalysis.deadlock']]);
-    expect(behaviourFindings(elements.filter(item => item.id !== 'robot-2'))).toEqual([]);
+    expect(behaviourFindings(elements, language).map(finding => [finding.elementId, finding.location]))
+      .toEqual([['chargers', 'behaviourAnalysis.deadlock']]);
+    expect(behaviourFindings(elements.filter(item => item.id !== 'robot-2'), language)).toEqual([]);
   });
 
   it('adds the findings to the model validation of the pipeline', () => {

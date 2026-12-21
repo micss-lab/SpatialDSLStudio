@@ -100,44 +100,31 @@ describe('library registry', () => {
     });
   });
 
-  it('matches the attributes, links and diagram notation of the Smart Warehouse behaviour classes', () => {
+  it('is what the Smart Warehouse example builds its behaviours on, with the same diagram notation', () => {
     const warehouse = readJson<Metamodel>('frontend/src/examples/data/smart-warehouse-metamodel.json');
+    const merged = withImports(warehouse);
     const viewpoints = readJson<Viewpoint[]>('frontend/src/examples/data/smart-warehouse-viewpoints.json');
     const diagrams = viewpoints.flatMap(viewpoint => viewpoint.representationDescriptions);
     const nodeSyntax = Object.assign({}, ...diagrams.map(diagram => diagram.concreteSyntaxByMetaClassId || {}));
     const edgeSyntax = Object.assign({}, ...diagrams.map(diagram => diagram.concreteSyntaxByReferenceId || {}));
-    const pairs: Array<[string, string]> = [
-      ['StateMachine', 'StateMachine'], ['State', 'State'], ['Transition', 'StateTransition'],
-      ['PetriNet', 'PetriNet'], ['Place', 'Place'], ['NetTransition', 'NetTransition'], ['Arc', 'Arc'],
-    ];
-    const aliases: Record<string, string> = { Default: 'DefaultForMobileRobots' };
-    const featureShape = (feature: any) => ({
-      type: feature.type, defaultValue: feature.defaultValue, required: feature.required, many: feature.many,
-      target: feature.target === undefined ? undefined : 'class',
-      containment: feature.containment, cardinality: feature.cardinality,
-    });
+    const classOf = (name: string) => merged.classes.find(metaClass => metaClass.name === name)!;
+    const words = (setting: string) => warehouse.enums!.find(metaEnum => metaEnum.id === warehouse.imports![0].settings![setting])!.name;
 
-    pairs.forEach(([libraryName, warehouseName]) => {
-      const library = withImports(ownMetamodel()).classes.find(metaClass => metaClass.name === libraryName)!;
-      const ownFeatures = [...library.attributes, ...library.references];
-      const inherited = [
-        ...inheritedFeatures(withImports(ownMetamodel()), library, 'attributes'),
-        ...inheritedFeatures(withImports(ownMetamodel()), library, 'references'),
-      ];
-      const original = warehouse.classes.find(metaClass => metaClass.name === warehouseName)!;
-      const originalFeatures = [...original.attributes, ...original.references];
-      inherited.forEach(feature => {
-        const match = originalFeatures.find(candidate => candidate.name === (aliases[feature.name] || feature.name));
-        expect({ class: libraryName, feature: feature.name, ...featureShape(feature) })
-          .toEqual({ class: libraryName, feature: feature.name, ...featureShape(match) });
-      });
-      expect(library.concreteSyntax?.two_d).toEqual(nodeSyntax[original.id]?.two_d);
-      expect(library.concreteSyntax?.three_d).toEqual(original.concreteSyntax?.three_d);
-      library.references.forEach(reference => {
-        const originalReference = original.references.find(candidate => candidate.name === reference.name)!;
-        expect(reference.concreteSyntax).toEqual(edgeSyntax[originalReference.id]);
-      });
-      expect(ownFeatures.length).toBeLessThanOrEqual(inherited.length);
+    expect(importsOf(warehouse).map(entry => [entry.library, entry.version])).toEqual([[BEHAVIOUR.library, BEHAVIOUR.version]]);
+    expect([words('guardWords'), words('actionWords')]).toEqual(['WarehouseGuards', 'WarehouseActions']);
+    expect(new Set(merged.classes.map(metaClass => metaClass.name)).size).toBe(merged.classes.length);
+    expect(behaviour.classes.filter(metaClass => warehouse.classes.some(own => own.name === metaClass.name))).toEqual([]);
+    expect([
+      ['MobileRobot', 'BehaviourOwner'], ['RobotTransition', 'Transition'],
+      ['RobotNetTransition', 'NetTransition'], ['WarehousePlace', 'Place'],
+    ].every(([own, library]) => isSubtype(merged, classOf(own).id, libraryClass(library).id))).toBe(true);
+
+    behaviour.classes.filter(metaClass => nodeSyntax[metaClass.id]).forEach(metaClass => {
+      expect({ name: metaClass.name, two_d: metaClass.concreteSyntax?.two_d })
+        .toEqual({ name: metaClass.name, two_d: nodeSyntax[metaClass.id].two_d });
+    });
+    behaviour.classes.flatMap(metaClass => metaClass.references).filter(reference => edgeSyntax[reference.id]).forEach(reference => {
+      expect({ name: reference.name, syntax: reference.concreteSyntax }).toEqual({ name: reference.name, syntax: edgeSyntax[reference.id] });
     });
   });
 });
@@ -261,7 +248,7 @@ describe('inheritance across the library boundary', () => {
         { id: 'go', modelElementId: ids.Transition, style: { name: 'Go', Guard: '', Action: '' }, references: { source: 'idle', target: 'busy' } },
       ],
     };
-    // Conformance only: the behaviour analysis still finds behaviour by the Smart Warehouse class names.
+    // Conformance only: the state machine stops in Busy, which the behaviour analysis reports.
     const conformance = (candidate: Model) => modelValidationEngine.validate(candidate, merged).issues
       .filter(issue => !issue.location?.startsWith('behaviourAnalysis'));
     expect(conformance(model)).toEqual([]);

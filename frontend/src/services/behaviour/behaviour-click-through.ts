@@ -15,7 +15,7 @@ export interface FiredTransition {
 
 export interface ClickThrough {
   net: BehaviourNet;
-  /** The robot tokens in the start place at the start. */
+  /** The owner tokens in the start place at the start. */
   tokens: number;
   /** The start marking, then the marking after each fired transition. */
   markings: Marking[];

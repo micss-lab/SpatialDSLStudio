@@ -15,6 +15,7 @@ import './lib/offline-env';
 import fs from 'fs';
 import path from 'path';
 import { CodeGenerationTemplate, Metamodel, Model, ModelElement } from '../shared/types';
+import { withImports } from '../shared/libraries';
 import { codeGenerationEngine } from '../backend/src/services/pipeline/code-generation.engine';
 import { ReadUploadedModel } from '../shared/packaging/scene-assets';
 import { seededRandom } from './lib/synthetic-warehouse';
@@ -25,7 +26,7 @@ const editCount = Number(process.argv[3] || 200);
 const seed = Number(process.argv[4] || 20261011);
 
 const readJson = (relativePath: string): any => JSON.parse(fs.readFileSync(path.join(repoRoot, relativePath), 'utf8'));
-const metamodel = readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel;
+const metamodel = withImports(readJson('frontend/src/examples/data/smart-warehouse-metamodel.json') as Metamodel);
 const baseModel = readJson('frontend/src/examples/data/smart-warehouse-model.json') as Model;
 const starterUploads = readJson('frontend/src/examples/data/smart-warehouse-uploads.json') as Array<{ file: string; metaClassId?: string; elementId?: string }>;
 const omniverseProject = readJson('examples/codegen-projects/smart-warehouse-omniverse-project.json');

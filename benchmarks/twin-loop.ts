@@ -183,7 +183,7 @@ function analyse(name: string, title: string, inputs: AnalysisInputs, observatio
 }
 
 async function generateSample(): Promise<AnalysisInputs> {
-  const metamodel = readSample<Metamodel>('frontend/src/examples/data/smart-warehouse-metamodel.json');
+  const metamodel = withImports(readSample<Metamodel>('frontend/src/examples/data/smart-warehouse-metamodel.json'));
   const model = readSample<Model>('frontend/src/examples/data/smart-warehouse-model.json');
   const configuration = readSample<CodeGenerationProject>('examples/codegen-projects/smart-warehouse-omniverse-project.json');
   const generated = await codeGenerationEngine.generate(model, metamodel, configuration.templates, { assets: configuration.assets });

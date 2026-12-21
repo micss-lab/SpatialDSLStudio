@@ -36,7 +36,7 @@ import threading
 import time
 
 import nav
-from behaviour import robot_behaviours
+from behaviour import param, robot_behaviours
 from dispatch import Dispatcher
 from layout import load_layout, scene_bounds
 
@@ -277,21 +277,21 @@ class WarehouseMAS:
                 st["pickup"] = (st["pickup"] + 1) % len(self.pickups)
                 self._finish_task(robot)
             elif action == "GoToPickup":
-                if transition.get("pickup"):
-                    self._go(robot, self.pickup_by_id[transition["pickup"]])
+                if param(transition, "pickup"):
+                    self._go(robot, self.pickup_by_id[param(transition, "pickup")])
                 elif self.dispatch.tasks:
                     self._go_to_task(robot)
                 else:
                     self._go(robot, self.pickups[st["pickup"]])
             elif action == "GoToDropoff":
-                if transition.get("dropoff"):
-                    self._go(robot, self.dropoff_by_id[transition["dropoff"]])
+                if param(transition, "dropoff"):
+                    self._go(robot, self.dropoff_by_id[param(transition, "dropoff")])
                 elif self.dispatch.task_of(robot.name):
                     self._go(robot, self.dispatch.task_of(robot.name)["dropoff"])
                 else:
                     self._go(robot, self.dropoffs[st["pickup"] % len(self.dropoffs)])
             elif action == "GoToCharger":
-                self._go(robot, self.charger_by_id.get(transition.get("charger")) or self._nearest_charger(robot))
+                self._go(robot, self.charger_by_id.get(param(transition, "charger")) or self._nearest_charger(robot))
             elif action == "Charge":
                 st["activity"] = "charging"
             elif action == "Wait":

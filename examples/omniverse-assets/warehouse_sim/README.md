@@ -110,8 +110,8 @@ the robot charges.
 ## Robot behaviour
 
 Each robot follows a behaviour from the model. The layout template translates
-the robot's own state machine or Petri net, or else the behaviour with
-`DefaultForMobileRobots`, into a Petri net. It writes the nets in `behaviours`,
+the robot's own `behaviour` (a state machine or a Petri net), or else the
+behaviour with `Default`, into a Petri net. It writes the nets in `behaviours`,
 and each robot names its net in `behaviour`. All IDs in a net are model element
 IDs. If a robot has no `behaviour`, the brain runs its built-in default net,
 which is the cycle of the starter's `Default robot cycle`:
@@ -159,9 +159,9 @@ The brain runs the nets as follows:
 
 | Action | What the robot does |
 | --- | --- |
-| `GoToPickup` | drives to the transition's `pickup`, else to the pickup of the robot's task, else (with no tasks in the layout) to its next pickup in turn |
-| `GoToDropoff` | drives to the transition's `dropoff`, else to the drop-off of the robot's task, else to the drop-off of its current pickup |
-| `GoToCharger` | drives to the transition's `charger`, else to the nearest charger; with no charger in the layout, the transition cannot fire |
+| `GoToPickup` | drives to the transition's `params.pickup`, else to the pickup of the robot's task, else (with no tasks in the layout) to its next pickup in turn |
+| `GoToDropoff` | drives to the transition's `params.dropoff`, else to the drop-off of the robot's task, else to the drop-off of its current pickup |
+| `GoToCharger` | drives to the transition's `params.charger`, else to the nearest charger; with no charger in the layout, the transition cannot fire |
 | `Pick`, `Drop` | takes a product, or delivers it; `Drop` also ends the robot's task, or moves the robot to its next pickup |
 | `Charge` | stops and charges |
 | `Wait` | stops until the next `GoTo` action |

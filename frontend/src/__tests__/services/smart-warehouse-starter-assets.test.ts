@@ -2,13 +2,14 @@ import fs from 'fs';
 import path from 'path';
 import { Metamodel, Model, RepresentationDescription, Viewpoint } from '../../models/types';
 import { concreteSyntaxResolver } from '../../services/diagram/concrete-syntax.resolver';
+import { withImports } from '../../services/libraries';
 import metamodelData from '../../examples/data/smart-warehouse-metamodel.json';
 import modelData from '../../examples/data/smart-warehouse-model.json';
 import viewpointsData from '../../examples/data/smart-warehouse-viewpoints.json';
 import omniverseProject from '../../examples/data/smart-warehouse-omniverse-project.json';
 import uploadsData from '../../examples/data/smart-warehouse-uploads.json';
 
-const metamodel = metamodelData as unknown as Metamodel;
+const metamodel = withImports(metamodelData as unknown as Metamodel);
 const model = modelData as unknown as Model;
 const viewpoints = viewpointsData as unknown as Viewpoint[];
 const uploads = uploadsData as Array<{ file: string; metaClassId?: string; elementId?: string }>;

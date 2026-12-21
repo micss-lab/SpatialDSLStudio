@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Metamodel, Model } from '../../../../models/types';
-import { ModelBehaviour, NetTransition, behaviourElements, modelBehaviours } from '../../../../services/behaviour/behaviour-net';
+import { ModelBehaviour, NetTransition, behaviourElements, behaviourLanguage, modelBehaviours } from '../../../../services/behaviour/behaviour-net';
 import {
   ClickThrough,
   back,
@@ -38,8 +38,7 @@ export function useBehaviourClickThrough(
   const behaviours = useMemo(() => {
     if (!model || !metamodel) return [];
     const shown = new Set(shownKey.split('\n'));
-    const classNames = Object.fromEntries(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
-    return modelBehaviours(behaviourElements(model.elements, classNames))
+    return modelBehaviours(behaviourElements(model.elements, behaviourLanguage(metamodel)))
       .filter(({ net }) => [...net.places, ...net.transitions].some(item => shown.has(item.id)));
   }, [model, metamodel, shownKey]);
 
@@ -48,7 +47,7 @@ export function useBehaviourClickThrough(
   const [state, setState] = useState<{ key: string; run: ClickThrough } | null>(null);
 
   const selected = behaviours.find(behaviour => behaviour.net.id === selectedId) || behaviours[0];
-  const tokens = selected ? tokensByBehaviour[selected.net.id] ?? selected.robots : 0;
+  const tokens = selected ? tokensByBehaviour[selected.net.id] ?? selected.owners : 0;
   // A changed net or token count starts a new click-through.
   const key = selected ? `${tokens}:${JSON.stringify(selected.net)}` : '';
   const run = selected ? (state?.key === key ? state.run : startClickThrough(selected.net, tokens)) : undefined;

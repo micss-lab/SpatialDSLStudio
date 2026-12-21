@@ -45,7 +45,7 @@ def run(layout, steps, drain_per_m=1.2):
 def shared_charger_layout():
     """Two robots that run low early, and one charger: the one the net's charger place stands for."""
     net = load_net("shared_charger.json")
-    charger_id = next(place["charger"] for place in net["places"] if place.get("charger"))
+    charger_id = next(place["params"]["charger"] for place in net["places"] if "charger" in place.get("params", {}))
     layout = make_layout(battery=LOW_BATTERY, chargers=True)
     layout["chargers"][0]["id"] = charger_id
     return layout, net
@@ -127,7 +127,7 @@ class BehaviourCheckTests(unittest.TestCase):
                                               r"has the action 'Fly'")
 
     def test_a_charger_that_is_not_in_the_layout_is_named(self):
-        layout = self._changed("Release the charger", lambda t: t.update(charger="missing-charger"))
+        layout = self._changed("Release the charger", lambda t: t.update(params={"charger": "missing-charger"}))
         self.assertIn("goes to the charger missing-charger, which is not in the layout", self._error(layout))
 
     def test_a_transition_must_move_one_robot(self):

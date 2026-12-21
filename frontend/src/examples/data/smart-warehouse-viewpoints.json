@@ -1264,15 +1264,15 @@
         "viewpointId": "40000000-0000-4000-8000-000000000103",
         "kind": "diagram",
         "visibleMetaClassIds": [
-          "10000000-0000-4000-8000-000000000111",
+          "b0000000-0000-4000-8000-000000000004",
           "10000000-0000-4000-8000-000000000112"
         ],
         "creatableMetaClassIds": [
-          "10000000-0000-4000-8000-000000000111",
+          "b0000000-0000-4000-8000-000000000004",
           "10000000-0000-4000-8000-000000000112"
         ],
         "concreteSyntaxByMetaClassId": {
-          "10000000-0000-4000-8000-000000000111": {
+          "b0000000-0000-4000-8000-000000000004": {
             "two_d": {
               "shape": "rounded-rectangle",
               "fillColor": "#e3f2fd",
@@ -1303,13 +1303,13 @@
           }
         },
         "concreteSyntaxByReferenceId": {
-          "ref-state-transition-source": {
+          "b0000000-0000-4000-8000-000000000504": {
             "lineColor": "#37474f",
             "lineWidth": 2,
             "arrowHead": "none",
             "labelFormat": ""
           },
-          "ref-state-transition-target": {
+          "b0000000-0000-4000-8000-000000000505": {
             "lineColor": "#37474f",
             "lineWidth": 2,
             "arrowHead": "filled",
@@ -1319,7 +1319,7 @@
         "edgeMappings": [
           {
             "id": "edge-state-transition-source",
-            "referenceId": "ref-state-transition-source",
+            "referenceId": "b0000000-0000-4000-8000-000000000504",
             "referenceName": "source",
             "concreteSyntax": {
               "lineColor": "#37474f",
@@ -1330,7 +1330,7 @@
           },
           {
             "id": "edge-state-transition-target",
-            "referenceId": "ref-state-transition-target",
+            "referenceId": "b0000000-0000-4000-8000-000000000505",
             "referenceName": "target",
             "concreteSyntax": {
               "lineColor": "#37474f",
@@ -1345,7 +1345,7 @@
             "id": "tool-behaviour-state",
             "name": "State",
             "type": "create-node",
-            "metaClassId": "10000000-0000-4000-8000-000000000111"
+            "metaClassId": "b0000000-0000-4000-8000-000000000004"
           },
           {
             "id": "tool-behaviour-state-transition",
@@ -1365,12 +1365,12 @@
         "visibleMetaClassIds": [
           "10000000-0000-4000-8000-000000000114",
           "10000000-0000-4000-8000-000000000115",
-          "10000000-0000-4000-8000-000000000116"
+          "b0000000-0000-4000-8000-000000000009"
         ],
         "creatableMetaClassIds": [
           "10000000-0000-4000-8000-000000000114",
           "10000000-0000-4000-8000-000000000115",
-          "10000000-0000-4000-8000-000000000116"
+          "b0000000-0000-4000-8000-000000000009"
         ],
         "concreteSyntaxByMetaClassId": {
           "10000000-0000-4000-8000-000000000114": {
@@ -1402,7 +1402,7 @@
               }
             }
           },
-          "10000000-0000-4000-8000-000000000116": {
+          "b0000000-0000-4000-8000-000000000009": {
             "two_d": {
               "shape": "circle",
               "fillColor": "#37474f",
@@ -1419,25 +1419,25 @@
           }
         },
         "concreteSyntaxByReferenceId": {
-          "ref-arc-from-place": {
+          "b0000000-0000-4000-8000-000000000903": {
             "lineColor": "#37474f",
             "lineWidth": 2,
             "arrowHead": "none",
             "labelFormat": ""
           },
-          "ref-arc-to-transition": {
+          "b0000000-0000-4000-8000-000000000904": {
             "lineColor": "#37474f",
             "lineWidth": 2,
             "arrowHead": "filled",
             "labelFormat": ""
           },
-          "ref-arc-from-transition": {
+          "b0000000-0000-4000-8000-000000000905": {
             "lineColor": "#37474f",
             "lineWidth": 2,
             "arrowHead": "none",
             "labelFormat": ""
           },
-          "ref-arc-to-place": {
+          "b0000000-0000-4000-8000-000000000906": {
             "lineColor": "#37474f",
             "lineWidth": 2,
             "arrowHead": "filled",
@@ -1447,7 +1447,7 @@
         "edgeMappings": [
           {
             "id": "edge-arc-from-place",
-            "referenceId": "ref-arc-from-place",
+            "referenceId": "b0000000-0000-4000-8000-000000000903",
             "referenceName": "fromPlace",
             "concreteSyntax": {
               "lineColor": "#37474f",
@@ -1458,7 +1458,7 @@
           },
           {
             "id": "edge-arc-to-transition",
-            "referenceId": "ref-arc-to-transition",
+            "referenceId": "b0000000-0000-4000-8000-000000000904",
             "referenceName": "toTransition",
             "concreteSyntax": {
               "lineColor": "#37474f",
@@ -1469,7 +1469,7 @@
           },
           {
             "id": "edge-arc-from-transition",
-            "referenceId": "ref-arc-from-transition",
+            "referenceId": "b0000000-0000-4000-8000-000000000905",
             "referenceName": "fromTransition",
             "concreteSyntax": {
               "lineColor": "#37474f",
@@ -1480,7 +1480,7 @@
           },
           {
             "id": "edge-arc-to-place",
-            "referenceId": "ref-arc-to-place",
+            "referenceId": "b0000000-0000-4000-8000-000000000906",
             "referenceName": "toPlace",
             "concreteSyntax": {
               "lineColor": "#37474f",
@@ -1507,7 +1507,7 @@
             "id": "tool-behaviour-arc",
             "name": "Arc",
             "type": "create-node",
-            "metaClassId": "10000000-0000-4000-8000-000000000116"
+            "metaClassId": "b0000000-0000-4000-8000-000000000009"
           }
         ]
       },
@@ -1519,13 +1519,13 @@
         "kind": "tree",
         "visibleMetaClassIds": [
           "10000000-0000-4000-8000-000000000101",
-          "10000000-0000-4000-8000-000000000110",
-          "10000000-0000-4000-8000-000000000111",
+          "b0000000-0000-4000-8000-000000000003",
+          "b0000000-0000-4000-8000-000000000004",
           "10000000-0000-4000-8000-000000000112",
-          "10000000-0000-4000-8000-000000000113",
+          "b0000000-0000-4000-8000-000000000006",
           "10000000-0000-4000-8000-000000000114",
           "10000000-0000-4000-8000-000000000115",
-          "10000000-0000-4000-8000-000000000116"
+          "b0000000-0000-4000-8000-000000000009"
         ],
         "creatableMetaClassIds": []
       }
