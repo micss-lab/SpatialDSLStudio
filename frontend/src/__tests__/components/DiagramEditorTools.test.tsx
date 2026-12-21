@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import smartWarehouseMetamodelData from '../../examples/data/smart-warehouse-metamodel.json';
@@ -26,6 +26,7 @@ jest.mock('react-konva', () => {
     'div',
     {
       ...(groupProps.onClick ? { role: 'button', tabIndex: 0 } : {}),
+      'data-testid': groupProps.name,
       onClick: groupProps.onClick ? () => groupProps.onClick({ cancelBubble: false }) : undefined,
     },
     groupProps.children
@@ -245,5 +246,83 @@ describe('DiagramEditor focus from a link', () => {
 
     expect(await screen.findByRole('button', { name: 'Remove from view' })).toBeInTheDocument();
     expect(find).toHaveBeenCalledWith(diagram, expect.objectContaining({ elementId: robot.id }));
+  });
+});
+
+describe('DiagramEditor behaviour run', () => {
+  const behaviourViewpoint = smartWarehouseViewpointsData.find(viewpoint => viewpoint.name === 'Robot Behaviour')!;
+  const cycleView = JSON.parse(JSON.stringify(smartWarehouseViewsData.find(view => view.name === 'Default Robot Cycle View'))) as Diagram;
+  const named = (name: string) => warehouseModel.elements.find(element => element.style.name === name)!;
+  const cycleDiagram: Diagram = {
+    ...cycleView,
+    elements: cycleView.includedElementIds!.map(id => {
+      const element = warehouseModel.elements.find(candidate => candidate.id === id)!;
+      return {
+        id,
+        type: 'node' as const,
+        modelElementId: element.modelElementId,
+        x: element.presentation?.position2D?.x || 0,
+        y: element.presentation?.position2D?.y || 0,
+        width: 120,
+        height: 60,
+        style: { ...element.style, linkedModelElementId: id },
+      };
+    }),
+  };
+  const badge = (name: string) => screen.queryByTestId(`behaviour-tokens-${named(name).id}`)?.textContent;
+  const node = (name: string) => within(screen.getByTestId('konva-stage')).getByRole('button', { name });
+
+  beforeEach(() => {
+    mockedUseDiagramData.mockReturnValue({
+      diagram: cycleDiagram,
+      setDiagram: jest.fn(),
+      metamodel: warehouseMetamodel,
+      model: warehouseModel,
+      isLoading: false,
+    });
+    mockedDiagramService.getDiagramById.mockReturnValue(cycleDiagram);
+    mockedViewpointService.resolveRepresentationDescription.mockReturnValue({
+      viewpoint: behaviourViewpoint,
+      representationDescription: behaviourViewpoint.representationDescriptions[0],
+    });
+  });
+
+  it('offers no run on a view without a state machine or a Petri net', () => {
+    mockedUseDiagramData.mockReturnValue({
+      diagram,
+      setDiagram: jest.fn(),
+      metamodel: warehouseMetamodel,
+      model: warehouseModel,
+      isLoading: false,
+    });
+    renderEditor();
+
+    expect(screen.queryByRole('button', { name: 'Run behaviour' })).toBeNull();
+  });
+
+  it('opens the panel, shows the tokens on the states, and fires a transition that is clicked on the view', () => {
+    renderEditor();
+    expect(badge('to_pickup')).toBeUndefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run behaviour' }));
+    expect(screen.getByTestId('behaviour-run-panel')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run behaviour' })).toHaveAttribute('aria-pressed', 'true');
+    expect(badge('to_pickup')).toBe('2');
+    expect(badge('to_dropoff')).toBe('0');
+    expect(badge('Picked up')).toBeUndefined();
+
+    fireEvent.click(node('Picked up'));
+    expect(badge('to_pickup')).toBe('1');
+    expect(badge('to_dropoff')).toBe('1');
+    expect(within(screen.getByRole('list', { name: 'Steps fired' })).getAllByRole('listitem').map(item => item.textContent))
+      .toEqual(['Picked up: to_pickup → to_dropoff']);
+
+    fireEvent.click(node('At the charger'));
+    expect(screen.getByRole('button', { name: 'Remove from view' })).toBeInTheDocument();
+    expect(badge('charging')).toBe('0');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close the behaviour run' }));
+    expect(screen.queryByTestId('behaviour-run-panel')).toBeNull();
+    expect(badge('to_pickup')).toBeUndefined();
   });
 });

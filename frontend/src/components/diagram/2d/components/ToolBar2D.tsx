@@ -11,6 +11,7 @@ import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
+import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { DiagramElement } from '../../../../models/types';
 
 interface ToolBar2DProps {
@@ -28,6 +29,9 @@ interface ToolBar2DProps {
   onZoomOut: () => void;
   onResetZoom: () => void;
   onCenterView: () => void;
+
+  /** Shown only on a view of a state machine or a Petri net. */
+  behaviourRun?: { open: boolean; onToggle: () => void };
 }
 
 /**
@@ -42,7 +46,8 @@ const ToolBar2D: React.FC<ToolBar2DProps> = ({
   onZoomIn,
   onZoomOut,
   onResetZoom,
-  onCenterView
+  onCenterView,
+  behaviourRun
 }) => {
   return (
     <>
@@ -89,6 +94,20 @@ const ToolBar2D: React.FC<ToolBar2DProps> = ({
         >
           Refresh
         </Button>
+
+        {behaviourRun && (
+          <Button
+            variant={behaviourRun.open ? "contained" : "outlined"}
+            color="success"
+            size="small"
+            startIcon={<PlayArrowIcon />}
+            aria-pressed={behaviourRun.open}
+            onClick={behaviourRun.onToggle}
+            sx={{ ml: 2 }}
+          >
+            Run behaviour
+          </Button>
+        )}
       </Paper>
 
       {/* Zoom Controls - bottom left */}
