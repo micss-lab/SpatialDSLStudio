@@ -324,7 +324,7 @@ December 9, 2026):
     Visual Components settings from the model (PR #108), behaviour checks and
     code that read any language through the library, with the warehouse moved
     onto it (PRs #110 and #111), and behaviours in the Smart Home example with
-    a guide for testers.
+    a guide for testers (PR #112).
 
 ## Phase plans
 
