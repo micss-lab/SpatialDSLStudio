@@ -334,7 +334,7 @@ const DiagramElementProperties: React.FC<DiagramElementPropertiesProps> = ({
           <TextField
             key={attribute.id}
             label={attribute.name}
-            value={value || ''}
+            value={value ?? ''}
             onChange={(e) => handleTextFieldChange(e, attribute.name)}
             type="number"
             fullWidth

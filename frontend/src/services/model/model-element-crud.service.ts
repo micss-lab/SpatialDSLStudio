@@ -1,8 +1,13 @@
 import { v4 as uuidv4 } from 'uuid';
-import { ElementPlacement, Model, ModelElement, ModelElementPresentation } from '../../models/types';
+import { ElementPlacement, MetaAttribute, Model, ModelElement, ModelElementPresentation } from '../../models/types';
 import { metamodelService } from '../metamodel';
 import { modelInheritanceUtilsService } from './model-inheritance-utils.service';
 import { modelReferenceService } from './model-reference.service';
+
+/** 0 is a real number, so an optional number without a default value starts empty, for example the Capacity of a place. */
+export const startsEmpty = (attribute: MetaAttribute): boolean => (
+  attribute.type === 'number' && !attribute.required && attribute.defaultValue === undefined
+);
 
 /**
  * Service for CRUD operations on model elements
@@ -69,7 +74,7 @@ export class ModelElementCrudService {
             }
             break;
           case 'number':
-            newElement.style[attr.name] = 0;
+            if (!startsEmpty(attr)) newElement.style[attr.name] = 0;
             break;
           case 'boolean':
             newElement.style[attr.name] = false;

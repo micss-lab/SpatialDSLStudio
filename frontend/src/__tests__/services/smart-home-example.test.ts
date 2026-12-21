@@ -8,6 +8,7 @@ import smartHomeProject from '../../examples/data/smart-home-project.json';
 import { Diagram, Metamodel, Model, Viewpoint } from '../../models/types';
 import { evaluateSpatialRules, validateConcreteSyntaxMapVerticalPlacements, validateSpatialRules } from '../../services/spatial';
 import { exampleDataService } from '../../services/metamodel/exampleData.service';
+import { getLibrary } from '../../services/libraries';
 import { CodegenContextBuilderService } from '../../services/codegeneration/codegen-context-builder.service';
 import { CodegenHandlebarsService } from '../../services/codegeneration/codegen-handlebars.service';
 
@@ -18,15 +19,19 @@ const classId = (name: string) => metamodel.classes.find(metaClass => metaClass.
 const byName = (target: Model, name: string) => target.elements.find(element => element.style.name === name)!;
 const copy = (): Model => JSON.parse(JSON.stringify(model));
 const DEVICE_CLASSES = ['Hub', 'SmokeDetector', 'MotionSensor', 'Thermostat', 'Camera', 'SmartPlug'];
+const OWNER_CLASSES = ['Thermostat', 'SmartPlug'];
+const BEHAVIOUR_OWNER_ID = getLibrary('spatialdsl.behaviour', 1)!.classes.find(metaClass => metaClass.name === 'BehaviourOwner')!.id;
 
 describe('Smart Home example language', () => {
   it('declares rooms, a hub, and devices under an abstract Device with the planned rules', () => {
     expect(metamodel.classes.map(metaClass => metaClass.name)).toEqual([
       'Home', 'Room', 'Device', 'Hub', 'SmokeDetector', 'MotionSensor', 'Thermostat', 'Camera', 'SmartPlug',
+      'DeviceTransition', 'DeviceNetTransition',
     ]);
     expect(metamodel.classes.find(metaClass => metaClass.name === 'Device')!.abstract).toBe(true);
     DEVICE_CLASSES.forEach(name => {
-      expect(metamodel.classes.find(metaClass => metaClass.name === name)!.superTypes).toEqual([classId('Device')]);
+      expect(metamodel.classes.find(metaClass => metaClass.name === name)!.superTypes)
+        .toEqual(OWNER_CLASSES.includes(name) ? [classId('Device'), BEHAVIOUR_OWNER_ID] : [classId('Device')]);
     });
     expect(validateSpatialRules(metamodel.spatialRules, metamodel)).toEqual([]);
     expect(metamodel.spatialRules!.map(rule => [rule.kind, rule.sourceClassId, rule.targetClassId, rule.distanceMm, rule.mode]))
@@ -38,12 +43,12 @@ describe('Smart Home example language', () => {
       ]);
   });
 
-  it('models five rooms, one hub, and 12 devices that satisfy every rule', () => {
+  it('models five rooms, one hub, and 13 devices that satisfy every rule', () => {
     const count = (name: string) => model.elements.filter(element => element.modelElementId === classId(name)).length;
     expect(model.elements.filter(element => element.modelElementId === classId('Room')).map(room => room.style.name))
       .toEqual(['Hallway', 'Living room', 'Kitchen', 'Bedroom', 'Bathroom']);
     expect(count('Hub')).toBe(1);
-    expect(DEVICE_CLASSES.slice(1).reduce((sum, name) => sum + count(name), 0)).toBe(12);
+    expect(DEVICE_CLASSES.slice(1).reduce((sum, name) => sum + count(name), 0)).toBe(13);
     expect(evaluateSpatialRules(metamodel, model)).toEqual([]);
   });
 
@@ -78,7 +83,10 @@ describe('Smart Home example language', () => {
   });
 
   it('places devices with adjustable elevation and keeps rooms grounded', () => {
-    viewpoint.representationDescriptions.filter(item => item.kind === 'diagram').forEach(representation => {
+    const placementDiagrams = viewpoint.representationDescriptions
+      .filter(item => item.kind === 'diagram' && item.visibleMetaClassIds.includes(classId('Room')));
+    expect(placementDiagrams.map(item => item.name)).toEqual(['Floor Plan', 'Device Placement 3D']);
+    placementDiagrams.forEach(representation => {
       const syntax = representation.concreteSyntaxByMetaClassId!;
       expect(validateConcreteSyntaxMapVerticalPlacements(syntax)).toEqual([]);
       expect(syntax[classId('Room')].three_d!.verticalPlacement!.mode).toBe('grounded');
@@ -101,7 +109,7 @@ describe('Smart Home example language', () => {
 
     expect(Handlebars.compile(template.outputPattern)(context)).toBe('device-configuration.json');
     expect(output.home).toBe('Example Home');
-    expect(output.devices).toHaveLength(13);
+    expect(output.devices).toHaveLength(14);
     output.devices.forEach((device: any) => {
       const element = byName(model, device.deviceId);
       const position = element.placement!.position!;
@@ -141,7 +149,7 @@ describe('Smart Home example language', () => {
     expect(bundle.metamodels).toHaveLength(1);
     expect(bundle.models).toHaveLength(1);
     expect(bundle.viewpoints).toHaveLength(1);
-    expect(bundle.views).toHaveLength(3);
+    expect(bundle.views).toHaveLength(5);
     expect(bundle.projects).toHaveLength(1);
 
     const [remappedMetamodel] = bundle.metamodels;

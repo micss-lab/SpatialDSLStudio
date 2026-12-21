@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { Model } from '../../models/types';
 import { metamodelService } from '../metamodel';
+import { startsEmpty } from './model-element-crud.service';
 import { modelInheritanceUtilsService } from './model-inheritance-utils.service';
 import { modelReferenceService } from './model-reference.service';
 
@@ -49,6 +50,7 @@ export class ModelMigrationService {
               (element.style as any)[attr.name] = attr.defaultValue;
             } else {
               const attributeType = typeof attr.type === 'object' ? 'string' : attr.type;
+              if (startsEmpty(attr)) continue;
               switch (attributeType) {
                 case 'string': (element.style as any)[attr.name] = ''; break;
                 case 'number': (element.style as any)[attr.name] = 0; break;

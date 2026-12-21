@@ -276,7 +276,7 @@ export const ProjectPickerPage: React.FC = () => {
             label="Include Smart Home starter"
           />
           <Typography variant="caption" color="text.secondary" display="block">
-            Imports a smart home language with spatial rules, a five-room home with 12 devices, floor-plan and 3D views, and a device configuration generator.
+            Imports a smart home language with spatial rules and behaviours, a five-room home with 13 devices, floor-plan, 3D and behaviour views, and a device configuration generator.
           </Typography>
           <FormControlLabel
             control={(

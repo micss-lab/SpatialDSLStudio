@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import smartHomeMetamodel from '../../examples/data/smart-home-metamodel.json';
 import { Metamodel } from '../../models/types';
 import { getLibrary } from '../../services/libraries';
 import { ecoreService } from '../../services/metamodel/ecore.service';
@@ -121,6 +122,34 @@ describe('an Ecore set of a metamodel that imports the Behaviour library', () =>
       expect.objectContaining({ type: 'cross-package-reference', details: ['ecore:EClass pumps.ecore#//Pump'] }),
       expect.objectContaining({ type: 'cross-package-reference', details: ['behaviour-v1.ecore#//Valve'] }),
     ]);
+  });
+
+  it('exports the Smart Home example as its own package next to the Behaviour library, and imports it back', () => {
+    const smartHome = smartHomeMetamodel as unknown as Metamodel;
+    const source = metamodelService.importMetamodel(smartHome);
+
+    const set = ecoreService.exportMetamodelToEcoreSet(source.id)!;
+
+    expect(set.warnings).toEqual([]);
+    expect(set.files.map(file => file.filename)).toEqual(['Smart_Home.ecore', 'behaviour-v1.ecore']);
+    const [ownFile, libraryFile] = set.files;
+    expect(classifierNames(parse(ownFile.xml))).toEqual([...smartHome.classes.map(metaClass => metaClass.name), 'HomeGuards', 'HomeActions']);
+    expect(ownFile.xml).toContain('name="SmartPlug" eSuperTypes="#//Device behaviour-v1.ecore#//BehaviourOwner"');
+    expect(ownFile.xml).toContain('name="Thermostat" eSuperTypes="#//Device behaviour-v1.ecore#//BehaviourOwner"');
+    expect(ownFile.xml).toContain('name="DeviceTransition" eSuperTypes="behaviour-v1.ecore#//Transition"');
+    expect(ownFile.xml).toContain('name="DeviceNetTransition" eSuperTypes="behaviour-v1.ecore#//NetTransition"');
+    expect(classifierNames(parse(libraryFile.xml))).toEqual(behaviour.classes.map(metaClass => metaClass.name));
+
+    const result = ecoreService.importEcoreSetWithReport(set.files);
+
+    expect(result.warnings).toEqual([]);
+    const imported = metamodelService.getMetamodelById(result.metamodelId!)!;
+    const enumId = (name: string) => imported.enums!.find(metaEnum => metaEnum.name === name)!.id;
+    expect(imported.imports).toEqual([{
+      library: 'spatialdsl.behaviour', version: 1, settings: { guardWords: enumId('HomeGuards'), actionWords: enumId('HomeActions') },
+    }]);
+    expect(own(imported).map(metaClass => metaClass.name)).toEqual(smartHome.classes.map(metaClass => metaClass.name));
+    expect(own(imported).find(metaClass => metaClass.name === 'SmartPlug')!.superTypes).toContain(OWNER_ID);
   });
 
   it('downloads the set as a ZIP that the import reads back', async () => {

@@ -156,7 +156,8 @@ The Smart Home example (project starter "Include Smart Home starter") places dev
 `Home` contains `Room` elements and devices. `Hub`, `SmokeDetector`, `MotionSensor`, `Thermostat`,
 `Camera`, and `SmartPlug` specialize the abstract `Device`, so one rule covers every kind of device. Each
 device references its room and its hub. The bundled model has five rooms (hallway, living room, kitchen,
-bedroom, bathroom), one hub, and 12 further devices, and satisfies all four rules.
+bedroom, bathroom), one hub, and 13 further devices, and satisfies all four rules. The smart plugs and the
+two thermostats also have behaviours; see [Behaviour Models](behaviour-models.md).
 
 | Rule | Kind | Source | Target | Distance | Mode | Severity |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -14,6 +14,7 @@ Use this page to find the right documentation based on your goal.
 
 - [Metamodels](user-guide/metamodels.md)
 - [Spatial Rules](user-guide/spatial-rules.md)
+- [Behaviour Models](user-guide/behaviour-models.md)
 - [Models](user-guide/models.md)
 - [Views (2D and 3D)](user-guide/diagrams.md)
 - [Viewpoints and Representation Descriptions](user-guide/viewpoints.md)
@@ -53,13 +54,14 @@ Recommended reading path for first-time onboarding:
 4. user-guide/models.md
 5. user-guide/viewpoints.md
 6. user-guide/diagrams.md
-7. user-guide/transformations.md
-8. user-guide/code-generation.md
-9. user-guide/visual-components-code-generation.md
-10. user-guide/omniverse-code-generation.md
-11. user-guide/end-to-end-omniverse.md
-12. user-guide/view-in-ar.md
-13. user-guide/project-lifecycle.md
-14. reference/sirius-compatibility.md
-15. reference/sirius-file-compatibility.md
-16. reference/architecture.md
+7. user-guide/behaviour-models.md
+8. user-guide/transformations.md
+9. user-guide/code-generation.md
+10. user-guide/visual-components-code-generation.md
+11. user-guide/omniverse-code-generation.md
+12. user-guide/end-to-end-omniverse.md
+13. user-guide/view-in-ar.md
+14. user-guide/project-lifecycle.md
+15. reference/sirius-compatibility.md
+16. reference/sirius-file-compatibility.md
+17. reference/architecture.md

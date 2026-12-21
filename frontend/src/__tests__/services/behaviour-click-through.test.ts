@@ -1,5 +1,7 @@
 import metamodelData from '../../examples/data/smart-warehouse-metamodel.json';
 import modelData from '../../examples/data/smart-warehouse-model.json';
+import homeMetamodelData from '../../examples/data/smart-home-metamodel.json';
+import homeModelData from '../../examples/data/smart-home-model.json';
 import { Metamodel, Model } from '../../models/types';
 import { BehaviourNet, behaviourElements, behaviourLanguage, modelBehaviours } from '../../services/behaviour/behaviour-net';
 import {
@@ -114,5 +116,48 @@ describe('behaviour click-through', () => {
     expect(occupied(stuck)).toEqual(['To charger: 1']);
     expect(canFireNow(stuck)).toEqual([]);
     expect(fireRandom(stuck)).toBe(stuck);
+  });
+});
+
+describe('behaviour click-through of the Smart Home starter', () => {
+  const homeBehaviours = modelBehaviours(behaviourElements(
+    (homeModelData as unknown as Model).elements,
+    behaviourLanguage(homeMetamodelData as unknown as Metamodel)
+  ));
+  const homeBehaviour = (name: string) => homeBehaviours.find(candidate => candidate.net.name === name)!;
+
+  it('starts Plug logic with a token for each smart plug and Heating budget with a token for each thermostat', () => {
+    expect(homeBehaviours.map(({ net, owners }) => [net.name, net.source, owners])).toEqual([
+      ['Plug logic', 'StateMachine', 3],
+      ['Heating budget', 'PetriNet', 2],
+    ]);
+    const plugs = startClickThrough(homeBehaviour('Plug logic').net, 3);
+    expect(occupied(plugs)).toEqual(['Off: 3']);
+    expect(occupied(fireNamed(plugs, 'Motion seen', 'Motion seen', 'Motion seen'))).toEqual(['On: 3']);
+    expect(occupied(startClickThrough(homeBehaviour('Heating budget').net, 2))).toEqual(['Idle: 2', 'Power free: 1']);
+  });
+
+  it('never shows both thermostats in Heating, whatever the user fires', () => {
+    const net = homeBehaviour('Heating budget').net;
+    const start = startClickThrough(net, 2);
+    const oneHeats = fireNamed(start, 'Start heating');
+
+    expect(occupied(oneHeats)).toEqual(['Idle: 1', 'Heating: 1']);
+    expect(enabledNames(oneHeats)).toEqual(['Stop heating']);
+    expect(() => fire(oneHeats, idOf(net, 'Start heating'))).toThrow('cannot fire');
+
+    const seen = new Set<string>();
+    const queue = [start];
+    let most = 0;
+    while (queue.length > 0) {
+      const run = queue.shift()!;
+      const key = JSON.stringify(tokensByPlace(run));
+      if (seen.has(key)) continue;
+      seen.add(key);
+      most = Math.max(most, tokensByPlace(run)[idOf(net, 'Heating')]);
+      canFireNow(run).forEach(transition => queue.push(fire(run, transition.id)));
+    }
+    expect(seen.size).toBe(2);
+    expect(most).toBe(1);
   });
 });

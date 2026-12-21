@@ -2,21 +2,27 @@ import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import metamodelData from '../../examples/data/smart-warehouse-metamodel.json';
 import modelData from '../../examples/data/smart-warehouse-model.json';
+import homeMetamodelData from '../../examples/data/smart-home-metamodel.json';
+import homeModelData from '../../examples/data/smart-home-model.json';
 import { Metamodel, Model } from '../../models/types';
 import BehaviourRunPanel from '../../components/diagram/BehaviourRunPanel';
 import { useBehaviourClickThrough } from '../../components/diagram/shared/hooks/useBehaviourClickThrough';
 
 const metamodel = metamodelData as unknown as Metamodel;
 const model = modelData as unknown as Model;
+const homeMetamodel = homeMetamodelData as unknown as Metamodel;
+const homeModel = homeModelData as unknown as Model;
 const named = (name: string, target: Model = model) => target.elements.find(element => element.style.name === name)!;
 /** The states and transitions of a state machine, or the places and transitions of a Petri net. */
-const partsOf = (name: string) => {
-  const references = named(name).references;
+const partsOf = (name: string, target: Model = model) => {
+  const references = named(name, target).references;
   return [references.states, references.transitions, references.places].flatMap(ids => (Array.isArray(ids) ? ids : [])) as string[];
 };
 
-const Harness: React.FC<{ target?: Model; shown: string[]; onClose?: () => void }> = ({ target = model, shown, onClose = jest.fn() }) => {
-  const clickThrough = useBehaviourClickThrough(target, metamodel, shown);
+const Harness: React.FC<{ target?: Model; targetMetamodel?: Metamodel; shown: string[]; onClose?: () => void }> = ({
+  target = model, targetMetamodel = metamodel, shown, onClose = jest.fn(),
+}) => {
+  const clickThrough = useBehaviourClickThrough(target, targetMetamodel, shown);
   return <BehaviourRunPanel clickThrough={clickThrough} onClose={onClose} />;
 };
 
@@ -111,5 +117,48 @@ describe('BehaviourRunPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fire a random enabled transition' }));
     expect(steps()).toEqual(['Picked up: to_pickup → to_dropoff']);
     jest.restoreAllMocks();
+  });
+});
+
+describe('BehaviourRunPanel on the Smart Home starter', () => {
+  const renderHome = (behaviour: string) => render(
+    <Harness target={homeModel} targetMetamodel={homeMetamodel} shown={partsOf(behaviour, homeModel)} />
+  );
+  const homeTokens = (...names: string[]) => names.map(name => tokensOf(name, homeModel));
+  const enabledNames = () => screen.getAllByRole('button')
+    .map(button => button.textContent || '')
+    .filter(text => text.includes('→'));
+
+  it('runs Plug logic with one token for each of the three smart plugs', () => {
+    renderHome('Plug logic');
+
+    expect(screen.getByText('Plug logic (state machine)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tokens per owner start')).toHaveValue(3);
+    expect(homeTokens('Off', 'On')).toEqual(['Off: 3', 'On: 0']);
+    expect(enabledNames()).toEqual(['Motion seen [MotionDetected]Off → On']);
+
+    fireEvent.click(fireButton('Motion seen'));
+    fireEvent.click(fireButton('Motion seen'));
+    expect(homeTokens('Off', 'On')).toEqual(['Off: 1', 'On: 2']);
+    fireEvent.click(fireButton('No motion'));
+    expect(steps()).toEqual(['Motion seen: Off → On', 'Motion seen: Off → On', 'No motion: On → Off']);
+    expect(homeTokens('Off', 'On')).toEqual(['Off: 2', 'On: 1']);
+  });
+
+  it('runs Heating budget with the two thermostats, and never lets both heat at the same time', () => {
+    renderHome('Heating budget');
+
+    expect(screen.getByText('Heating budget (Petri net)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tokens per owner start')).toHaveValue(2);
+    expect(homeTokens('Idle', 'Heating', 'Power free')).toEqual(['Idle: 2', 'Heating: 0', 'Power free: 1']);
+    expect(enabledNames()).toEqual(['Start heating [TooCold]Idle, Power free → Heating']);
+
+    fireEvent.click(fireButton('Start heating'));
+    expect(homeTokens('Idle', 'Heating', 'Power free')).toEqual(['Idle: 1', 'Heating: 1', 'Power free: 0']);
+    expect(enabledNames()).toEqual(['Stop heating [WarmEnough]Heating → Idle, Power free']);
+
+    fireEvent.click(fireButton('Stop heating'));
+    expect(homeTokens('Idle', 'Heating', 'Power free')).toEqual(['Idle: 2', 'Heating: 0', 'Power free: 1']);
+    expect(steps()).toEqual(['Start heating: Idle, Power free → Heating', 'Stop heating: Heating → Idle, Power free']);
   });
 });

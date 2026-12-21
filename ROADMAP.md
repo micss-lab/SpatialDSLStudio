@@ -65,6 +65,11 @@ and a runnable simulation, from one web tool.
 - Placement is part of the language. Each metaclass has a Placement setting
   (None, 2D or 3D). A placed element keeps one placement apart from the diagram
   layout, and a floor-plan view draws it at that placement.
+- Behaviour for any language. A metamodel imports the built-in Behaviour
+  library, extends its state machine and Petri net classes, and names its own
+  guard and action words. Studio checks each behaviour for deadlocks, runs it
+  step by step, and gives it to code generation. The Smart Warehouse and Smart
+  Home examples use the library.
 
 ### Project workspaces and MDE lifecycle
 
@@ -142,7 +147,8 @@ and a runnable simulation, from one web tool.
 | `.odesign` advanced features | Reused mappings, style customizations, Java services, and complex Sirius expressions remain common in real specs. | Conditional styles, common filters, and additional layers now round-trip; remaining constructs are reported, never silently imported. |
 | Higher-fidelity Ecore/XMI | Opposites, containment nuances, multi-resource sessions, and sidecar representation resources widen interoperability. | |
 | Branching and merge | Workspace branches retain a named base and head. Three-way previews show conflicts and dependency gaps. Users choose a version for each conflict, and the reviewed merge advances the target branch. | Conflicts resolve per artifact; merging edits inside one artifact remains open. |
-| Cross-project artifact reuse | Every artifact belongs to exactly one project, so a shared library metamodel must be copied rather than referenced. | Deliberate: the one-project invariant is what makes scoping and restore predictable. |
+| Cross-project artifact reuse | Every artifact belongs to exactly one project, so a user's own library metamodel must be copied rather than referenced. | Deliberate: the one-project invariant is what makes scoping and restore predictable. Built-in libraries, such as Behaviour v1, are imported by reference (PR #107). |
+| Behaviour library in older data and runtimes | Checkpoints and JSON exports from before PR #110 keep the old warehouse behaviour classes. The Smart Home behaviours have no runtime: Studio checks them and runs them step by step only. Visual Components does not run the generated JADE behaviour classes yet. | Stored Smart Warehouse projects moved onto the library in PR #110. For Visual Components, see the next table. |
 
 ### Spatial simulation
 
@@ -311,6 +317,14 @@ December 9, 2026):
 37. **Isaac Sim check of the above.** Run the current `main` on a cloud GPU:
     walkway rules, textures, the articulation mode (which left the robots
     still in the first run), and the behaviour steps in the run log.
+38. **Behaviour library for any language, completed December 21, 2026.** A
+    step-by-step run of a state machine or Petri net in Studio (PR #105), the
+    robot behaviours as Java for Visual Components and JADE (PR #106), a
+    built-in Behaviour library that a metamodel imports (PRs #107 and #109),
+    Visual Components settings from the model (PR #108), behaviour checks and
+    code that read any language through the library, with the warehouse moved
+    onto it (PRs #110 and #111), and behaviours in the Smart Home example with
+    a guide for testers (PR #112).
 
 ## Phase plans
 
