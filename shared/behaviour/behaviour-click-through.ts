@@ -9,7 +9,6 @@ import { BehaviourNet, NetTransition } from './behaviour-net';
 
 export interface FiredTransition {
   transition: string;
-  /** The places that the transition takes tokens from and puts tokens in. */
   from: string[];
   to: string[];
 }
@@ -35,13 +34,17 @@ export function canFireNow(run: ClickThrough): NetTransition[] {
   return run.net.transitions.filter(transition => enabled.has(transition.id));
 }
 
+/** The places that a transition takes tokens from and puts tokens in. */
+export function transitionPlaces(net: BehaviourNet, transitionId: string): { from: string[]; to: string[] } {
+  return {
+    from: net.arcs.filter(arc => arc.to === transitionId).map(arc => arc.from),
+    to: net.arcs.filter(arc => arc.from === transitionId).map(arc => arc.to),
+  };
+}
+
 export function fire(run: ClickThrough, transitionId: string): ClickThrough {
   const next = fireTransition(run.net, currentMarking(run), transitionId);
-  const fired: FiredTransition = {
-    transition: transitionId,
-    from: run.net.arcs.filter(arc => arc.to === transitionId).map(arc => arc.from),
-    to: run.net.arcs.filter(arc => arc.from === transitionId).map(arc => arc.to),
-  };
+  const fired: FiredTransition = { transition: transitionId, ...transitionPlaces(run.net, transitionId) };
   return { ...run, markings: [...run.markings, next], fired: [...run.fired, fired] };
 }
 

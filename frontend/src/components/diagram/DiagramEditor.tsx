@@ -25,7 +25,9 @@ import DiagramPalette, { DiagramPaletteDragItem } from '../palette/DiagramPalett
 import DiagramElementProperties from './DiagramElementProperties';
 import RuleVisualizationPanel from './RuleVisualizationPanel';
 import ViewValidationPanel from './ViewValidationPanel';
+import BehaviourRunPanel from './BehaviourRunPanel';
 import { useViewValidation } from './shared/hooks/useViewValidation';
+import { useBehaviourClickThrough } from './shared/hooks/useBehaviourClickThrough';
 import { useDiagramData, useElementSelection } from './shared/hooks';
 import { 
   formatLabel,
@@ -77,6 +79,7 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
   const [showReferenceDialog, setShowReferenceDialog] = useState(false);
   const [pendingEdgeData, setPendingEdgeData] = useState<{sourceId: string, targetId: string} | null>(null);
   const [highlightedElements, setHighlightedElements] = useState<string[]>([]);
+  const [behaviourRunOpen, setBehaviourRunOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<ToolDefinition | null>(null);
   const [reconnectEdge, setReconnectEdge] = useState<DiagramElement | null>(null);
   const [toolFeedback, setToolFeedback] = useState<{
@@ -190,7 +193,7 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
       window.removeEventListener('resize', updateSize);
       clearTimeout(timerId);
     };
-  }, []);
+  }, [behaviourRunOpen]);
 
   // Save changes when diagram or elements change
   const saveChanges = () => {
@@ -225,6 +228,14 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
   const getLinkedModelElementId = useCallback((element: DiagramElement): string => {
     return element.style?.linkedModelElementId || element.style?.modelElementRefId || element.id;
   }, []);
+
+  const shownModelElementIds = useMemo(() => (diagram?.elements || [])
+    .filter(element => element.type === 'node')
+    .map(getLinkedModelElementId), [diagram, getLinkedModelElementId]);
+  const clickThrough = useBehaviourClickThrough(model, metamodel, shownModelElementIds);
+  const showsBehaviour = clickThrough.behaviours.length > 0;
+  const runActive = behaviourRunOpen && showsBehaviour;
+  const enabledTransitionIds = new Set(runActive ? clickThrough.enabled.map(transition => transition.id) : []);
 
   const getPinBoundaryAttachment = useCallback((element: DiagramElement, x: number, y: number) => {
     if (!diagram) return null;
@@ -529,6 +540,9 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
         setIsDrawingEdge(false);
         setEdgeStartElement(null);
       }
+    } else if (enabledTransitionIds.has(getLinkedModelElementId(element))) {
+      if (e) e.cancelBubble = true;
+      clickThrough.fire(getLinkedModelElementId(element));
     } else {
       // Regular selection
       setSelectedElement(element);
@@ -1379,7 +1393,9 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
   // Render a node element
   const renderNode = (element: DiagramElement) => {
     const isSelected = selectedElement?.id === element.id;
-    const isHighlighted = highlightedElements.includes(element.id);
+    const linkedModelElementId = getLinkedModelElementId(element);
+    const isHighlighted = highlightedElements.includes(element.id) || enabledTransitionIds.has(linkedModelElementId);
+    const tokens = runActive ? clickThrough.tokensByPlace[linkedModelElementId] : undefined;
     const isContainer = Boolean(element.containerMappingId);
     const validationSeverity = diagram
       ? viewValidationService.getElementSeverity(diagram, element, validationIssues)
@@ -1487,6 +1503,29 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
               align="center"
               text="!"
               fontSize={13}
+              fontStyle="bold"
+              fill="white"
+            />
+          </Group>
+        )}
+
+        {tokens !== undefined && (
+          <Group name={`behaviour-tokens-${element.id}`} listening={false}>
+            <Circle
+              x={11}
+              y={11}
+              radius={11}
+              fill={tokens > 0 ? '#2e7d32' : '#9e9e9e'}
+              stroke="white"
+              strokeWidth={1.5}
+            />
+            <Text
+              x={0}
+              y={5}
+              width={22}
+              align="center"
+              text={String(tokens)}
+              fontSize={12}
               fontStyle="bold"
               fill="white"
             />
@@ -1740,6 +1779,9 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
           onZoomOut={handleZoomOut}
           onResetZoom={handleResetZoom}
           onCenterView={centerViewOnElements}
+          behaviourRun={showsBehaviour
+            ? { open: behaviourRunOpen, onToggle: () => setBehaviourRunOpen(open => !open) }
+            : undefined}
         />
 
         {toolFeedback && (
@@ -1815,6 +1857,10 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
           }}
         />
       </Box>
+
+      {runActive && (
+        <BehaviourRunPanel clickThrough={clickThrough} onClose={() => setBehaviourRunOpen(false)} />
+      )}
       
       {/* Properties Panel */}
       <Drawer
