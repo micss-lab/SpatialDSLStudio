@@ -18,7 +18,12 @@ interface ClassNodeProps {
   isAttributeHighlighted: (className: string, attrName: string) => boolean;
   onClassClick: (metaClass: MetaClass) => void;
   onClassDrag: (metaClass: MetaClass, pos: { x: number; y: number }) => void;
+  /** Set for a read-only library class, for example "Behaviour v1". */
+  libraryLabel?: string;
 }
+
+export const LIBRARY_COLOR = '#7b1fa2';
+const LIBRARY_HEADER_FILL = '#f3e5f5';
 
 /**
  * Renders a single metaclass node with its attributes
@@ -31,7 +36,8 @@ export const ClassNode: React.FC<ClassNodeProps> = ({
   isDraggingBendPoint,
   isAttributeHighlighted,
   onClassClick,
-  onClassDrag
+  onClassDrag,
+  libraryLabel
 }) => {
   const width = CLASS_WIDTH;
   const headerHeight = CLASS_HEADER_HEIGHT;
@@ -42,13 +48,15 @@ export const ClassNode: React.FC<ClassNodeProps> = ({
   
   // Use the stored class position
   const classPosition = metaClass.position || { x: 0, y: 0 };
+  const isLibraryClass = Boolean(libraryLabel);
+  const borderColor = isSelected ? "blue" : isHighlighted ? "green" : isLibraryClass ? LIBRARY_COLOR : "black";
   
   return (
     <Group
       key={metaClass.id}
       x={classPosition.x}
       y={classPosition.y}
-      draggable={!isDraggingBendPoint}
+      draggable={!isDraggingBendPoint && !isLibraryClass}
       onClick={() => onClassClick(metaClass)}
       onDragEnd={(e) => {
         // Only handle drag if not dragging bend points
@@ -63,13 +71,26 @@ export const ClassNode: React.FC<ClassNodeProps> = ({
         }
       }}
     >
+      {libraryLabel && (
+        <Group y={-18}>
+          <Rect
+            width={Math.min(width, libraryLabel.length * 6.5 + 16)}
+            height={15}
+            fill={LIBRARY_COLOR}
+            cornerRadius={7}
+          />
+          <Text text={libraryLabel} x={8} y={2} fontSize={11} fill="white" />
+        </Group>
+      )}
+
       {/* Class box */}
       <Rect
         width={width}
         height={totalHeight}
         fill="white"
-        stroke={isSelected ? "blue" : isHighlighted ? "green" : "black"}
-        strokeWidth={isSelected ? 2 : isHighlighted ? 2 : 1}
+        stroke={borderColor}
+        strokeWidth={isSelected || isHighlighted || isLibraryClass ? 2 : 1}
+        dash={isLibraryClass && !isSelected ? [6, 3] : undefined}
         cornerRadius={4}
       />
       
@@ -77,8 +98,8 @@ export const ClassNode: React.FC<ClassNodeProps> = ({
       <Rect
         width={width}
         height={headerHeight}
-        fill={isSelected ? "#d4e6f7" : isHighlighted ? highlightColor : "#e5e5e5"}
-        stroke={isSelected ? "blue" : isHighlighted ? "green" : "black"}
+        fill={isSelected ? "#d4e6f7" : isHighlighted ? highlightColor : isLibraryClass ? LIBRARY_HEADER_FILL : "#e5e5e5"}
+        stroke={borderColor}
         strokeWidth={1}
         cornerRadius={[4, 4, 0, 0]}
       />
@@ -97,7 +118,7 @@ export const ClassNode: React.FC<ClassNodeProps> = ({
       {metaClass.attributes.length > 0 && (
         <Line
           points={[0, headerHeight, width, headerHeight]}
-          stroke="black"
+          stroke={borderColor}
           strokeWidth={1}
         />
       )}

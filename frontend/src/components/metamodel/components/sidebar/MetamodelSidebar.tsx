@@ -11,7 +11,6 @@ import {
   FormControl,
   InputLabel,
   Select,
-  MenuItem,
   Chip,
   List,
   ListItem,
@@ -27,6 +26,8 @@ import ConstraintTypeSelector from '../../ConstraintTypeSelector';
 import MetaClassNotationEditor from '../../MetaClassNotationEditor';
 import MetaClassPlacementEditor from '../../MetaClassPlacementEditor';
 import SpatialRulesEditor from '../../SpatialRulesEditor';
+import MetamodelImportsPanel from '../../MetamodelImportsPanel';
+import { LibraryChip, classLibraryLabel, classMenuItems } from '../../libraryClassOptions';
 import { metamodelService } from '../../../../services/metamodel';
 import { MetaClass, Metamodel } from '../../../../models/types';
 
@@ -89,6 +90,8 @@ interface MetamodelSidebarProps {
   onAddReferenceAttribute: () => void;
   isConstraintHighlighted: (className: string, constraintName: string) => boolean;
   getHighlightColor: () => string;
+  expandedLibraries: Record<string, boolean>;
+  onToggleLibrary: (library: string) => void;
 }
 
 export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
@@ -111,8 +114,15 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
   onDeleteReference,
   onAddReferenceAttribute,
   isConstraintHighlighted,
-  getHighlightColor
+  getHighlightColor,
+  expandedLibraries,
+  onToggleLibrary
 }) => {
+  const selectedClassLibrary = classLibraryLabel(selectedClass);
+  const selectedReferenceLibrary = classLibraryLabel(selectedReference?.sourceClass);
+  const referenceReadOnly = readOnly || Boolean(selectedReferenceLibrary);
+  const classNameOf = (classId: string) => metamodel.classes.find((cls: MetaClass) => cls.id === classId)?.name || classId;
+
   const formatAttributeType = (type: any): string => {
     if (typeof type === 'object' && type?.enumId) {
       return metamodel.enums?.find(metaEnum => metaEnum.id === type.enumId)?.name || 'enum';
@@ -169,16 +179,68 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
         <Tabs 
           value={tabValue} 
           onChange={onChangeTab}
-          variant="fullWidth"
+          variant="scrollable"
+          scrollButtons="auto"
         >
           <Tab label="Properties" id="metamodel-tab-0" aria-controls="metamodel-tabpanel-0" />
           <Tab label="Constraints" id="metamodel-tab-1" aria-controls="metamodel-tabpanel-1" />
           <Tab label="Fallback" id="metamodel-tab-2" aria-controls="metamodel-tabpanel-2" />
+          <Tab label="Imports" id="metamodel-tab-3" aria-controls="metamodel-tabpanel-3" />
         </Tabs>
       </Box>
       
       <TabPanel value={tabValue} index={0}>
-        {selectedClass ? (
+        {selectedClass && selectedClassLibrary ? (
+          <Box sx={{ p: 2 }}>
+            <Typography variant="h6">{selectedClass.name}</Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, my: 1 }}>
+              <LibraryChip label={selectedClassLibrary} />
+              <Typography variant="body2" color="text.secondary">
+                {selectedClass.abstract ? 'Abstract library class' : 'Library class'}, read-only
+              </Typography>
+            </Box>
+            {selectedClass.description && (
+              <Typography variant="body2" sx={{ mb: 1 }}>{selectedClass.description}</Typography>
+            )}
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              Extend this class or refer to it from your own classes. Studio does not change library classes.
+            </Typography>
+            {(selectedClass.superTypes || []).length > 0 && (
+              <Typography variant="body2" sx={{ mb: 1 }}>
+                Extends {(selectedClass.superTypes || []).map(classNameOf).join(', ')}
+              </Typography>
+            )}
+            <Divider sx={{ my: 1 }} />
+            <Typography variant="subtitle1">Attributes</Typography>
+            <List dense>
+              {selectedClass.attributes.length === 0 && (
+                <ListItem><ListItemText secondary="No attributes" /></ListItem>
+              )}
+              {selectedClass.attributes.map((attr: any) => (
+                <ListItem key={attr.id}>
+                  <ListItemText
+                    primary={attr.name}
+                    secondary={`${formatAttributeType(attr.type)}${attr.required ? ' (required)' : ''}`}
+                  />
+                </ListItem>
+              ))}
+            </List>
+            <Typography variant="subtitle1">References</Typography>
+            <List dense>
+              {selectedClass.references.length === 0 && (
+                <ListItem><ListItemText secondary="No references" /></ListItem>
+              )}
+              {selectedClass.references.map((reference: any) => (
+                <ListItem key={reference.id}>
+                  <ListItemText
+                    primary={reference.name}
+                    secondary={`${reference.containment ? 'contains' : 'refers to'} ${classNameOf(reference.target)}`}
+                  />
+                </ListItem>
+              ))}
+            </List>
+          </Box>
+        ) : selectedClass ? (
           <Box sx={{ p: 2 }}>
             <Typography variant="h6">{selectedClass.name}</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
@@ -239,8 +301,10 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
             <Box sx={{ mb: 2 }}>
               <Typography variant="subtitle1" sx={{ mb: 1 }}>Inheritance</Typography>
               <FormControl fullWidth size="small">
-                <InputLabel>Supertypes</InputLabel>
+                <InputLabel id="class-supertypes-label">Supertypes</InputLabel>
                 <Select
+                  labelId="class-supertypes-label"
+                  label="Supertypes"
                   multiple
                   value={selectedClass.superTypes || []}
                   onChange={(e) => {
@@ -290,20 +354,15 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                       {(selected as string[]).map((value: string) => {
                         const supertype = metamodel?.classes.find((cls: MetaClass) => cls.id === value);
+                        const library = classLibraryLabel(supertype);
                         return (
-                          <Chip key={value} label={supertype?.name || value} size="small" />
+                          <Chip key={value} label={library ? `${supertype?.name} (${library})` : supertype?.name || value} size="small" />
                         );
                       })}
                     </Box>
                   )}
                 >
-                  {metamodel?.classes
-                    .filter((cls: MetaClass) => cls.id !== selectedClass.id) // Can't inherit from self
-                    .map((cls: MetaClass) => (
-                      <MenuItem key={cls.id} value={cls.id}>
-                        {cls.name} {cls.abstract ? '(abstract)' : ''}
-                      </MenuItem>
-                    ))}
+                  {classMenuItems(metamodel.classes.filter((cls: MetaClass) => cls.id !== selectedClass.id))}
                 </Select>
               </FormControl>
               
@@ -439,7 +498,7 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
             <Button
               variant="outlined"
               color="error"
-              disabled={readOnly}
+              disabled={readOnly || Boolean(classLibraryLabel(selectedInheritance.childClass))}
               onClick={() => {
                 if (metamodel && selectedInheritance) {
                   // Remove the inheritance relationship
@@ -472,6 +531,12 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
         ) : selectedReference ? (
           <Box sx={{ p: 2 }}>
             <Typography variant="h6">{selectedReference.reference.name}</Typography>
+            {selectedReferenceLibrary && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, my: 1 }}>
+                <LibraryChip label={selectedReferenceLibrary} />
+                <Typography variant="body2" color="text.secondary">Library reference, read-only</Typography>
+              </Box>
+            )}
             <Divider sx={{ my: 1 }} />
 
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mb: 2 }}>
@@ -479,7 +544,7 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
                 label="Name"
                 size="small"
                 value={selectedReference.reference.name}
-                disabled={readOnly}
+                disabled={referenceReadOnly}
                 onChange={(event) => updateSelectedReference({ name: event.target.value })}
               />
 
@@ -490,18 +555,15 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
                 disabled
               />
 
-              <FormControl fullWidth size="small" disabled={readOnly}>
-                <InputLabel>Target</InputLabel>
+              <FormControl fullWidth size="small" disabled={referenceReadOnly}>
+                <InputLabel id="reference-target-label">Target</InputLabel>
                 <Select
                   label="Target"
+                  labelId="reference-target-label"
                   value={selectedReference.reference.target}
                   onChange={(event) => updateSelectedReference({ target: event.target.value })}
                 >
-                  {metamodel.classes.map((cls: MetaClass) => (
-                    <MenuItem key={cls.id} value={cls.id}>
-                      {cls.name}{cls.abstract ? ' (abstract)' : ''}
-                    </MenuItem>
-                  ))}
+                  {classMenuItems(metamodel.classes)}
                 </Select>
               </FormControl>
 
@@ -510,7 +572,7 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
                   label="Lower Bound"
                   size="small"
                   value={String(selectedReference.reference.cardinality?.lowerBound ?? 0)}
-                  disabled={readOnly}
+                  disabled={referenceReadOnly}
                   onChange={(event) => {
                     const lowerBound = Math.max(0, parseInt(event.target.value, 10) || 0);
                     updateSelectedReference({
@@ -525,7 +587,7 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
                   label="Upper Bound"
                   size="small"
                   value={String(selectedReference.reference.cardinality?.upperBound ?? 1)}
-                  disabled={readOnly}
+                  disabled={referenceReadOnly}
                   onChange={(event) => {
                     const rawValue = event.target.value.trim();
                     const upperBound = rawValue === '*' ? '*' : Math.max(0, parseInt(rawValue, 10) || 0);
@@ -543,7 +605,7 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
                 control={
                   <Checkbox
                     checked={Boolean(selectedReference.reference.containment)}
-                    disabled={readOnly}
+                    disabled={referenceReadOnly}
                     onChange={(_, checked) => updateSelectedReference({ containment: checked })}
                   />
                 }
@@ -553,7 +615,7 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
                 control={
                   <Checkbox
                     checked={selectedReference.reference.allowSelfReference !== false}
-                    disabled={readOnly}
+                    disabled={referenceReadOnly}
                     onChange={(_, checked) => updateSelectedReference({ allowSelfReference: checked })}
                   />
                 }
@@ -569,7 +631,7 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
                   size="small"
                   startIcon={<AddIcon />}
                   onClick={onAddReferenceAttribute}
-                  disabled={readOnly}
+                  disabled={referenceReadOnly}
                 >
                   Add Attribute
                 </Button>
@@ -581,7 +643,7 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
                     <ListItem
                       key={attr.id}
                       secondaryAction={
-                        !readOnly && (
+                        !referenceReadOnly && (
                           <IconButton edge="end" onClick={() => {
                             // Delete reference attribute
                             if (metamodel && selectedReference) {
@@ -638,7 +700,7 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
               onClick={onDeleteReference}
               sx={{ mt: 2 }}
               startIcon={<DeleteIcon />}
-              disabled={readOnly}
+              disabled={referenceReadOnly}
             >
               Delete Reference
             </Button>
@@ -661,7 +723,7 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
             highlightedConstraints={highlightedConstraints}
             isConstraintHighlighted={(constraintName: string) => isConstraintHighlighted(selectedClass.name, constraintName)}
             highlightColor={getHighlightColor()}
-            readOnly={readOnly}
+            readOnly={readOnly || Boolean(selectedClassLibrary)}
             onUpdateMetamodel={() => {
               // Reload the metamodel when constraints change
               const updatedMetamodel = metamodelService.getMetamodelById(metamodel.id);
@@ -697,10 +759,19 @@ export const MetamodelSidebar: React.FC<MetamodelSidebarProps> = ({
           metamodel={metamodel}
           selectedClass={selectedClass}
           selectedReference={selectedReference}
-          readOnly={readOnly}
+          readOnly={readOnly || Boolean(selectedClassLibrary) || Boolean(selectedReferenceLibrary)}
           onUpdateMetamodel={onUpdateMetamodel}
           onUpdateSelectedClass={onUpdateSelectedClass}
           onUpdateSelectedReference={onUpdateSelectedReference}
+        />
+      </TabPanel>
+      <TabPanel value={tabValue} index={3}>
+        <MetamodelImportsPanel
+          metamodel={metamodel}
+          readOnly={readOnly}
+          expandedLibraries={expandedLibraries}
+          onToggleLibrary={onToggleLibrary}
+          onUpdateMetamodel={onUpdateMetamodel}
         />
       </TabPanel>
     </Drawer>
