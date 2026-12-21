@@ -8,6 +8,7 @@ import { modelValidationEngine } from '../../services/pipeline/model-validation.
 import { testExecutionEngine } from '../../services/pipeline/test-execution.engine';
 import { transformationEngine } from '../../services/pipeline/transformation.engine';
 import { evaluateSpatialRules } from '../../../../shared/spatial-rules';
+import { withImports } from '../../../../shared/libraries';
 
 // Example files are read at run time rather than imported: the backend build
 // compiles src/ (tests included) in an image without frontend/ or examples/.
@@ -218,7 +219,7 @@ describe('headless pipeline engines', () => {
   });
 
   it('validates and generates the Smart Home example with room names and elevations', async () => {
-    const homeMetamodel = readRepoJson('frontend/src/examples/data/smart-home-metamodel.json') as Metamodel;
+    const homeMetamodel = withImports(readRepoJson('frontend/src/examples/data/smart-home-metamodel.json') as Metamodel);
     const homeModel = readRepoJson('frontend/src/examples/data/smart-home-model.json') as Model;
     const homeProject = readRepoJson('examples/codegen-projects/smart-home-device-configuration-project.json') as {
       templates: Parameters<typeof codeGenerationEngine.generate>[2];
@@ -232,7 +233,7 @@ describe('headless pipeline engines', () => {
     );
     const output = JSON.parse(file.content);
     expect(file.filename).toBe('device-configuration.json');
-    expect(output.devices).toHaveLength(13);
+    expect(output.devices).toHaveLength(14);
     output.devices.forEach((device: any) => {
       const element = homeModel.elements.find(candidate => candidate.style.deviceId === device.deviceId)!;
       expect(device.z).toBeCloseTo(element.placement!.position!.z / 1000, 9);
