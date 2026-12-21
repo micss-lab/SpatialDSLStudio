@@ -182,6 +182,10 @@ The two starter behaviours show no issues. For example, if two robots each
 take one of two chargers and then wait for the other charger, validation
 reports a deadlock.
 
+To follow a behaviour yourself, open its view and click **Run behaviour**. You
+fire one transition at a time and see the tokens on each state or place. See
+[Run a behaviour step by step](diagrams.md#run-a-behaviour-step-by-step).
+
 Behaviours have no 3D position. The 3D view and the generated scene leave
 them out. The generated `warehouse_layout.json` holds each robot's behaviour,
 translated into a Petri net with the model element IDs, and the robot brain

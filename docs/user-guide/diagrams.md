@@ -208,6 +208,32 @@ Pin behavior:
 - the pin remains attached when the owner moves
 - invalid owner/pin combinations and disallowed sides are rejected
 
+### Run a behaviour step by step
+
+A view that shows the states and transitions of a state machine, or the places
+and transitions of a Petri net, has a **Run behaviour** button in the toolbar.
+It opens a panel beside the diagram. You fire one transition at a time, with no
+simulator. Each robot that uses the behaviour is one token.
+
+- If the view shows parts of more than one behaviour, select the behaviour in
+  the panel.
+- **Tokens per owner start** sets how many tokens start in the initial state or
+  place. The default is the number of mobile robots that use the behaviour, at
+  least 1. A change starts the run again.
+- Each state or place shows its token count in a badge on the diagram.
+- The transitions that can fire now are highlighted on the diagram and listed
+  in the panel with their guard. Click one, on the diagram or in the panel, to
+  fire it. A click on any other element selects it.
+- Every guard counts as true, as in the validation checks. So a transition
+  that only its guard would stop can fire, and the panel shows its guard.
+- The panel lists the steps fired so far. Use **Back one step**, **Reset**, or
+  **Fire a random enabled transition**.
+- If no transition can fire, the panel says that the behaviour is in a
+  deadlock.
+
+The run uses the same firing rule as the checks before a run and the robot
+brain. It does not change the model.
+
 ### Navigation tools
 
 2D toolbar provides:
