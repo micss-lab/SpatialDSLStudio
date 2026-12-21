@@ -213,12 +213,13 @@ Pin behavior:
 A view that shows the states and transitions of a state machine, or the places
 and transitions of a Petri net, has a **Run behaviour** button in the toolbar.
 It opens a panel beside the diagram. You fire one transition at a time, with no
-simulator. Each robot that uses the behaviour is one token.
+simulator. Each owner that uses the behaviour is one token, for example a
+mobile robot or a smart plug. See [Behaviour Models](behaviour-models.md).
 
 - If the view shows parts of more than one behaviour, select the behaviour in
   the panel.
 - **Tokens per owner start** sets how many tokens start in the initial state or
-  place. The default is the number of mobile robots that use the behaviour, at
+  place. The default is the number of owners that use the behaviour, at
   least 1. A change starts the run again.
 - Each state or place shows its token count in a badge on the diagram.
 - The transitions that can fire now are highlighted on the diagram and listed

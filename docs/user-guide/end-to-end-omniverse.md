@@ -96,8 +96,9 @@ for every field.
 
 The starter models what each robot does in two ways. Open the `Robot
 Behaviour` viewpoint to see them. The behaviour classes come from the built-in
-Behaviour library (see [Library metamodels](metamodels.md#library-metamodels)),
-and `MobileRobot` extends its `BehaviourOwner`.
+Behaviour library (see [Library metamodels](metamodels.md#library-metamodels)
+and [Behaviour Models](behaviour-models.md)), and `MobileRobot` extends its
+`BehaviourOwner`.
 
 - **State machine.** One robot is in one state at a time. `Default robot cycle`
   is the cycle that the robot brain runs: `to_pickup`, `to_dropoff`,

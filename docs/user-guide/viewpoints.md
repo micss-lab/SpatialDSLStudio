@@ -276,7 +276,7 @@ view does not draw them.
 
 The UML Activity example includes a `UML Activity` viewpoint with an executable `Activity Diagram` representation, containment-driven activity containers, semantic input/output pins, object flows, and an editable `Activity Node Inventory` table. Its notation draws decision and merge nodes as diamonds, fork and join nodes as thin vertical bars (a black rectangle with a 10 x 100 default size), action names inside the action, and only guard labels on flows. The bundled views are laid out left to right without edge crossings.
 
-The Smart Home example includes a `Home Layout` viewpoint with a `Floor Plan` diagram (rooms, devices, and dashed links to the hub; **Positions** is **Floor plan**), a `Device Placement 3D` diagram in which rooms are grounded floor slabs and devices have adjustable mounting heights, and an editable `Device Inventory` table.
+The Smart Home example includes a `Home Layout` viewpoint with a `Floor Plan` diagram (rooms, devices, and dashed links to the hub; **Positions** is **Floor plan**), a `Device Placement 3D` diagram in which rooms are grounded floor slabs and devices have adjustable mounting heights, and an editable `Device Inventory` table. Its `State Machine` and `Petri Net` diagrams show the behaviours of the devices, in the views `Plug Logic` and `Heating Budget`. See [Behaviour Models](behaviour-models.md).
 
 New projects can start from any of these examples: the project dialog offers "Include Smart Warehouse starter", "Include Smart Home starter", and "Include UML Activity starter".
 

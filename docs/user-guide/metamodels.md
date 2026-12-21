@@ -224,6 +224,8 @@ Studio has one library now: **Behaviour** version 1 (`spatialdsl.behaviour`). It
 - `State` and `Transition` for a state machine.
 - `Place`, `NetTransition` and `Arc` for a Petri net.
 
+See [Behaviour Models](behaviour-models.md) for how to give a language behaviours, the checks, and a walkthrough of the Smart Home starter.
+
 ## Import a library
 
 This example gives a `Lamp` class a state machine.
