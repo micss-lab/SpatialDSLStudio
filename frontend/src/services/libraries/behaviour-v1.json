@@ -1,0 +1,553 @@
+{
+  "library": "spatialdsl.behaviour",
+  "version": 1,
+  "name": "Behaviour",
+  "uri": "http://www.modeling-tool.com/libraries/behaviour/1",
+  "prefix": "behaviour",
+  "classes": [
+    {
+      "id": "b0000000-0000-4000-8000-000000000001",
+      "name": "BehaviourOwner",
+      "description": "An element that follows a behaviour, for example a robot. Extend this class to give a class of your language a behaviour.",
+      "eClass": "EClass",
+      "abstract": true,
+      "superTypes": [],
+      "attributes": [],
+      "references": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000101",
+          "name": "behaviour",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000002",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        }
+      ]
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000002",
+      "name": "Behaviour",
+      "description": "A state machine or a Petri net. A behaviour owner without its own behaviour follows the default behaviour.",
+      "eClass": "EClass",
+      "abstract": true,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000201",
+          "name": "name",
+          "eClass": "EAttribute",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000202",
+          "name": "Default",
+          "eClass": "EAttribute",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [],
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000003",
+      "name": "StateMachine",
+      "description": "A behaviour made of states and transitions. The owner is in one state at a time.",
+      "eClass": "EClass",
+      "abstract": false,
+      "superTypes": [
+        "b0000000-0000-4000-8000-000000000002"
+      ],
+      "attributes": [],
+      "references": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000301",
+          "name": "states",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000004",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000302",
+          "name": "transitions",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000005",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        }
+      ],
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000004",
+      "name": "State",
+      "description": "A state of a state machine. The owner starts in the initial state.",
+      "eClass": "EClass",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000401",
+          "name": "name",
+          "eClass": "EAttribute",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000402",
+          "name": "Initial",
+          "eClass": "EAttribute",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [],
+      "concreteSyntax": {
+        "two_d": {
+          "shape": "rounded-rectangle",
+          "fillColor": "#e3f2fd",
+          "strokeColor": "#1565c0",
+          "strokeWidth": 2,
+          "labelPosition": "inside",
+          "fontColor": "#0d47a1",
+          "defaultSize": {
+            "width": 130,
+            "height": 50
+          }
+        },
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000005",
+      "name": "Transition",
+      "description": "A move from a source state to a target state. It fires when its guard is true, and then the owner does its actions.",
+      "eClass": "EClass",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000501",
+          "name": "name",
+          "eClass": "EAttribute",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000502",
+          "name": "Guard",
+          "eClass": "EAttribute",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "many": false
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000503",
+          "name": "Action",
+          "eClass": "EAttribute",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000504",
+          "name": "source",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000004",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 1,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": [],
+          "concreteSyntax": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "none",
+            "labelFormat": ""
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000505",
+          "name": "target",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000004",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 1,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": [],
+          "concreteSyntax": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "filled",
+            "labelFormat": ""
+          }
+        }
+      ],
+      "concreteSyntax": {
+        "two_d": {
+          "shape": "rectangle",
+          "fillColor": "#263238",
+          "strokeColor": "#263238",
+          "strokeWidth": 1,
+          "labelPosition": "below",
+          "labelFormat": "[{Guard}] {Action}",
+          "fontSize": 11,
+          "defaultSize": {
+            "width": 10,
+            "height": 40
+          }
+        },
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000006",
+      "name": "PetriNet",
+      "description": "A behaviour made of places, transitions and arcs. Each owner that follows the net is a token.",
+      "eClass": "EClass",
+      "abstract": false,
+      "superTypes": [
+        "b0000000-0000-4000-8000-000000000002"
+      ],
+      "attributes": [],
+      "references": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000601",
+          "name": "places",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000007",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000602",
+          "name": "transitions",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000008",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000603",
+          "name": "arcs",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000009",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "attributes": []
+        }
+      ],
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000007",
+      "name": "Place",
+      "description": "A place of a Petri net that holds tokens. The owner tokens start in the initial place.",
+      "eClass": "EClass",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000701",
+          "name": "name",
+          "eClass": "EAttribute",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000702",
+          "name": "Initial",
+          "eClass": "EAttribute",
+          "type": "boolean",
+          "defaultValue": false,
+          "required": false,
+          "many": false
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000703",
+          "name": "InitialTokens",
+          "eClass": "EAttribute",
+          "type": "number",
+          "defaultValue": 0,
+          "required": false,
+          "many": false
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000704",
+          "name": "Capacity",
+          "eClass": "EAttribute",
+          "type": "number",
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [],
+      "concreteSyntax": {
+        "two_d": {
+          "shape": "circle",
+          "fillColor": "#ffffff",
+          "strokeColor": "#2e7d32",
+          "strokeWidth": 2,
+          "labelPosition": "below",
+          "labelFormat": "{name} ({InitialTokens})",
+          "defaultSize": {
+            "width": 60,
+            "height": 60
+          }
+        },
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000008",
+      "name": "NetTransition",
+      "description": "A transition of a Petri net. It fires when its input places hold enough tokens and its guard is true.",
+      "eClass": "EClass",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000801",
+          "name": "name",
+          "eClass": "EAttribute",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000802",
+          "name": "Guard",
+          "eClass": "EAttribute",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "many": false
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000803",
+          "name": "Action",
+          "eClass": "EAttribute",
+          "type": "string",
+          "defaultValue": "",
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [],
+      "concreteSyntax": {
+        "two_d": {
+          "shape": "rectangle",
+          "fillColor": "#263238",
+          "strokeColor": "#263238",
+          "strokeWidth": 1,
+          "labelPosition": "below",
+          "labelFormat": "[{Guard}] {Action}",
+          "fontSize": 11,
+          "defaultSize": {
+            "width": 12,
+            "height": 50
+          }
+        },
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      }
+    },
+    {
+      "id": "b0000000-0000-4000-8000-000000000009",
+      "name": "Arc",
+      "description": "An arc from a place to a transition, or from a transition to a place. Weight is the number of tokens it moves.",
+      "eClass": "EClass",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000901",
+          "name": "name",
+          "eClass": "EAttribute",
+          "type": "string",
+          "defaultValue": "",
+          "required": true,
+          "many": false
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000902",
+          "name": "Weight",
+          "eClass": "EAttribute",
+          "type": "number",
+          "defaultValue": 1,
+          "required": false,
+          "many": false
+        }
+      ],
+      "references": [
+        {
+          "id": "b0000000-0000-4000-8000-000000000903",
+          "name": "fromPlace",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000007",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": [],
+          "concreteSyntax": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "none",
+            "labelFormat": ""
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000904",
+          "name": "toTransition",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000008",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": [],
+          "concreteSyntax": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "filled",
+            "labelFormat": ""
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000905",
+          "name": "fromTransition",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000008",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": [],
+          "concreteSyntax": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "none",
+            "labelFormat": ""
+          }
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000906",
+          "name": "toPlace",
+          "eClass": "EReference",
+          "target": "b0000000-0000-4000-8000-000000000007",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "attributes": [],
+          "concreteSyntax": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "arrowHead": "filled",
+            "labelFormat": ""
+          }
+        }
+      ],
+      "concreteSyntax": {
+        "two_d": {
+          "shape": "circle",
+          "fillColor": "#37474f",
+          "strokeColor": "#37474f",
+          "strokeWidth": 1,
+          "labelPosition": "below",
+          "labelFormat": "{Weight}",
+          "fontSize": 10,
+          "defaultSize": {
+            "width": 10,
+            "height": 10
+          }
+        },
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      }
+    }
+  ],
+  "enums": []
+}

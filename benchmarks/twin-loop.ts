@@ -13,6 +13,7 @@ import type { GeneratedFile } from '../backend/src/services/pipeline/code-genera
 import { codeGenerationEngine } from '../backend/src/services/pipeline/code-generation.engine';
 import { contentHash } from '../backend/src/services/lifecycle/canonical';
 import { migrateMetamodelPlacement, migrateModelPlacement } from '../shared/placement';
+import { withImports } from '../shared/libraries';
 import {
   GeneratedFileTrace, ObservationLog, TwinReport, analyzeRun, readObservationLog, renderReport, shortHash,
 } from './lib/twin';
@@ -221,8 +222,9 @@ async function readBundleInputs(args: {
   const exported = readJson<Metamodel>(args.metamodel);
   if (!exportedModel?.id || !Array.isArray(exportedModel.elements)) throw new Error('Choose a model JSON export from Studio for --model.');
   if (!exported?.id || !Array.isArray(exported.classes)) throw new Error('Choose a metamodel JSON export from Studio for --metamodel.');
-  // Exports from before the Placement setting get it, and their placements, as an import in Studio would.
-  const metamodel = migrateMetamodelPlacement(exported, { models: [exportedModel] });
+  // As an import in Studio would: exports from before the Placement setting get it and their
+  // placements, and an export gets the classes of the libraries that it imports.
+  const metamodel = withImports(migrateMetamodelPlacement(exported, { models: [exportedModel] }));
   const model = migrateModelPlacement(exportedModel, metamodel);
   if ((model.conformsTo || model.metamodelId) !== metamodel.id) {
     throw new Error(`Model "${model.name}" does not conform to metamodel "${metamodel.name}".`);

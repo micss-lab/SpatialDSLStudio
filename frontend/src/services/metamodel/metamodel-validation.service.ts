@@ -1,6 +1,7 @@
 import { Metamodel } from '../../models/types';
 import { metaMetamodelService } from '../metametamodel';
 import { validateConcreteSyntaxVerticalPlacement, validateMetaClassPlacement } from '../spatial';
+import { validateImports } from '../libraries';
 
 /** Checks the placement setting and the vertical-placement policy of every class. */
 export function validateMetaClassSettings(
@@ -25,6 +26,7 @@ export function validateMetaClassSettings(
  */
 export function validateMetamodel(metamodel: Metamodel): { valid: boolean; issues: string[] } {
   const issues: string[] = [];
+  issues.push(...validateImports(metamodel.imports));
   issues.push(...validateMetaClassSettings(metamodel));
   
   // Check if the conformsTo refers to a valid meta-metamodel package

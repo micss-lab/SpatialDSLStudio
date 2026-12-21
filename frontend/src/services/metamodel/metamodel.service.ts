@@ -16,6 +16,7 @@ import {
   validateMetaClassPlacement,
   validateSpatialRules,
 } from '../spatial';
+import { validateImports, withImports, withoutImports } from '../libraries';
 import { addMetaClass, updateMetaClass, deleteMetaClass } from './metaclass-crud.service';
 import { addMetaAttribute, updateMetaAttribute, deleteMetaAttribute } from './metaattribute-crud.service';
 import { 
@@ -178,7 +179,9 @@ class MetamodelService {
     if (!importedData.id || !importedData.name || !Array.isArray(importedData.classes)) {
       throw new Error('Invalid metamodel format');
     }
-    const metamodelData = migrateMetamodelPlacement(importedData, evidence);
+    const importErrors = validateImports(importedData.imports);
+    if (importErrors.length > 0) throw new Error(importErrors[0]);
+    const metamodelData = withImports(migrateMetamodelPlacement(importedData, evidence));
     const policyErrors = validateMetaClassSettings(metamodelData);
     if (policyErrors.length > 0) throw new Error(policyErrors[0]);
     if (metamodelData.spatialRules !== undefined) {
@@ -503,12 +506,13 @@ class MetamodelService {
   updateMetamodel(id: string, updatedMetamodel: Metamodel): Metamodel | undefined {
     const index = this.metamodels.findIndex(m => m.id === id);
     if (index === -1) return undefined;
-    const policyErrors = validateMetaClassSettings(updatedMetamodel);
+    const metamodel = withImports(updatedMetamodel);
+    const policyErrors = validateMetaClassSettings(metamodel);
     if (policyErrors.length > 0) throw new Error(policyErrors[0]);
     
-    this.metamodels[index] = updatedMetamodel;
+    this.metamodels[index] = metamodel;
     this.saveToStorage(id);
-    return updatedMetamodel;
+    return metamodel;
   }
 
   /**
@@ -520,8 +524,8 @@ class MetamodelService {
     const metamodel = this.getMetamodelById(metamodelId);
     if (!metamodel) return false;
     
-    // Create a blob and trigger download
-    const blob = new Blob([JSON.stringify(metamodel, null, 2)], { type: 'application/json' });
+    // The file holds the metamodel as Studio stores it: its own classes and its imports.
+    const blob = new Blob([JSON.stringify(withoutImports(metamodel), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

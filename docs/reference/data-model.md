@@ -123,8 +123,11 @@ Key fields:
 - `enums` (JSON)
 - `constraints` (JSON)
 - `spatialRules` (JSON, `SpatialRule[]`; see [Spatial Rules](../user-guide/spatial-rules.md))
+- `imports` (JSON, `MetamodelImport[]`: the built-in library metamodels it imports, each by `library` and `version`; see [Library metamodels](../user-guide/metamodels.md#library-metamodels))
 - `conformsToId` (EPackage FK)
 - `userId`
+
+The `classes` and `enums` columns hold only the metamodel's own classes and enums. The classes of an imported library are not stored: the server adds a copy of each, marked with `importedFrom`, when it reads the metamodel. A checkpoint keeps `imports`, and the artifact graph has no dependency on a library.
 
 Each metaclass JSON object can have `placement`: `none`, `2d` or `3d` (see [Placement](../user-guide/metamodels.md#placement)). A missing value means the class takes the setting of its supertypes, or none. Metaclass JSON can include concrete syntax metadata for class-level 2D/3D notation. Reference JSON can include edge notation metadata. This is fallback notation; role-specific or representation-specific notation belongs in a Viewpoint representation description.
 

@@ -10,6 +10,7 @@ import {
 import { apiClient, API_ENDPOINTS, fileStorageService } from './core';
 import { base64Encode } from './codegeneration/packaging/bytes';
 import { ExampleBundle, StarterUpload, exampleDataService } from './metamodel/exampleData.service';
+import { withoutImports } from './libraries';
 
 export interface SmartWarehouseImportSummary {
   metamodels: number;
@@ -89,7 +90,7 @@ class SmartWarehouseProjectImportService {
       for (const source of bundle.metamodels) {
         if (metamodelIds.has(source.id)) continue;
         await apiClient.post<Metamodel>(API_ENDPOINTS.METAMODELS, {
-          ...withClassModel(source, fileIds),
+          ...withoutImports(withClassModel(source, fileIds)),
           conformsTo: corePackage.id,
           ...(ePackageClassId ? { eClass: ePackageClassId } : {}),
         });

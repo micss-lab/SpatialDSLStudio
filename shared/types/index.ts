@@ -493,6 +493,17 @@ export interface MetamodelElement {
  */
 export type MetaClassPlacement = 'none' | '2d' | '3d';
 
+/** A built-in library metamodel, by name and version. */
+export interface LibraryRef {
+  library: string;
+  version: number;
+}
+
+/** A library metamodel that a metamodel imports. */
+export interface MetamodelImport extends LibraryRef {
+  settings?: Record<string, string>;
+}
+
 export interface MetaClass extends MetamodelElement {
   abstract: boolean;
   superTypes: string[];
@@ -502,6 +513,8 @@ export interface MetaClass extends MetamodelElement {
   constraints?: Constraint[];
   concreteSyntax?: ConcreteSyntax;
   placement?: MetaClassPlacement;
+  /** Set only on a copy of a library class that Studio adds when it loads a metamodel. */
+  importedFrom?: LibraryRef;
 }
 
 export interface MetaEnumLiteral {
@@ -512,6 +525,8 @@ export interface MetaEnumLiteral {
 
 export interface MetaEnum extends MetamodelElement {
   literals: MetaEnumLiteral[];
+  /** Set only on a copy of a library enum that Studio adds when it loads a metamodel. */
+  importedFrom?: LibraryRef;
 }
 
 export type MetaAttributeType = 'string' | 'number' | 'boolean' | 'date' | { enumId: string };
@@ -550,6 +565,19 @@ export interface Metamodel extends MetamodelElement {
   conformsTo: string;
   constraints?: Constraint[];
   spatialRules?: SpatialRule[];
+  imports?: MetamodelImport[];
+}
+
+/**
+ * A built-in, read-only and versioned metamodel that other metamodels import.
+ * Its class and enum IDs are unique across Studio.
+ */
+export interface LibraryMetamodel extends LibraryRef {
+  name: string;
+  uri: string;
+  prefix: string;
+  classes: MetaClass[];
+  enums: MetaEnum[];
 }
 
 export interface ConcreteSyntax2D {
@@ -1192,6 +1220,7 @@ export interface CreateMetamodelRequest {
   enums?: MetaEnum[];
   constraints?: Constraint[];
   spatialRules?: SpatialRule[];
+  imports?: MetamodelImport[];
 }
 
 export interface UpdateMetamodelRequest {
@@ -1203,6 +1232,7 @@ export interface UpdateMetamodelRequest {
   enums?: MetaEnum[];
   constraints?: Constraint[];
   spatialRules?: SpatialRule[];
+  imports?: MetamodelImport[];
 }
 
 export interface CreateModelRequest {
