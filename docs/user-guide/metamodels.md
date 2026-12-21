@@ -247,6 +247,8 @@ A library can declare settings. The Imports tab shows each declared setting as a
 
 Each one is a list of the enumerations of your metamodel. Add the enumeration first, then select it. Below the declared settings, you can add other settings as key and value pairs.
 
+Model validation reads the `Guard` and `Action` of each transition against these enumerations. A word that is not a literal of the enumeration is an error on the transition. If transitions use words of a kind whose setting is empty, validation accepts any word of that kind and shows one warning for the model.
+
 ### Remove an import
 
 Click **Remove import** in the Imports tab. Studio refuses to remove an import while it is in use, and it tells you why. An import is in use when one of these is true:
