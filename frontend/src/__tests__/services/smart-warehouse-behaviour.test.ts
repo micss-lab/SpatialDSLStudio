@@ -144,7 +144,7 @@ describe('Smart Warehouse behaviour models', () => {
     const brain = fs.readFileSync(path.resolve(process.cwd(), '../examples/omniverse-assets/warehouse_sim/behaviour.py'), 'utf8');
     const brainWords = (name: string) => Array.from(brain.match(new RegExp(`^${name} = \\((.*)\\)$`, 'm'))![1].matchAll(/"([^"]*)"/g), ([, word]) => word)
       .filter(Boolean);
-    const words = (setting: string) => metamodel.enums.find(metaEnum => metaEnum.id === metamodel.imports![0].settings![setting])!
+    const words = (setting: string) => (metamodel.enums || []).find(metaEnum => metaEnum.id === metamodel.imports![0].settings![setting])!
       .literals.map(literal => literal.name);
 
     expect(words('guardWords')).toEqual(brainWords('GUARDS'));

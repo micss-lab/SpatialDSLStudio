@@ -1,8 +1,11 @@
 import warehouseModel from '../examples/data/smart-warehouse-model.json';
-import warehouseMetamodel from '../examples/data/smart-warehouse-metamodel.json';
+import warehouseMetamodelData from '../examples/data/smart-warehouse-metamodel.json';
 import { Metamodel, Model, ModelElement, Position3D, ValidationIssue } from '../models/types';
 import { apiClient } from './core';
 import { RunRecording } from './codegeneration/packaging/replay';
+import { withImports } from './libraries';
+
+const warehouseMetamodel = withImports(warehouseMetamodelData as unknown as Metamodel);
 
 /** A model element as a report names it. */
 export interface ReportElementRef {

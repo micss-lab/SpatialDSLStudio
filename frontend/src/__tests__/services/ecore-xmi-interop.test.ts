@@ -155,6 +155,7 @@ jest.mock('../../services/metamodel', () => ({
 import { ecoreService } from '../../services/metamodel/ecore.service';
 import { modelXmiExportService } from '../../services/model/model-xmi-export.service';
 import { modelXmiImportService } from '../../services/model/model-xmi-import.service';
+import { importsOf, withImports } from '../../services/libraries';
 
 const readFixture = (filename: string) => readFileSync(
   path.join(process.cwd(), 'src/examples/data', filename),
@@ -566,12 +567,14 @@ describe('Model XMI interop', () => {
 });
 
 describe('Smart Warehouse behaviour classes', () => {
-  const BEHAVIOUR_CLASSES = ['StateMachine', 'State', 'StateTransition', 'PetriNet', 'Place', 'NetTransition', 'Arc'];
-  const warehouse = () => JSON.parse(readFixture('smart-warehouse-metamodel.json')) as Metamodel;
-  const features = (metamodel: Metamodel, className: string) => {
+  const BEHAVIOUR_CLASSES = ['StateMachine', 'State', 'RobotTransition', 'PetriNet', 'WarehousePlace', 'RobotNetTransition', 'Arc'];
+  const warehouse = () => withImports(JSON.parse(readFixture('smart-warehouse-metamodel.json')) as Metamodel);
+  const features = (source: Metamodel, className: string) => {
+    const metamodel = withImports(source);
     const metaClass = metamodel.classes.find(cls => cls.name === className)!;
     const classNameOf = (id: string) => metamodel.classes.find(cls => cls.id === id)?.name;
     return {
+      superTypes: metaClass.superTypes.map(classNameOf),
       attributes: metaClass.attributes.map(attribute => [attribute.name, attribute.type]),
       references: metaClass.references.map(reference => [
         reference.name,
@@ -582,14 +585,17 @@ describe('Smart Warehouse behaviour classes', () => {
       ]),
     };
   };
+  const wordsOf = (metamodel: Metamodel, setting: string) => (metamodel.enums || [])
+    .find(metaEnum => metaEnum.id === importsOf(metamodel)[0].settings![setting])?.name;
 
-  it('keeps the behaviour classes and the references to them through Ecore export and import', () => {
+  it('keeps the behaviour classes, the library import and the references to them through an Ecore set', () => {
     const source = warehouse();
     mockMetamodelStore.set(source.id, source);
 
-    const result = ecoreService.importFromEcoreWithReport(ecoreService.metamodelToEcore(source.id)!);
+    const result = ecoreService.importEcoreSetWithReport(ecoreService.exportMetamodelToEcoreSet(source.id)!.files);
     const imported = mockGetMetamodelById(result.metamodelId!)!;
 
+    expect([wordsOf(imported, 'guardWords'), wordsOf(imported, 'actionWords')]).toEqual(['WarehouseGuards', 'WarehouseActions']);
     [...BEHAVIOUR_CLASSES, 'MobileRobot', 'WarehouseSystem'].forEach(className => {
       expect([className, features(imported, className)]).toEqual([className, features(source, className)]);
     });
@@ -609,8 +615,8 @@ describe('Smart Warehouse behaviour classes', () => {
 
     expect(counts(imported.model!.elements)).toEqual(counts(model.elements));
     expect(counts(model.elements)).toEqual([
-      ['StateMachine', 1], ['State', 4], ['StateTransition', 6],
-      ['PetriNet', 1], ['Place', 5], ['NetTransition', 6], ['Arc', 15],
+      ['StateMachine', 1], ['State', 4], ['RobotTransition', 6],
+      ['PetriNet', 1], ['WarehousePlace', 5], ['RobotNetTransition', 6], ['Arc', 15],
     ]);
     expect(importedCharger.style).toEqual(expect.objectContaining({ InitialTokens: 1, Capacity: 1 }));
     expect(imported.model!.elements.find(element => element.id === importedCharger.references.charger)?.style.name)

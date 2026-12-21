@@ -33,7 +33,7 @@ it('reads legacy and current reports and rejects missing or invalid poses', () =
 
 it('reads the behaviour steps of a report, and none from a report without them', () => {
   expect(parseSimulationReport(JSON.stringify(sample)).behaviour).toEqual([]);
-  const transition = { elementId: 'picked-up', elementName: 'Picked up', className: 'StateTransition' };
+  const transition = { elementId: 'picked-up', elementName: 'Picked up', className: 'RobotTransition' };
   const robot = { elementId: 'robot', elementName: 'Robot', className: 'MobileRobot', prim: '/World/Robot' };
   const step = { t: 35.7, transition, behaviour: { ...transition, elementId: 'cycle', className: 'StateMachine' } };
   const behaviour = [{ robot, steps: [step] }];

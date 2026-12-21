@@ -9,6 +9,7 @@ import { contentHash } from '../backend/src/services/lifecycle/canonical';
 import { codeGenerationEngine } from '../backend/src/services/pipeline/code-generation.engine';
 import { matchingSimulationModels, parseSimulationReport } from '../frontend/src/services/simulation-results.service';
 import { CodeGenerationProject, Metamodel, Model } from '../shared/types';
+import { withImports } from '../shared/libraries';
 import { OBSERVATION_SCHEMA, TwinReport, readObservationLog } from './lib/twin';
 
 const repo = path.resolve(__dirname, '..');
@@ -22,7 +23,7 @@ test('checks the bundle recorded against a changed model and imports its report'
   const metamodelFile = path.join(directory, 'metamodel.json');
   const configurationFile = path.join(repo, 'examples/codegen-projects/smart-warehouse-omniverse-project.json');
   const model = readJson<Model>('frontend/src/examples/data/smart-warehouse-model.json');
-  const metamodel = readJson<Metamodel>('frontend/src/examples/data/smart-warehouse-metamodel.json');
+  const metamodel = withImports(readJson<Metamodel>('frontend/src/examples/data/smart-warehouse-metamodel.json'));
   const configuration = JSON.parse(fs.readFileSync(configurationFile, 'utf8')) as CodeGenerationProject;
   model.id = '67b7dc8b-0d52-49e3-8e65-7c3214dd4388';
   const rack = model.elements.find(element => element.style.name === 'Storage Rack #2')!;
