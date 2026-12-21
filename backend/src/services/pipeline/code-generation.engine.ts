@@ -28,7 +28,7 @@ import {
   readSceneUploads,
 } from '../../../../shared/packaging/scene-assets';
 import { utf8Decode } from '../../../../shared/packaging/bytes';
-import { behaviourElements, robotBehaviours } from '../../../../shared/behaviour/behaviour-net';
+import { behaviourElements, behaviourLanguage, ownerBehaviours } from '../../../../shared/behaviour/behaviour-net';
 import { behaviourCode } from '../../../../shared/behaviour/behaviour-code';
 import { PlacementReadTracker } from '../../../../shared/packaging/placement-reads';
 import { elementPlacement, isPlaced, placementLookup } from '../../../../shared/placement';
@@ -224,11 +224,11 @@ export class CodeGenerationEngine {
           : typeof value === 'string' ? targetSummary(value) : value,
       ]));
     });
-    const classNames = Object.fromEntries(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
-    const behaviourInputs = behaviourElements(model.elements, classNames);
-    const behaviours = robotBehaviours(behaviourInputs);
+    const language = behaviourLanguage(metamodel);
+    const behaviourInputs = behaviourElements(model.elements, language);
+    const behaviours = ownerBehaviours(behaviourInputs);
     elements.forEach(element => {
-      if (behaviours.netIdByRobot[element.id]) element.behaviourNetId = behaviours.netIdByRobot[element.id];
+      if (behaviours.netIdByOwner[element.id]) element.behaviourNetId = behaviours.netIdByOwner[element.id];
     });
     const byClassId: Record<string, any[]> = {};
     const byClassName: Record<string, any[]> = {};
@@ -251,7 +251,7 @@ export class CodeGenerationEngine {
       placedElementsByClassName: placedByClassName,
       assetManifest: plan.manifest,
       behaviourNets: behaviours.nets,
-      behaviourCode: behaviourCode(behaviours.nets, behaviourInputs, metamodel.classes),
+      behaviourCode: behaviourCode(behaviours.nets, behaviourInputs, language),
       countByClassId,
       countByClassName,
       ...classAliases,

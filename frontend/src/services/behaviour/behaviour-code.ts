@@ -1,11 +1,11 @@
 import {
-  BEHAVIOUR_ACTIONS,
-  BEHAVIOUR_GUARDS,
   BehaviourElement,
+  BehaviourLanguage,
   BehaviourNet,
   NetArc,
   NetPlace,
   NetTransition,
+  WordList,
 } from './behaviour-net';
 
 /**
@@ -15,13 +15,6 @@ import {
  * transition, and a method name for each guard word and action word. Type
  * names are unique among the nets, and constants are unique in their net.
  */
-
-/** The link of a transition that names where each GoTo action goes. */
-const GO_TO_LINKS = { GoToPickup: 'pickup', GoToDropoff: 'dropoff', GoToCharger: 'charger' } as const;
-
-export type GoToLink = typeof GO_TO_LINKS[keyof typeof GO_TO_LINKS];
-
-const LINKS = Object.keys(GO_TO_LINKS).map(action => (GO_TO_LINKS as Record<string, GoToLink>)[action]);
 
 /**
  * The generated code declares its own types with these names, and uses these
@@ -53,14 +46,16 @@ export interface CodeLink {
   name: string;
 }
 
-export interface CodePlace extends NetPlace {
+export interface CodePlace extends Omit<NetPlace, 'params'> {
   constant: string;
+  /** The model element that each parameter link of the place names, by link name. */
+  params: Record<string, CodeLink>;
 }
 
-export interface CodeTransition extends NetTransition {
+export interface CodeTransition extends Omit<NetTransition, 'params'> {
   constant: string;
-  /** The model element that each GoTo link of the transition names. */
-  links: Partial<Record<GoToLink, CodeLink>>;
+  /** The model element that each parameter link of the transition names, by link name. */
+  params: Record<string, CodeLink>;
 }
 
 export interface CodeArc extends NetArc {
@@ -68,7 +63,7 @@ export interface CodeArc extends NetArc {
   toConstant: string;
 }
 
-export interface CodeNet extends BehaviourNet {
+export interface CodeNet extends Omit<BehaviourNet, 'places' | 'transitions' | 'arcs'> {
   typeName: string;
   places: CodePlace[];
   transitions: CodeTransition[];
@@ -79,27 +74,28 @@ export interface CodeWord {
   /** The word in the model, such as GoToPickup. */
   word: string;
   method: string;
-  /** For a GoTo action: the transition link that names where the robot goes. */
-  link?: GoToLink;
-  /** For a GoTo action: the class that the link points to, in lower camel case, such as conveyor. */
-  parameter?: string;
+}
+
+/** A parameter link of the transitions, states or places of the language. */
+export interface CodeParameter {
+  /** The name of the link, such as pickup. */
+  name: string;
+  /** The class that the link points to, such as Conveyor. */
+  className: string;
+  /** The class name in lower camel case, such as conveyor. */
+  variable: string;
 }
 
 export interface BehaviourCode {
   nets: CodeNet[];
   /** The type name of each net, by net ID. */
   typeNames: Record<string, string>;
-  /** The guard words that the nets use, in the order of BEHAVIOUR_GUARDS. */
+  /** The guard words that the nets use, in the order of the language's guard words. */
   guards: CodeWord[];
-  /** The action words that the nets use, in the order of BEHAVIOUR_ACTIONS. */
+  /** The action words that the nets use, in the order of the language's action words. */
   actions: CodeWord[];
-}
-
-/** What the names read from a metaclass. */
-export interface MetaClassLike {
-  name: string;
-  id: string;
-  references?: Array<{ name: string; target: string }>;
+  /** The parameter links of the language, by link name. */
+  parameters: Record<string, CodeParameter>;
 }
 
 const words = (text: string): string[] => text
@@ -142,27 +138,43 @@ const method = (word: string, prefix: string): string => {
     : name;
 };
 
-/** The class that each GoTo link of a state transition or a net transition points to, by link name. */
-function goToLinkClasses(classes: MetaClassLike[]): Partial<Record<GoToLink, string>> {
-  const nameById: Record<string, string> = {};
-  classes.forEach(metaClass => { nameById[metaClass.id] = metaClass.name; });
-  const result: Partial<Record<GoToLink, string>> = {};
-  classes.filter(metaClass => metaClass.name === 'StateTransition' || metaClass.name === 'NetTransition')
-    .forEach(metaClass => (metaClass.references || []).forEach(reference => {
-      const link = LINKS.find(name => name === reference.name);
-      if (link && !result[link] && nameById[reference.target]) result[link] = nameById[reference.target];
-    }));
+/** The parameter links of the classes that are or extend a library transition, state or place, by link name. */
+function codeParameters(language: BehaviourLanguage): Record<string, CodeParameter> {
+  const result: Record<string, CodeParameter> = {};
+  const linked = (classId: string) => (language.roles[classId] || [])
+    .some(role => ['Transition', 'NetTransition', 'State', 'Place'].indexOf(role) >= 0);
+  Object.keys(language.parameters).filter(linked).forEach(classId => {
+    language.parameters[classId].forEach(reference => {
+      const className = language.classNames[reference.target];
+      if (result[reference.name] || !className) return;
+      result[reference.name] = { name: reference.name, className, variable: lowerCamel(className) };
+    });
+  });
   return result;
 }
 
+/** The words that the nets use: in the order of the language's words, otherwise in the order of first use. */
+const usedWords = (list: WordList, used: string[]): string[] => {
+  const unique = used.filter((word, index) => word !== '' && used.indexOf(word) === index);
+  return list.words ? list.words.filter(word => unique.indexOf(word) >= 0) : unique;
+};
+
 /**
  * Names for the code of the nets. `elements` gives the names of the elements
- * that GoTo links point to, and `classes` the classes of these links.
+ * that parameter links point to, and `language` the words and the classes of
+ * the links.
  */
-export function behaviourCode(nets: BehaviourNet[], elements: BehaviourElement[], classes: MetaClassLike[]): BehaviourCode {
+export function behaviourCode(nets: BehaviourNet[], elements: BehaviourElement[], language: BehaviourLanguage): BehaviourCode {
   const nameById: Record<string, string> = {};
   elements.forEach(element => { nameById[element.id] = element.name; });
-  const linkClasses = goToLinkClasses(classes);
+  const links = (params: Record<string, string> | undefined): Record<string, CodeLink> => {
+    const result: Record<string, CodeLink> = {};
+    Object.keys(params || {}).forEach(name => {
+      const target = (params as Record<string, string>)[name];
+      result[name] = { id: target, name: nameById[target] || target };
+    });
+    return result;
+  };
   const types = new Set<string>();
   const typeNames: Record<string, string> = {};
 
@@ -172,16 +184,11 @@ export function behaviourCode(nets: BehaviourNet[], elements: BehaviourElement[]
     const constantById: Record<string, string> = {};
     const places = net.places.map((place): CodePlace => {
       constantById[place.id] = constant(place.name, placeKind, constants);
-      return { ...place, constant: constantById[place.id] };
+      return { ...place, constant: constantById[place.id], params: links(place.params) };
     });
     const transitions = net.transitions.map((transition): CodeTransition => {
       constantById[transition.id] = constant(transition.name, 'TRANSITION', constants);
-      const links: Partial<Record<GoToLink, CodeLink>> = {};
-      LINKS.forEach(link => {
-        const target = transition[link];
-        if (target) links[link] = { id: target, name: nameById[target] || target };
-      });
-      return { ...transition, constant: constantById[transition.id], links };
+      return { ...transition, constant: constantById[transition.id], params: links(transition.params) };
     });
     const arcs = net.arcs.map((arc): CodeArc => ({
       ...arc, fromConstant: constantById[arc.from], toConstant: constantById[arc.to],
@@ -190,18 +197,10 @@ export function behaviourCode(nets: BehaviourNet[], elements: BehaviourElement[]
     return { ...net, typeName: typeNames[net.id], places, transitions, arcs };
   });
 
-  const guardsUsed = new Set(nets.flatMap(net => net.transitions.map(transition => transition.guard)));
-  const actionsUsed = new Set(nets.flatMap(net => net.transitions.flatMap(transition => transition.actions)));
-  const guards = BEHAVIOUR_GUARDS.filter(guard => guard && guardsUsed.has(guard))
+  const allTransitions = nets.flatMap(net => net.transitions);
+  const guards = usedWords(language.guards, allTransitions.map(transition => transition.guard))
     .map(guard => ({ word: guard, method: method(guard, 'is') }));
-  const actions = BEHAVIOUR_ACTIONS.filter(action => actionsUsed.has(action)).map((action): CodeWord => {
-    const word: CodeWord = { word: action, method: method(action, 'do') };
-    const link = (GO_TO_LINKS as Record<string, GoToLink>)[action];
-    if (link) {
-      word.link = link;
-      word.parameter = lowerCamel(linkClasses[link] || link);
-    }
-    return word;
-  });
-  return { nets: codeNets, typeNames, guards, actions };
+  const actions = usedWords(language.actions, allTransitions.flatMap(transition => transition.actions))
+    .map(action => ({ word: action, method: method(action, 'do') }));
+  return { nets: codeNets, typeNames, guards, actions, parameters: codeParameters(language) };
 }

@@ -11,7 +11,7 @@ import {
 import { spatialElementErrors } from '../../middleware/presentationValidation';
 import { evaluateSpatialRules, isSubtype } from '../../../../shared/spatial-rules';
 import { behaviourFindings } from '../../../../shared/behaviour/behaviour-analysis';
-import { behaviourElements } from '../../../../shared/behaviour/behaviour-net';
+import { behaviourElements, behaviourLanguage } from '../../../../shared/behaviour/behaviour-net';
 import { validateImports } from '../../../../shared/libraries';
 
 export { isSubtype };
@@ -155,8 +155,8 @@ export class ModelValidationEngine {
     });
 
     issues.push(...evaluateSpatialRules(metamodel, model));
-    const classNames = Object.fromEntries(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
-    issues.push(...behaviourFindings(behaviourElements(model.elements, classNames)));
+    const language = behaviourLanguage(metamodel);
+    issues.push(...behaviourFindings(behaviourElements(model.elements, language), language));
 
     return { valid: !issues.some(issue => issue.severity === 'error'), issues };
   }

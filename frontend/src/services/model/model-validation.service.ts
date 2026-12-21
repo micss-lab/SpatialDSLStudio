@@ -13,7 +13,7 @@ import { oclService } from '../constraint';
 import { jsService } from '../constraint';
 import { evaluateSpatialRules } from '../spatial';
 import { behaviourFindings } from '../behaviour/behaviour-analysis';
-import { behaviourElements } from '../behaviour/behaviour-net';
+import { behaviourElements, behaviourLanguage } from '../behaviour/behaviour-net';
 import { modelInheritanceUtilsService } from './model-inheritance-utils.service';
 
 /**
@@ -627,8 +627,8 @@ export class ModelValidationService {
 
   private validateBehaviours(model: Model, metamodel: Metamodel, issues: ValidationIssue[]): void {
     try {
-      const classNames = Object.fromEntries(metamodel.classes.map(metaClass => [metaClass.id, metaClass.name]));
-      issues.push(...behaviourFindings(behaviourElements(model.elements, classNames)));
+      const language = behaviourLanguage(metamodel);
+      issues.push(...behaviourFindings(behaviourElements(model.elements, language), language));
     } catch (error) {
       console.error('Error checking robot behaviours:', error);
       issues.push({
