@@ -47,9 +47,10 @@ follow the controller:
 - **Dynamic** pushes a physics body.
 - **Articulation** turns two driven wheels.
 
-The last two match Isaac Sim's physics modes. In both, the robots stop at the
-conveyors: the controller aims at the middle of the station, and the physics
-layer makes the station solid.
+The last two match Isaac Sim's physics modes. Conveyors, output locations,
+charging stations, racks and docks are solid in the scene. The controller
+treats them as solid too: it stops each robot beside a station, where the robot
+has room to turn, so the robots pick up and drop off in all three modes.
 
 ## Check a Unity run and replay it on your phone
 

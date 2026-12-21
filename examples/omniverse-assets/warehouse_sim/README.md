@@ -26,6 +26,18 @@ simulator over OPC UA.
   robot, pickup, drop-off or charger is not on a walkway. Without walkways, the
   brain can use the floor outside no-go areas.
 
+Racks, docks, conveyors, output locations and charging stations are solid: the
+generated physics layer gives each one a collider, and the Unity sample does
+the same. The brain blocks the floor area of each one, from its `length`,
+`width` and `yaw`, and adds the robot radius (0.7 m). A robot that the brain
+sends to a station stops beside it, at the nearest point with free floor all
+round it, so the robot has room to turn and leave. That point must join the
+free floor next to the station. If no such point has that room, the robot
+stops at the nearest free point. `Arrived` fires when the robot is within 1 m
+of the point. A station without `length` and `width` is a point that robots
+drive onto. When a robot is on blocked floor, for example when it starts next
+to a station or a physics engine pushes it, it moves only back to free floor.
+
 Inspection drones are rendered at their modeled X/Y/Z/yaw pose and receive a
 kinematic rigid body so gravity does not move them. They are intentionally absent
 from the ground navigation grid and OPC UA robot loop: this phase demonstrates
@@ -320,15 +332,20 @@ python3 -m unittest test_nav test_brain test_dispatch test_runtime_modes test_la
 tools set up, run it with `../../../benchmarks/.venv/bin/python -m unittest test_opcua`.
 
 - `test_nav.py`: A* routes around obstacles / returns None when walled off;
-  paths keep to drivable areas, rotated ones included; robots (head-on and a
-  4-way crossing) avoid each other, keep their safe distance, and still reach
-  goals; a robot goes the long way round instead of against a one-way lane,
-  and keeps a lane's speed limit.
+  rotated obstacles block the cells they touch; paths keep to drivable areas,
+  rotated ones included; the stop point for a solid station has room and joins
+  the floor next to it; robots (head-on and a 4-way crossing) avoid each other,
+  keep their safe distance, and still reach goals; a robot on blocked floor
+  goes back to free floor; a robot goes the long way round instead of against
+  a one-way lane, and keeps a lane's speed limit.
 - `test_brain.py`: the brain's state-out / command-in control loop makes robots
   ferry tasks and keep clearance, exercising the exact contract OPC UA carries;
   robots stay on the walkways and keep their directions and speed limits, a
   goal off every walkway, an unknown direction and a trip with no route are
-  named, and each robot uses the speed and safe distance of the model; the
+  named, and each robot uses the speed and safe distance of the model; racks,
+  docks and stations block the floor, and robots pick up and drop off beside
+  solid stations, in a stand-in where a station stops a robot as a collider
+  does (the starter too, with the Unity sample layout); the
   `Robot{n}/Steps` window counts each robot's steps and keeps the last 32,
   oldest first.
 - `test_dispatch.py`: each dispatch policy, tasks assigned to one robot or

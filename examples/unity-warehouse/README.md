@@ -46,10 +46,9 @@ the controller and to Layout Path.
 No-go areas show as transparent red floor markings. The controller keeps the
 robots out of them. The markings have no colliders.
 
-The robots stop for good at the conveyors in the Dynamic and Articulation
-modes. The controller sends each robot to the centre of the station. The
-generated physics layer makes the station solid, so the robot never gets
-within the 1 m the controller counts as arrived.
+Conveyors, output locations, charging stations, racks and docks have
+colliders. The controller treats them as solid too, and stops each robot
+beside a station, so the robots pick up and drop off in all three modes.
 
 ## Record a run and check it
 

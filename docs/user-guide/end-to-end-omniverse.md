@@ -232,9 +232,13 @@ out. To add another, select **No-go Area** in the **Warehouse Floor Plan**.
 
 In the floor plan, open **Validation** and select **Validate view**. The **Warehouse
 routes** rule checks trips between robots, pickups, drop-offs and chargers.
-Open a finding to locate the elements involved. To set up this rule in a
-different metamodel, choose **Reachable on walkways** in **Spatial Rules** and
-select the classes that take part in each trip.
+Open a finding to locate the elements involved. Racks, docks, conveyors, output
+locations and charging stations are its obstacle classes, because the physics
+scene gives each one a collider. A trip to a solid station ends beside it,
+where the brain stops the robot. To set up this rule in a different metamodel,
+choose **Reachable on walkways** in **Spatial Rules** and select the classes
+that take part in each trip. Put each class that has a collider in the
+simulator in **Obstacle classes**.
 
 ### Optional: Check the Files Before Using a GPU
 
