@@ -201,14 +201,19 @@ target summaries (`id`, `name`, `className`), so a template such as
 and in pipeline runs. The browser-only runtime identifiers above are not
 available there.
 
-Both generators also expose the robot behaviours. `behaviourNets` holds the
-state machines and Petri nets that robots use, as nets, and each robot has the
-ID of its net in `behaviourNetId`. `behaviourCode` holds the same nets with
-names for generated code: a type name for each net (`typeName`), a constant
-for each place and transition (`constant`), and the guard words and action
-words that the nets use, each with a method name (`behaviourCode.guards`,
-`behaviourCode.actions`). The Visual Components configuration uses them for
-its Java files.
+Both generators also expose the behaviours of a metamodel that imports the
+Behaviour library. `behaviourNets` holds the state machines and Petri nets
+that the owners use, as nets. An owner is an element of a class that extends
+BehaviourOwner, and it has the ID of its net in `behaviourNetId`. Each link of
+a transition, state or place that the library does not declare is a
+parameter of it, in `params` by link name, for example `params.pickup`.
+`behaviourCode` holds the same nets with names for generated code: a type
+name for each net (`typeName`), a constant for each place and transition
+(`constant`), the guard words and action words that the nets use, each with a
+method name (`behaviourCode.guards`, `behaviourCode.actions`), and the class
+of each parameter (`behaviourCode.parameters`). The words are in the order of
+the enumerations that the import settings `guardWords` and `actionWords`
+name. The Visual Components configuration uses them for its Java files.
 
 ## Placement fields
 

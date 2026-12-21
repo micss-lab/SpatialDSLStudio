@@ -10,6 +10,10 @@ Each robot is one token. The robot tokens start in the place with
 as a free charger, and robots that use the same net share them. A transition
 moves one robot token from one robot place to one robot place, and takes and
 gives shared tokens on its other arcs.
+
+The links of a transition or place that are not part of the Behaviour
+library are its parameters, in `params` by link name. A GoTo action goes to
+the element that the transition's `pickup`, `dropoff` or `charger` names.
 """
 
 GUARDS = ("", "Arrived", "BatteryLow", "BatteryFull", "HasProduct", "NoProduct")
@@ -42,6 +46,11 @@ def _default_net():
 
 
 DEFAULT_NET = _default_net()
+
+
+def param(record, name):
+    """The element ID that a transition or place links to by this name, or None."""
+    return (record.get("params") or {}).get(name)
 
 
 def _label(kind, record):
@@ -87,7 +96,7 @@ class BehaviourNet:
             if unknown:
                 raise ValueError("%s has the action %r. Use %s." % (label, unknown[0], ", ".join(ACTIONS)))
             for kind, known in destinations.items():
-                target = transition.get(kind)
+                target = param(transition, kind)
                 if target and target not in known:
                     raise ValueError("%s goes to the %s %s, which is not in the layout." % (label, kind, target))
             robot_in = [(pid, w) for pid, w in self.inputs[transition["id"]] if pid in self.robot_places]
