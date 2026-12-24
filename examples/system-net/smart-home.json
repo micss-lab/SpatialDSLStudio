@@ -1,0 +1,16 @@
+{
+  "fields": {},
+  "guards": {
+    "NoMotion": { "op": "eq", "args": [{ "field": "at" }, { "field": "goal" }] },
+    "WarmEnough": { "op": "eq", "args": [{ "field": "at" }, { "field": "goal" }] }
+  },
+  "actions": {
+    "TurnOn": { "goTo": { "link": "room", "classes": ["Room"] } },
+    "TurnOff": { "leave": true, "delay": 300 },
+    "StartHeating": { "goTo": { "link": "room", "classes": ["Room"] } },
+    "StopHeating": { "leave": true, "delay": 900 }
+  },
+  "areas": [],
+  "sites": [{ "class": "Room", "capacity": 1 }],
+  "startOutside": true
+}

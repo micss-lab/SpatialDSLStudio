@@ -1,6 +1,6 @@
 # Evaluation scripts
 
-Five unattended scripts measure SpatialDSL Studio without a browser, an HTTP
+Six unattended scripts measure SpatialDSL Studio without a browser, an HTTP
 server, or a database. All call the backend engines in-process and write their
 results to `benchmarks/results/` (git-ignored).
 
@@ -57,6 +57,42 @@ warning, unresolved asset path, or starter upload missing from the scene.
 
 Outputs: `results/fidelity.json`, `results/fidelity.md`, and the generated
 bundles in `results/fidelity/`. Expected runtime: about 30 seconds.
+
+## System Petri net
+
+```bash
+cd benchmarks && npm run system-net
+```
+
+Generates one coloured, timed Petri net from each starter model
+(`shared/system-net/`), with the binding of its language in
+`examples/system-net/`. A binding gives the two patterns, a shared resource
+pool and a zone with a capacity, the classes and words of the language.
+
+- **Net**: all owners and all behaviours are in one net. A token names its
+  owner, its zone and its goal, so more robots or chargers add tokens and
+  table rows, but no places or transitions. Routes and travel times come from
+  the walkways, their direction and their speed limits.
+- **Trace links**: each place and transition, and each zone and resource,
+  names the model elements that it comes from.
+- **Check**: follows every order of steps, without time and without the battery
+  level. It reports deadlocks, and also owners that are stuck while others
+  still move. It runs two times: with the battery guards always possible, and
+  with them never true.
+- **Run with time**: one run of 600 s, with waiting time for each owner.
+- **Comparison**: the same steps from the robot brain, with robots that follow
+  it exactly. This is not an Isaac Sim run.
+
+Two assumptions decide the results. With `"capacity": "footprint"`, a two-way
+walkway in which two robots cannot pass each other holds one robot. The size of
+a robot is its 3D size in the model (3 m in the starter). The robot brain does
+not reserve walkways: its robots avoid each other. So a stop in the net is a
+risk of the layout, not a prediction of a brain run. Travel times use the
+middle of each border between walkways, which is longer than the route of the
+brain.
+
+Outputs: `results/system-net/report.md` and one net for each starter as JSON.
+Expected runtime: about 30 seconds.
 
 ## Twin loop
 

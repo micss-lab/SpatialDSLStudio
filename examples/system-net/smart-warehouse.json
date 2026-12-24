@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "battery": { "attribute": "BatteryLevel", "default": 100 },
+    "fullBattery": { "attribute": "BatteryLevel", "default": 100 },
+    "lowBattery": { "attribute": "LowBatteryThreshold", "default": 20 },
+    "chargeRate": { "attribute": "ChargeRate", "default": 10 },
+    "speed": { "attribute": "MaxSpeed", "default": 1400 }
+  },
+  "guards": {
+    "Arrived": { "op": "eq", "args": [{ "field": "at" }, { "field": "goal" }] },
+    "BatteryLow": { "op": "le", "args": [{ "field": "battery" }, { "field": "lowBattery" }] },
+    "BatteryFull": { "op": "ge", "args": [{ "field": "battery" }, { "op": "mul", "args": [{ "field": "fullBattery" }, 0.95] }] }
+  },
+  "actions": {
+    "GoToPickup": { "goTo": { "link": "pickup", "classes": ["Conveyor"] } },
+    "GoToDropoff": { "goTo": { "link": "dropoff", "classes": ["OutputLocation"] } },
+    "GoToCharger": { "goTo": { "link": "charger", "classes": ["ChargingStation"] } },
+    "Charge": {
+      "set": { "battery": { "op": "max", "args": [{ "field": "battery" }, { "op": "mul", "args": [{ "field": "fullBattery" }, 0.95] }] } },
+      "delay": {
+        "op": "div",
+        "args": [
+          { "op": "max", "args": [0, { "op": "sub", "args": [{ "op": "mul", "args": [{ "field": "fullBattery" }, 0.95] }, { "field": "battery" }] }] },
+          { "field": "chargeRate" }
+        ]
+      }
+    }
+  },
+  "areas": [{ "class": "PathwayArea", "capacity": "footprint", "direction": "Direction", "speedLimit": "SpeedLimitMmPerS" }],
+  "sites": [
+    { "class": "Conveyor", "capacity": "footprint" },
+    { "class": "OutputLocation", "capacity": "footprint" },
+    { "class": "ChargingStation", "capacity": "footprint" }
+  ],
+  "start": "GoToPickup",
+  "jobs": { "class": "Task", "owner": "assignedTo", "done": "Drop" },
+  "move": {
+    "speed": "speed",
+    "set": { "battery": { "op": "max", "args": [0, { "op": "sub", "args": [{ "field": "battery" }, { "op": "mul", "args": [{ "field": "metres" }, 0.06] }] }] } }
+  }
+}
