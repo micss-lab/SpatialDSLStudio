@@ -3,7 +3,7 @@
  */
 
 import React from 'react';
-import { Button, ListItemText, Menu, MenuItem, Tooltip } from '@mui/material';
+import { Button, CircularProgress, ListItemText, Menu, MenuItem, Tooltip } from '@mui/material';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import { Metamodel } from '../../../models/types';
 import { hasBehaviours } from '../../../services/codegeneration/behaviour-controller.service';
@@ -12,13 +12,15 @@ interface AddBehaviourControllerButtonProps {
   metamodels: Metamodel[];
   /** The metamodel of the selected configuration or model, listed first. */
   preferredMetamodelId?: string;
-  onAdd: (metamodel: Metamodel) => void;
+  /** Adds and saves the configuration. The button waits for it. */
+  onAdd: (metamodel: Metamodel) => Promise<void>;
 }
 
 const NO_BEHAVIOURS = 'No behaviours yet. Set them up on the Behaviours page.';
 
 export const AddBehaviourControllerButton: React.FC<AddBehaviourControllerButtonProps> = ({ metamodels, preferredMetamodelId, onAdd }) => {
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
+  const [adding, setAdding] = React.useState(false);
   const choices = React.useMemo(() => {
     const rank = ({ metamodel, usable }: { metamodel: Metamodel; usable: boolean }) => (
       (metamodel.id === preferredMetamodelId ? 0 : 1) + (usable ? 0 : 2)
@@ -26,6 +28,15 @@ export const AddBehaviourControllerButton: React.FC<AddBehaviourControllerButton
     return metamodels.map(metamodel => ({ metamodel, usable: hasBehaviours(metamodel) })).sort((a, b) => rank(a) - rank(b));
   }, [metamodels, preferredMetamodelId]);
   const usable = choices.filter(choice => choice.usable);
+
+  const add = async (metamodel: Metamodel) => {
+    setAdding(true);
+    try {
+      await onAdd(metamodel);
+    } finally {
+      setAdding(false);
+    }
+  };
 
   return (
     <>
@@ -36,14 +47,14 @@ export const AddBehaviourControllerButton: React.FC<AddBehaviourControllerButton
         <span>
           <Button
             variant="outlined"
-            startIcon={<AccountTreeIcon />}
-            disabled={usable.length === 0}
+            startIcon={adding ? <CircularProgress size={18} color="inherit" /> : <AccountTreeIcon />}
+            disabled={usable.length === 0 || adding}
             onClick={event => {
-              if (choices.length === 1) onAdd(choices[0].metamodel);
+              if (choices.length === 1) add(choices[0].metamodel);
               else setAnchor(event.currentTarget);
             }}
           >
-            Add behaviour controller
+            {adding ? 'Adding...' : 'Add behaviour controller'}
           </Button>
         </span>
       </Tooltip>
@@ -54,7 +65,7 @@ export const AddBehaviourControllerButton: React.FC<AddBehaviourControllerButton
             disabled={!choice.usable}
             onClick={() => {
               setAnchor(null);
-              onAdd(choice.metamodel);
+              add(choice.metamodel);
             }}
           >
             <ListItemText primary={`For ${choice.metamodel.name}`} secondary={choice.usable ? undefined : NO_BEHAVIOURS} />

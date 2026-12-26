@@ -50,8 +50,8 @@ export interface UseProjectManagementReturn {
   handleCreateProject: (templates: ProjectTemplate[]) => void;
   handleUpdateProject: (templates: ProjectTemplate[]) => void;
   handleImportProject: (file: File) => Promise<void>;
-  /** Adds the ready behaviour controller for the metamodel and selects it. Returns false when that fails. */
-  handleAddBehaviourController: (metamodel: Metamodel) => boolean;
+  /** Adds the ready behaviour controller for the metamodel and selects it when it is saved. Gives false when that fails. */
+  handleAddBehaviourController: (metamodel: Metamodel) => Promise<boolean>;
   handleEditProject: (project: CodeGenerationProject) => ProjectTemplate[];
   handleDeleteProject: (projectId: string) => void;
   resetProjectForm: () => ProjectTemplate[];
@@ -224,9 +224,9 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
     }
   }, []);
 
-  const handleAddBehaviourController = useCallback((metamodel: Metamodel): boolean => {
+  const handleAddBehaviourController = useCallback(async (metamodel: Metamodel): Promise<boolean> => {
     try {
-      const added = addBehaviourController(metamodel);
+      const added = await addBehaviourController(metamodel);
       setProjects(prev => [...prev, added]);
       setSelectedProject(added.id);
       return true;

@@ -6,6 +6,7 @@ import Handlebars from 'handlebars';
 import { behaviourCode } from '../../../../shared/behaviour/behaviour-code';
 import { BEHAVIOUR_LIBRARY, behaviourElements, behaviourLanguage, ownerBehaviours } from '../../../../shared/behaviour/behaviour-net';
 import { BehaviourRules, rulesText } from '../../../../shared/behaviour/rules';
+import { compileTemplate } from '../../../../shared/raw-blocks';
 import { getLibrary, withImports } from '../../../../shared/libraries';
 import { systemNetOf } from '../../../../shared/system-net/system-net';
 import { simulateSystemNet } from '../../../../shared/system-net/timed-net';
@@ -153,7 +154,7 @@ describe('behaviour controller project', () => {
       handlebars.registerHelper('json', value => JSON.stringify(value === undefined ? null : value));
       handlebars.registerHelper('eq', (a, b) => a === b);
       const context = { model, behaviourCode: behaviourCode(ownerBehaviours(elements).nets, elements, language, metamodel) };
-      const expected = templates.map(template => handlebars.compile(template.templateContent, { noEscape: true })(context));
+      const expected = templates.map(template => compileTemplate(handlebars, template.templateContent)(context));
       const net = { ...templates[0], outputPattern: 'net.json', templateContent: '{{json systemNet}}' };
 
       const files = await codeGenerationEngine.generate(model, metamodel, [...templates, net]);
@@ -235,12 +236,12 @@ describe('behaviour controller project', () => {
     const output = execFileSync('python3', ['-c', `
 import json, logging, threading, time
 import behaviour_runtime as runtime
-from device_hooks import DeviceHooks
+from my_devices import MyDevices
 logging.disable(logging.CRITICAL)
 runtime.POLL_SECONDS = 0.01
 seen = []
 
-class Mine(DeviceHooks):
+class Mine(MyDevices):
     def start(self):
         seen.append("start")
     def stop(self):
@@ -279,4 +280,148 @@ print(json.dumps([before, seen]))
     expect(seen).toContain("'nonsense' is not an event of the model.");
     expect(seen[seen.length - 1]).toBe('stop');
   }, 30000);
+
+  it('copies the code of the user byte for byte', async () => {
+    const code = `class MyDevices(DeviceHooks):\n    def do_def(self, owner, links):\n        print(f'{{"id": "{owner.id}"}}', f"{{{owner.id}}}", "{{{{")\n`;
+    const [mine, ...others] = templates;
+    const edited = { ...mine, templateContent: mine.templateContent.replace(/class MyDevices[^]*?(?=\{\{\{\{\/raw)/, () => code) };
+
+    const files = await codeGenerationEngine.generate(oddModel(), oddLanguage(), [edited, ...others]);
+
+    expect(files[0].filename).toBe('my_devices.py');
+    expect(files[0].content.endsWith(code)).toBe(true);
+  });
+
+  describe('in real time', () => {
+    const rules: BehaviourRules = {
+      variables: [
+        { name: 'level', attribute: 'Start level', default: 0 }, { name: 'temp', default: 0, source: 'sensor' },
+        { name: 'pressed', default: false, source: 'sensor' }, { name: 'last', default: 0 },
+      ],
+      guards: {
+        class: { condition: 'temp < 30 and temp > 26' }, '漢字': { condition: 'pressed' }, 'Überhitzt': { condition: '6 / level > 1' }, 'Uberhitzt!': {},
+      },
+      actions: { def: { set: { last: 'temp' } } },
+    };
+    /** Runs the program for a short time. `code` gives the class of the user, and `then` runs in the main thread. */
+    const realRun = async (levels: Record<string, number>, guard: string, code: string, then = 'time.sleep(0.4)', back = guard) => {
+      const model = levelModel(levels, [
+        ...net('net', ['off', 'on'], [['go', ['off'], ['on'], { Guard: guard, Action: 'def' }], ['back', ['on'], ['off'], { Guard: back }]]),
+        place('off', { Initial: true }), place('on'),
+      ] as any);
+      const folder = await generate(model, oddLanguage(rules));
+      const { stdout, stderr } = python(folder, ['-c', `
+import json, logging, threading, time
+import behaviour_runtime as runtime
+from my_devices import MyDevices
+logging.basicConfig(level=logging.WARNING, format="LOG %(message)s")
+seen = []
+${code}
+controller = runtime.Controller(Mine(), lambda now, owner, step: seen.append([owner.id, step.id]))
+def run():
+    try:
+        controller.run()
+    except Exception as error:
+        seen.append(repr(error))
+thread = threading.Thread(target=run)
+thread.start()
+cpu = time.process_time()
+${then}
+cpu = time.process_time() - cpu
+controller.stop()
+thread.join(10)
+print(json.dumps({"seen": seen, "cpu": cpu, "values": {o.id: o.values for o in controller.owners}}))
+`]);
+      return { ...JSON.parse(stdout), log: stderr.split('\n').filter(line => line.startsWith('LOG ')) };
+    };
+    const hook = (word: string) => behaviourCode(
+      ownerBehaviours(behaviourElements(oddModel().elements, behaviourLanguage(oddLanguage(rules)))).nets, [], behaviourLanguage(oddLanguage(rules)), oddLanguage(rules)
+    ).guards.find(guard => guard.word === word)!.hook;
+
+    withPython('changes the value of a device to the type of its variable, and ignores a value that has another type', async () => {
+      const temp = await realRun({ a: 0, b: 0, c: 0, d: 0 }, 'class', `
+class Mine(MyDevices):
+    def read_temp(self, owner):
+        return {"a": "26.5", "b": "warm", "c": b"27", "d": lambda: 1}[owner.id]
+`);
+      expect(temp.seen.map(([owner]: string[]) => owner).filter((id: string, i: number, all: string[]) => all.indexOf(id) === i)).toEqual(['a', 'c']);
+      expect(temp.values.a.temp).toBe(26.5);
+      expect(temp.values.b.temp).toBe(0);
+      expect(temp.log.filter((line: string) => line.includes('read_temp failed for') && line.includes('could not convert'))).toHaveLength(1);
+
+      const pressed = await realRun({ a: 0, b: 0, c: 0 }, '漢字', `
+class Mine(MyDevices):
+    def read_pressed(self, owner):
+        if owner.id == "c":
+            raise OSError("no wire")
+        return {"a": 1, "b": "off"}[owner.id]
+`);
+      expect(pressed.values.a.pressed).toBe(true);
+      expect(pressed.values.b.pressed).toBe(false);
+      expect(pressed.seen.every(([owner]: string[]) => owner === 'a')).toBe(true);
+      expect(pressed.seen.length).toBeGreaterThan(1);
+    }, 30000);
+
+    withPython('takes each true value of an event method, and does not use all of the processor for steps without time', async () => {
+      const run = await realRun({ a: 0, b: 0 }, 'Uberhitzt!', `
+class Mine(MyDevices):
+    def ${hook('Uberhitzt!')}(self, owner):
+        return 1
+    def check_old_word(self, owner):
+        return 1
+`, 'time.sleep(1)');
+      expect(run.seen.length).toBeGreaterThan(6);
+      expect(run.seen.length).toBeLessThan(30);
+      expect(run.cpu).toBeLessThan(0.5);
+      expect(run.log).toEqual(['LOG No event, action or variable of the model uses the method check_old_word.']);
+    }, 30000);
+
+    withPython('waits for the first value of a sensor', async () => {
+      const run = await realRun({ a: 0 }, 'class', `
+class Mine(MyDevices):
+    value = None
+    def read_temp(self, owner):
+        return Mine.value
+`, 'time.sleep(0.3)\nseen.append("value")\nMine.value = 28\ntime.sleep(0.3)');
+      expect(run.seen.slice(0, 2)).toEqual(['value', ['a', 'go']]);
+      expect(run.log).toHaveLength(1);
+      expect(run.log[0]).toContain('waits for the first value of temp.');
+    }, 30000);
+
+    withPython('holds only the owner whose rule divides by zero, and a simulation says which rule it is', async () => {
+      const run = await realRun({ a: 0, b: 2 }, 'Überhitzt', 'class Mine(MyDevices):\n    pass\n');
+      expect(run.seen.length).toBeGreaterThan(1);
+      expect(run.seen.every(([owner]: string[]) => owner === 'b')).toBe(true);
+      expect(run.log).toHaveLength(1);
+      expect(run.log[0]).toMatch(/The rule of "Überhitzt" fails for "a .*division by zero\. The owner waits\./);
+
+      const model = levelModel({ a: 0 }, [
+        ...net('net', ['off', 'on'], [['go', ['off'], ['on'], { Guard: 'Überhitzt' }]]), place('off', { Initial: true }), place('on'),
+      ] as any);
+      const { status, stderr } = spawnSync('python3', ['main.py', '--simulate', '5'], { cwd: await generate(model, oddLanguage(rules)), encoding: 'utf8' });
+      expect(status).toBe(1);
+      expect(stderr).toMatch(/^Error: The rule of "Überhitzt" fails for "a .*division by zero\.$/m);
+    }, 30000);
+
+    withPython('always calls stop, and asks for the ID when owners have the same name', async () => {
+      const failed = await realRun({ a: 0 }, 'Uberhitzt!', `
+class Mine(MyDevices):
+    def start(self):
+        raise OSError("second device missing")
+    def stop(self):
+        seen.append("stop")
+`);
+      expect(failed.seen).toEqual(['stop', "OSError('second device missing')"]);
+
+      const names = await realRun({ a: 0, b: 0 }, 'Uberhitzt!', 'class Mine(MyDevices):\n    pass\n', `
+controller.owners[0].name = controller.owners[1].name = "Vent"
+try:
+    controller.send_event("Vent", "Uberhitzt!")
+except ValueError as error:
+    seen.append(str(error))
+controller.send_event("b", "Uberhitzt!")
+time.sleep(0.3)`);
+      expect(names.seen).toEqual(["2 owners have the name 'Vent'. Use an ID: a, b.", ['b', 'go']]);
+    }, 30000);
+  });
 });

@@ -5,7 +5,7 @@ import warehouseModel from '../../examples/data/smart-warehouse-model.json';
 import { Metamodel, Model } from '../../models/types';
 import { withImports } from '../../services/libraries';
 import {
-  checkCsv, checkReport, coverageReport, csvOf, namesOf, runCsv, runReport, textOf, timelineCsv,
+  checkCsv, checkReport, coverageReport, csvOf, errorText, namesOf, runCsv, runReport, textOf, timelineCsv,
 } from '../../services/behaviour-report';
 import { runJob } from '../../services/behaviour-report/analysis-jobs';
 import { intervalAt, marksOf, segmentsOf, ticksOf, timeText } from '../../services/behaviour-report/timeline';
@@ -60,8 +60,19 @@ describe('check report', () => {
 
   it('finds no stuck owner in the home starter', () => {
     const { net, names } = starter(homeMetamodel, homeModel);
-    [true, false].forEach(trust => expect(checkReport(net, names, checkSystemNet(net, { trustOutside: trust })).verdict).toBe('ok'));
+    [true, false].forEach(trust => {
+      const report = checkReport(net, names, checkSystemNet(net, { trustOutside: trust }));
+      expect(report.verdict).toBe('ok');
+      expect(report.headline).toContain('only if temperature can get every value');
+    });
     expect(coverageReport(net, names, checkSystemNet(net))).toMatchObject({ neverFired: [], ends: [], complete: true });
+  });
+
+  it('names the owner in an error', () => {
+    const { net, model } = queueNet(true);
+    const id = String(net.places.flatMap(place => place.tokens)[0].owner);
+    const name = namesOf(net, model).owner(id).name;
+    expect(errorText(net, namesOf(net, model), `A rule divides by zero for ${id}.`)).toBe(`A rule divides by zero for "${name}".`);
   });
 
   it('never says that all is well when the check stopped at its limit', () => {

@@ -347,6 +347,13 @@ describe('system net of a language without a layout', () => {
     expect(systemNetOf(model, metamodel).problems).toEqual(['Place "read-idle" of behaviour "read-net" has Capacity 1, but 2 owners start there.']);
   });
 
+  it('says that a rule divides by zero', () => {
+    const { metamodel, model } = queueLanguage({
+      variables: [{ name: 'level', attribute: 'Level', default: 0 }], guards: { Measured: { condition: '6 / (level - 5) > 3' } }, actions: {},
+    });
+    expect(() => checkSystemNet(systemNetOf(model, metamodel).net!)).toThrow('A rule divides by zero for sensor.');
+  });
+
   it('gives the reasons when it cannot make a net, and never throws', () => {
     const { metamodel, model } = queueLanguage({ variables: [], guards: { Measured: { condition: 'temp > 3' } }, actions: {} });
     expect(systemNetOf(model, metamodel).problems).toEqual(['Rule guards.Measured.condition: "temp" is not a variable. Add it to the variables, or write text in quotes.']);

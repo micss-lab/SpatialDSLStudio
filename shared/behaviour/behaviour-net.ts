@@ -144,6 +144,7 @@ export interface BehaviourLanguage {
 export interface BehaviourElement {
   id: string;
   name: string;
+  classId: string;
   className: string;
   /** The library classes that the class of the element is or extends. */
   roles: BehaviourRole[];
@@ -292,6 +293,7 @@ export function behaviourElements(elements: ModelElementLike[], language: Behavi
     return {
       id: element.id,
       name: text(attributes.name) || element.name || element.id,
+      classId: element.modelElementId,
       className: language.classNames[element.modelElementId] || element.modelElementId,
       roles: language.roles[element.modelElementId] || [],
       attributes,

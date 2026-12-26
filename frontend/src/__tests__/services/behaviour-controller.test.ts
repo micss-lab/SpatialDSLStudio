@@ -9,6 +9,8 @@ import { behaviourElements, behaviourLanguage, ownerBehaviours } from '../../ser
 import { codeGenerationService } from '../../services/codegeneration';
 import { addBehaviourController, hasBehaviours } from '../../services/codegeneration/behaviour-controller.service';
 import { codegenApiSyncService } from '../../services/codegeneration/codegen-api-sync.service';
+import { compileTemplate } from '../../services/codegeneration/raw-blocks';
+import { apiClient } from '../../services/core';
 import { withImports } from '../../services/libraries';
 import { metamodelService } from '../../services/metamodel';
 import { modelService } from '../../services/model';
@@ -19,7 +21,7 @@ const model = homeModelData as unknown as Model;
 
 beforeEach(() => {
   jest.spyOn(console, 'log').mockImplementation(() => {});
-  jest.spyOn(codegenApiSyncService, 'syncProjectToAPI').mockResolvedValue(undefined);
+  jest.spyOn(codegenApiSyncService, 'saveProject').mockResolvedValue(undefined);
   jest.spyOn(metamodelService, 'getMetamodelById').mockReturnValue(metamodel);
   jest.spyOn(metamodelService, 'getAllMetamodels').mockReturnValue([metamodel]);
   jest.spyOn(modelService, 'getModelById').mockReturnValue(model);
@@ -34,9 +36,9 @@ it('offers the controller only for a language whose own classes follow behaviour
   expect(hasBehaviours(activityMetamodelData as unknown as Metamodel)).toBe(false);
 });
 
-it('adds a project of the user for the metamodel, with new IDs each time', () => {
-  const first = addBehaviourController(metamodel);
-  const second = addBehaviourController(metamodel);
+it('adds a project of the user for the metamodel, with new IDs each time', async () => {
+  const first = await addBehaviourController(metamodel);
+  const second = await addBehaviourController(metamodel);
 
   expect([first.name, second.name]).toEqual(['Behaviour controller (Python)', 'Behaviour controller (Python) 2']);
   [first, second].forEach(project => {
@@ -48,9 +50,19 @@ it('adds a project of the user for the metamodel, with new IDs each time', () =>
   expect(new Set(ids).size).toBe(ids.length);
 });
 
+it('keeps no project when the save fails', async () => {
+  (codegenApiSyncService.saveProject as jest.Mock).mockRestore();
+  jest.spyOn(apiClient, 'post').mockRejectedValue(new Error('offline'));
+  const before = codeGenerationService.getAllProjects().length;
+
+  await expect(addBehaviourController(metamodel)).rejects.toThrow('offline');
+
+  expect(codeGenerationService.getAllProjects()).toHaveLength(before);
+});
+
 // The pipeline engine has the same test, and both copies of the shared functions are identical, so both engines write the same files.
 it('gives a template the behaviour code and the system net of the shared functions', async () => {
-  const project = addBehaviourController(metamodel);
+  const project = await addBehaviourController(metamodel);
   codeGenerationService.addTemplateToProject(project.id, 'Net', 'json', '{{json systemNet}}', 'net.json');
   const language = behaviourLanguage(metamodel);
   const elements = behaviourElements(model.elements, language);
@@ -58,16 +70,16 @@ it('gives a template the behaviour code and the system net of the shared functio
   handlebars.registerHelper('json', value => JSON.stringify(value === undefined ? null : value));
   handlebars.registerHelper('eq', (a, b) => a === b);
   const context = { model, behaviourCode: behaviourCode(ownerBehaviours(elements).nets, elements, language, metamodel) };
-  const expected = controllerProject.templates.map(template => handlebars.compile(template.templateContent, { noEscape: true })(context));
+  const expected = controllerProject.templates.map(template => compileTemplate(handlebars, template.templateContent)(context));
 
   const { files } = await codeGenerationService.generateProjectCodeFromModel(model.id, project.id);
 
   expect(files.map(file => file.content)).toEqual([...expected, JSON.stringify(systemNet.systemNetOf(model, metamodel))]);
 });
 
-it('makes the system net only for a template that reads it', () => {
+it('makes the system net only for a template that reads it', async () => {
   const make = jest.spyOn(systemNet, 'systemNetOf');
-  const [template] = addBehaviourController(metamodel).templates;
+  const [template] = (await addBehaviourController(metamodel)).templates;
 
   expect(codeGenerationService.previewTemplate(model.id, template).error).toBeUndefined();
   expect(make).not.toHaveBeenCalled();

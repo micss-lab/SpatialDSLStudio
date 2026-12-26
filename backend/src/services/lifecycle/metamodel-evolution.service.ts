@@ -3,6 +3,7 @@ import prisma from '../../config/database';
 import { ApiError } from '../../middleware';
 import {
   ApplyMetamodelEvolutionRequest,
+  CodeGenerationTemplate,
   MetaAttribute,
   MetaClass,
   MetaReference,
@@ -23,6 +24,7 @@ import { contentHash, stableStringify } from './canonical';
 import { projectCheckpointService } from './project-checkpoint.service';
 import { inheritedFeatures } from '../pipeline/model-validation.engine';
 import { importsOf, validateImports, withImports, withoutImports } from '../../../../shared/libraries';
+import { hasWord, nameFinder } from './template-names';
 import { metamodelFromRow } from '../metamodel-row';
 
 const asArray = <T>(value: unknown): T[] => Array.isArray(value) ? value as T[] : [];
@@ -410,8 +412,12 @@ class MetamodelEvolutionService {
       }
     });
     context.generators.forEach(generator => {
-      const matched = tokenChanges.filter(item => serializedContains(generator.templates, item.tokens));
-      if (matched.length > 0) {
+      const uses = asArray<CodeGenerationTemplate>(generator.templates)
+        .flatMap(template => [
+          ...[template.templateContent, template.outputPattern].map(text => nameFinder(text || '')),
+          ...Object.values(template.settings || {}).map(value => (name: string) => hasWord(String(value), name)),
+        ]);
+      if (tokenChanges.some(item => item.tokens.some(token => uses.some(usesName => usesName(token))))) {
         blockers.push(`Generator ${generator.name} must be updated before applying this breaking evolution`);
       }
     });

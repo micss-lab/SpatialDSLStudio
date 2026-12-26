@@ -105,7 +105,9 @@ export function evaluate(expr: Expr, token: Token, net: SystemNet): Value {
     case 'add': return a + b;
     case 'sub': return a - b;
     case 'mul': return a * b;
-    case 'div': return a / b;
+    case 'div':
+      if (b === 0) throw new Error(`A rule divides by zero for ${token[OWNER]}.`);
+      return a / b;
     case 'min': return Math.min(...args as number[]);
     case 'max': return Math.max(...args as number[]);
     case 'lt': return a < b;

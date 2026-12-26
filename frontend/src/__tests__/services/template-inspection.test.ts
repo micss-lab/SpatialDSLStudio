@@ -44,6 +44,11 @@ describe('inspectTemplate', () => {
     expect(values.map(entry => entry.path)).toEqual(['X', 'model.name']);
   });
 
+  it('reads nothing in a raw block', () => {
+    const values = inspectTemplate('{{model.name}}\n{{{{raw}}}}\nf"{{{x}}} {{{{y"\n{{{{/raw}}}}\n', context);
+    expect(values.map(entry => entry.path)).toEqual(['model.name']);
+  });
+
   it('follows nested loops and parent paths', () => {
     const template = '{{#each elementsByClassName.MobileRobot}}{{#each tasks}}{{name}} for {{../name}}{{/each}}{{/each}}';
     expect(find(template, 'name')[0].values).toEqual(['Pick']);

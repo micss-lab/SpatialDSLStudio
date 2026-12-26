@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 
 import { getLibrary } from '../../services/libraries';
 import { ProjectSelector } from '../../components/codegeneration/components/ProjectSelector';
@@ -79,13 +79,18 @@ describe('ProjectSelector', () => {
       expect(button()).toBeNull();
     });
 
-    it('lets the user choose a metamodel that has behaviours', () => {
-      const { onAddBehaviourController } = renderSelector({ metamodels: [...metamodels, pump] });
+    it('lets the user choose a metamodel that has behaviours, and waits for the save', async () => {
+      let saved = () => {};
+      const onAddBehaviourController = jest.fn(() => new Promise<void>(resolve => { saved = resolve; }));
+      renderSelector({ metamodels: [...metamodels, pump], onAddBehaviourController });
       fireEvent.click(button()!);
       const items = screen.getAllByRole('menuitem');
       expect(items.map(item => item.getAttribute('aria-disabled'))).toEqual([null, 'true']);
       fireEvent.click(items[0]);
       expect(onAddBehaviourController).toHaveBeenCalledWith(pump);
+      expect(screen.getByRole('button', { name: /adding/i, hidden: true })).toBeDisabled();
+      await act(async () => saved());
+      expect(screen.getByRole('button', { name: /add behaviour controller/i, hidden: true })).toBeEnabled();
     });
   });
 });

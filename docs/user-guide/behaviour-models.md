@@ -403,7 +403,8 @@ tool. It also says which model elements each part comes from.
 
 | File | Contents |
 | --- | --- |
-| `device_hooks.py` | Your code for the devices |
+| `my_devices.py` | Your code for the devices |
+| `device_hooks.py` | One method, called a hook, for each event, variable and action that your code can replace |
 | `behaviour_model.py` | The behaviours, the rules and the owners |
 | `behaviour_runtime.py` | The program part that takes the steps |
 | `main.py` | The start of the program |
@@ -415,13 +416,13 @@ Studio, if each event has an expected time in its rule.
 
 ### Write your code in the template
 
-`device_hooks.py` has one method, called a hook, for each outside event, each
-sensor or estimated variable, and each action. Write your methods in the class
-`DeviceHooks` at the end of the **template** in Studio, not in the generated
-file. Studio then keeps your code when you generate again.
+`device_hooks.py` has one hook for each outside event, each sensor or
+estimated variable, and each action. Write your methods in the class
+`MyDevices`, in the **template** `My devices (your code)` in Studio, not in the
+generated file. Studio then keeps your code when you generate again.
 
 ```python
-class DeviceHooks(GeneratedHooks):
+class MyDevices(DeviceHooks):
     def read_moisture(self, owner):
         return read_probe(owner.name)
 
@@ -435,6 +436,26 @@ class DeviceHooks(GeneratedHooks):
   value.
 - `do_...` belongs to an action. Start what the device must do.
 
+Keep the first line `{{{{raw}}}}` and the last line `{{{{/raw}}}}` of the
+template. Studio copies all text between them as you wrote it. See
+[Raw blocks](code-generation.md#raw-blocks).
+
+A hook has the name of its word, in the alphabet of the word. If a word has no
+letters, or if two words give the same name, the name ends with a short code.
+If you rename a word, rename your method too. The log names each method that no
+word uses.
+
+In real time:
+
+- The program changes a sensor value to the type of its variable: `"26.5"`
+  becomes 26.5, and 1 becomes True for a yes/no variable. A value that it cannot
+  change goes to the log and is ignored.
+- A step that needs a sensor waits for the first value of that sensor.
+- If one of your methods fails, the log shows it and the other owners go on. If
+  a rule fails, for example because it divides by zero, only its owner waits.
+- After a step that takes no time, an owner waits 0.1 seconds.
+- `send_event` accepts the ID of an owner, or a name that only one owner has.
+
 If a language has movement rules, you write how an owner moves and when it
 arrives, because the program has no map.
 
@@ -446,9 +467,9 @@ Each template of a language that imports the library gets these values:
 | --- | --- |
 | `behaviourNets` | Each behaviour that an owner follows, as a net |
 | `behaviourCode.nets` | The same nets, with names for code |
-| `behaviourCode.guards` | Each guard word with `method`, `hook`, `condition`, `python`, `javascript`, `after`, `expected`. `event` is true for an event from outside. `manual` is true when code cannot calculate the rule. |
+| `behaviourCode.guards` | Each guard word with `method`, `hook`, `condition`, `python`, `javascript`, `after`, `expected`. `event` is true for an event from outside. `manual` is true when code cannot calculate the rule. `sensor` is true when the condition needs a sensor, and `sensors` names the sensor variables that the condition or the time needs. For a run without devices, `possiblePython` and `possibleJavascript` say when some sensor value can make the condition true. `certainPython` and `certainJavascript` say when each sensor value does. |
 | `behaviourCode.actions` | Each action word with `method`, `hook`, `set`, `seconds` and `goTo` |
-| `behaviourCode.variables` | Each variable with its `source`, `hook` and `start` values |
+| `behaviourCode.variables` | Each variable with its `type`, `source`, `hook` and `start` values |
 | `behaviourCode.owners` | Each owner with its net, links and start values |
 | `behaviourCode.resources` | The shared tokens, with their number and capacity |
 | `behaviourCode.problems` | What the code cannot do, in words |

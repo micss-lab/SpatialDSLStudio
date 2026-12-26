@@ -98,7 +98,7 @@ export const AnalysisCheck: React.FC<AnalysisCheckProps> = ({ net, names, source
             <Button onClick={() => downloadFile(checkCsv(reports.checks, reports.coverage), `${fileName}-check.csv`)}>Download check (CSV)</Button>
           )}
         </Stack>
-        <AnalysisProgress state={state} onCancel={cancel} label="Studio checks the behaviours. A big system can take a minute or more." />
+        <AnalysisProgress net={net} names={names} state={state} onCancel={cancel} label="Studio checks the behaviours. A big system can take a minute or more." />
         {reports && (
           <>
             {reports.checks.map(({ name, report }) => <CheckResult key={name} name={name} report={report} />)}

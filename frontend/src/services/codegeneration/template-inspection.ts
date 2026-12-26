@@ -1,4 +1,5 @@
 import Handlebars from 'handlebars';
+import { takeRawBlocks } from './raw-blocks';
 
 export type TemplateValueUse = 'loop' | 'condition' | 'value';
 
@@ -75,7 +76,7 @@ const callText = (call: Call): string => [call.path, ...call.params].map(literal
  * Lists the model values a Handlebars template reads: the collections it loops
  * over, the values it tests, and the values it writes into the file, each with
  * what it reads in the given context. Helper names and loop variables such as
- * @index are left out.
+ * @index are left out, and so is the text of raw blocks.
  */
 export const inspectTemplate = (templateContent: string, context: object): TemplateValue[] => {
   const found = new Map<string, TemplateValue>();
@@ -147,6 +148,6 @@ export const inspectTemplate = (templateContent: string, context: object): Templ
     });
   };
 
-  walk(Handlebars.parse(templateContent), [{ value: context }], []);
+  walk(Handlebars.parse(takeRawBlocks(templateContent).source), [{ value: context }], []);
   return Array.from(found.values());
 };

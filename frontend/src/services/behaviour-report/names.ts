@@ -80,3 +80,9 @@ export function namesOf(net: SystemNet, model: SystemModel): NetNames {
     isSpace: id => spaces.has(id),
   };
 }
+
+/** An error of the check or the run, with the name of each owner in the place of its ID. */
+export function errorText(net: SystemNet, names: NetNames, message: string): string {
+  const ids = initialOwners(net).map(owner => String(owner.token[OWNER]));
+  return message.replace(/[\w-]+/g, word => (ids.indexOf(word) >= 0 ? `"${names.owner(word).name}"` : word));
+}

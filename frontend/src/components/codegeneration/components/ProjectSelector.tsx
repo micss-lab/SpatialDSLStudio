@@ -26,7 +26,7 @@ interface ProjectSelectorProps {
   metamodels: Metamodel[];
   onProjectChange: (event: SelectChangeEvent<string>) => void;
   onNewProject: () => void;
-  onAddBehaviourController: (metamodel: Metamodel) => void;
+  onAddBehaviourController: (metamodel: Metamodel) => Promise<void>;
   /** The metamodel of the model that the page was opened for. */
   modelMetamodelId?: string;
   onGenerate: () => void;

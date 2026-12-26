@@ -87,6 +87,19 @@ export class CodegenProjectCrudService {
     return parsedProject;
   }
 
+  /** Imports a project and waits for the save. When the save fails, the project is gone again and the promise rejects. */
+  async importAndSaveProject(projectData: unknown): Promise<CodeGenerationProject> {
+    const project = this.normalizeImportedProject(projectData);
+    this.projects.push(project);
+    try {
+      await codegenApiSyncService.saveProject(project);
+    } catch (error) {
+      this.projects = this.projects.filter(other => other !== project);
+      throw error;
+    }
+    return project;
+  }
+
   // Template management within projects
   
   addTemplateToProject(

@@ -30,6 +30,7 @@ import { javascript } from '@codemirror/lang-javascript';
 import { okaidia } from '@uiw/codemirror-theme-okaidia';
 import { CodeGenerationProject, CodeGenerationTemplate, Model } from '../../../models/types';
 import { codeGenerationService, TemplatePreview, TemplateValue, TemplateValueUse } from '../../../services/codegeneration';
+import { isInRawBlock } from '../../../services/codegeneration/raw-blocks';
 
 interface ConfigurationTemplatesTabProps {
   project?: CodeGenerationProject;
@@ -55,7 +56,9 @@ const USE_LABELS: Record<TemplateValueUse, string> = {
 
 const handlebarsMatcher = new MatchDecorator({
   regexp: /\{\{.*?\}\}/g,
-  decoration: Decoration.mark({ class: 'cm-template-expression' })
+  decoration: (_match, view, position) => (
+    isInRawBlock(view.state.doc.toString(), position) ? null : Decoration.mark({ class: 'cm-template-expression' })
+  )
 });
 
 const highlightTemplateExpressions = [

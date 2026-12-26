@@ -197,6 +197,20 @@ Common helper examples in UI:
 
 The editor also includes autocompletion support for template authoring.
 
+### Raw blocks
+
+A raw block goes into the file as you wrote it. Use it for code that has its own
+curly brackets, such as a Python f-string:
+
+```text
+{{{{raw}}}}
+payload = f'{{"device": "{device_id}"}}'
+{{{{/raw}}}}
+```
+
+Studio does not read expressions or helpers in a raw block. A tag that stands
+alone on its line leaves no empty line in the file.
+
 Multi-element contexts retain raw semantic reference IDs and also expose
 `resolvedReferences`, whose target summaries include stable name/class data and
 generated runtime identifiers. Smart Warehouse robots and conveyors receive

@@ -3,7 +3,8 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Box, Button, LinearProgress, Link, Stack, Typography } from '@mui/material';
 import { Model } from '../../models/types';
 import { AnalysisJob, AnalysisResult } from '../../services/behaviour-report/analysis-jobs';
-import { Named, Sentence } from '../../services/behaviour-report';
+import { NetNames, Named, Sentence, errorText } from '../../services/behaviour-report';
+import { SystemNet } from '../../services/system-net/timed-net';
 import { diagramService, viewValidationService } from '../../services/diagram';
 import viewpointService from '../../services/viewpoint.service';
 
@@ -91,7 +92,9 @@ export function useAnalysis<J extends AnalysisJob>(source: string) {
 }
 
 /** The progress, stop and failure messages that every analysis shows. */
-export const AnalysisProgress: React.FC<{ state: ShownState<unknown>; label: string; onCancel: () => void }> = ({ state, label, onCancel }) => (
+export const AnalysisProgress: React.FC<{
+  net: SystemNet; names: NetNames; state: ShownState<unknown>; label: string; onCancel: () => void;
+}> = ({ net, names, state, label, onCancel }) => (
   <Box role="status">
     {state.status === 'running' && (
       <Stack direction="row" spacing={2} alignItems="center">
@@ -107,6 +110,6 @@ export const AnalysisProgress: React.FC<{ state: ShownState<unknown>; label: str
     {state.status === 'outdated' && (
       <Typography variant="body2">The last result is out of date, because the model, the rules or the settings changed. Start again.</Typography>
     )}
-    {state.status === 'failed' && <Typography variant="body2" color="error">{state.message}</Typography>}
+    {state.status === 'failed' && <Typography variant="body2" color="error">{errorText(net, names, state.message)}</Typography>}
   </Box>
 );

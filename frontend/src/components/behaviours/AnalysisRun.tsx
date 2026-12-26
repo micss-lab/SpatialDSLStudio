@@ -146,7 +146,7 @@ export const AnalysisRun: React.FC<AnalysisRunProps> = ({
             </>
           )}
         </Stack>
-        <AnalysisProgress state={state} onCancel={cancel} label="Studio calculates the run." />
+        <AnalysisProgress net={net} names={names} state={state} onCancel={cancel} label="Studio calculates the run." />
         {report && <RunResult report={report} />}
       </Stack>
     </Paper>

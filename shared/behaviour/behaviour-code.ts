@@ -11,7 +11,7 @@ import {
   resourceOf,
   ownerBehaviours,
 } from './behaviour-net';
-import { Expr, Value, canBeTrue, fieldsOf, isCertain, javascriptExpression, pythonExpression } from './expression';
+import { Expr, Value, ValueType, canBeTrue, fieldsOf, isCertain, javascriptExpression, pythonExpression, typeOfValue } from './expression';
 import { BehaviourRules, RuleVariable, RulesMetamodel, attributeValue, emptyRules, readExpression, ruleFindings, rulesOf } from './rules';
 import { dependentFields } from '../system-net/timed-net';
 
@@ -35,7 +35,7 @@ import { dependentFields } from '../system-net/timed-net';
  * suffix Behaviour.
  */
 const RESERVED_TYPE_NAMES = [
-  'Actions', 'Arc', 'BehaviourActions', 'Guards', 'Link', 'Net', 'Place', 'Robot', 'RobotBehaviourAgent', 'RobotBehaviours',
+  'Actions', 'Arc', 'BehaviourActions', 'Guards', 'Link', 'Net', 'Place', 'Robot', 'RobotBehaviourAgent', 'RobotBehaviours', 'SharedTokens',
   'Transition', 'ArrayList', 'Arrays', 'Collection', 'Collections', 'HashMap', 'IllegalStateException', 'Integer',
   'LinkedHashMap', 'List', 'Map', 'Object', 'Override', 'String', 'System',
 ];
@@ -91,7 +91,10 @@ export interface CodeWord {
   /** The word in the model, such as GoToPickup. */
   word: string;
   method: string;
-  /** A snake case name for the function that a user writes for the word. It starts with check_ or do_, so it is never a keyword. */
+  /**
+   * A name for the function that a user writes for the word: check_ or do_, and the word in snake case with the letters of
+   * its own alphabet. Words that have no letters, or that give the same name, also get a code, so no name depends on the order of the words.
+   */
   hook: string;
 }
 
@@ -112,6 +115,8 @@ export interface CodeGuard extends CodeWord {
   event?: true;
   /** The condition reads a sensor variable, or a variable that gets its value from one. */
   sensor?: true;
+  /** The sensor variables that the condition or the time needs, also through other variables. */
+  sensors?: string[];
   /** For a sensor condition, in a run without devices: true when some sensor values can make the condition true. */
   possiblePython?: string;
   possibleJavascript?: string;
@@ -142,6 +147,7 @@ export interface CodeAction extends CodeWord {
 }
 
 export interface CodeVariable extends RuleVariable {
+  type: ValueType;
   /** For a variable with a source: a snake case name for the function that reads it from the real world. */
   hook?: string;
   /** The start value of each owner, by owner ID. */
@@ -241,14 +247,37 @@ const method = (word: string, prefix: string): string => {
     : name;
 };
 
-/** The letters and digits of a text in snake case, without accents. Empty when it has none. */
-const snake = (text: string): string => words(text.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''))
-  .map(word => word.toLowerCase())
-  .join('_');
+const NOT_IN_NAME = new RegExp('[^\\p{L}\\p{M}\\p{Nd}]+', 'u');
 
-const hookName = (prefix: string, word: string, taken: Set<string>): string => (
-  unique(`${prefix}_${snake(word) || 'word'}`, taken, '_')
-);
+/** The letters and digits of a text in snake case, without the accents of Latin letters. Empty when it has none. */
+const snake = (text: string): string => text.normalize('NFKD')
+  .replace(/([A-Za-z])[\u0300-\u036f]+/g, '$1')
+  .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+  .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+  .split(NOT_IN_NAME)
+  .filter(Boolean)
+  .map(word => word.toLowerCase())
+  .join('_')
+  // Python reads each name in this form.
+  .normalize('NFKC');
+
+const shortHash = (text: string): string => {
+  let value = 5381;
+  for (let i = 0; i < text.length; i++) value = ((value * 33) ^ text.charCodeAt(i)) >>> 0;
+  return value.toString(36);
+};
+
+/** The hook name of each word. */
+const hookNames = (prefix: string, all: string[]): Record<string, string> => {
+  const different = all.filter((word, index) => word !== '' && all.indexOf(word) === index);
+  const result: Record<string, string> = {};
+  different.forEach(word => {
+    const name = snake(word);
+    const alone = name !== '' && different.filter(other => snake(other) === name).length === 1;
+    result[word] = [prefix, name || 'word', ...(alone ? [] : [shortHash(word)])].join('_');
+  });
+  return result;
+};
 
 /** The parameter links of the classes that are or extend a library transition, state or place, by link name. */
 function codeParameters(language: BehaviourLanguage): Record<string, CodeParameter> {
@@ -361,16 +390,12 @@ export function behaviourCode(
 
   /** The rules that read a value that the model does not give. */
   const missing: string[] = [];
-  /** `BehaviourElement` has no class ID. The roles tell a class of the language from a library class with the same name. */
-  const classIdOf = (element: BehaviourElement): string => Object.keys(language.classNames).find(id => (
-    language.classNames[id] === element.className && (language.roles[id] || []).join() === element.roles.join()
-  )) || element.className;
   /** The value of `link.attribute`, or undefined when the model does not give it. The first miss of a rule becomes a problem. */
   const linkedValue = (rule: string, field: string, target: string | undefined, from: string): Value | undefined => {
     const dot = field.indexOf('.');
     const attribute = field.slice(dot + 1);
     const element = target === undefined ? undefined : elementById[target];
-    const value = element ? attributeValue(metamodel, classIdOf(element), attribute, element.attributes[attribute]) : undefined;
+    const value = element ? attributeValue(metamodel, element.classId, attribute, element.attributes[attribute]) : undefined;
     if (value !== undefined && !Number.isNaN(value)) return value;
     if (missing.indexOf(rule) < 0) {
       missing.push(rule);
@@ -395,14 +420,13 @@ export function behaviourCode(
       .forEach(name => { result[name] = readExpression(set[name]); });
     return result;
   };
+  const changes = [
+    ...Object.keys(rules.actions).map(word => parsed(`actions.${word}.set`, rules.actions[word].set)),
+    parsed('movement.onMove', rules.movement && rules.movement.onMove),
+  ];
+  const sensors = variables.filter(variable => variable.source === 'sensor').map(variable => variable.name);
   /** The variables that a sensor gives, and those that get a value from them. */
-  const sensed = dependentFields(
-    [
-      ...Object.keys(rules.actions).map(word => parsed(`actions.${word}.set`, rules.actions[word].set)),
-      parsed('movement.onMove', rules.movement && rules.movement.onMove),
-    ],
-    variables.filter(variable => variable.source === 'sensor').map(variable => variable.name)
-  );
+  const sensed = dependentFields(changes, sensors);
   const allTransitions = nets.flatMap(net => net.transitions);
   const guardWords = usedWords(language.guards, allTransitions.map(transition => transition.guard));
   const actionWords = usedWords(language.actions, allTransitions.flatMap(transition => transition.actions));
@@ -480,17 +504,25 @@ export function behaviourCode(
       ? undefined
       : { python: pythonExpression(expr), javascript: javascriptExpression(expr) };
   };
-  const guardHooks = new Set<string>();
+  const guardHooks = hookNames('check', [...(language.guards.words || []), ...guardWords]);
   const guards = guardWords.map((word): CodeGuard => {
     const { condition, after, expected } = own(rules.guards, word) || {};
     const [conditionPath, afterPath, expectedPath] = guardPaths(word);
     const conditionCode = codeOf(conditionPath), afterCode = codeOf(afterPath), expectedCode = codeOf(expectedPath);
     const conditionExpr = own(expressions, conditionPath);
     const sensor = conditionExpr !== undefined && fieldsOf(conditionExpr).some(field => sensed.has(field));
+    const readFields = [conditionPath, afterPath].flatMap(path => {
+      const expr = own(expressions, path);
+      return expr === undefined ? [] : fieldsOf(expr);
+    });
+    const needed = sensors.filter(name => {
+      const given = dependentFields(changes, [name]);
+      return readFields.some(field => given.has(field));
+    });
     return {
       word,
       method: method(word, 'is'),
-      hook: hookName('check', word, guardHooks),
+      hook: guardHooks[word],
       ...(filled(condition) && { condition, ...conditionCode }),
       ...(filled(after) && { after, ...(afterCode && { afterPython: afterCode.python, afterJavascript: afterCode.javascript }) }),
       ...(filled(expected) && {
@@ -498,6 +530,7 @@ export function behaviourCode(
       }),
       ...(!filled(condition) && !filled(after) && { event: true as const }),
       ...(sensor && { sensor: true as const }),
+      ...(needed.length > 0 && { sensors: needed }),
       ...(sensor && conditionCode && {
         possiblePython: pythonExpression(canBeTrue(conditionExpr!, sensed)), possibleJavascript: javascriptExpression(canBeTrue(conditionExpr!, sensed)),
         certainPython: pythonExpression(isCertain(conditionExpr!, sensed)), certainJavascript: javascriptExpression(isCertain(conditionExpr!, sensed)),
@@ -505,14 +538,14 @@ export function behaviourCode(
       ...(((filled(condition) && !conditionCode) || (filled(after) && !afterCode)) && { manual: true as const }),
     };
   });
-  const actionHooks = new Set<string>();
+  const actionHooks = hookNames('do', [...(language.actions.words || []), ...actionWords]);
   const actions = actionWords.map((word): CodeAction => {
     const { set = {}, seconds, goTo, leave } = own(rules.actions, word) || {};
     const secondsCode = codeOf(`actions.${word}.seconds`);
     return {
       word,
       method: method(word, 'do'),
-      hook: hookName('do', word, actionHooks),
+      hook: actionHooks[word],
       set: Object.keys(set).map(variable => ({ variable, text: set[variable], ...codeOf(`actions.${word}.set.${variable}`) })),
       ...(filled(seconds) && {
         seconds, ...(secondsCode && { secondsPython: secondsCode.python, secondsJavascript: secondsCode.javascript }),
@@ -521,11 +554,11 @@ export function behaviourCode(
       ...(leave && { leave: true as const }),
     };
   });
-  const variableHooks = new Set<string>();
+  const variableHooks = hookNames('read', variables.map(variable => variable.name));
   const codeVariables = variables.map((variable): CodeVariable => {
     const start: Record<string, Value> = {};
     owners.forEach(owner => { start[owner.id] = owner.values[variable.name]; });
-    return { ...variable, ...(variable.source && { hook: hookName('read', variable.name, variableHooks) }), start };
+    return { ...variable, type: typeOfValue(variable.default), ...(variable.source && { hook: variableHooks[variable.name] }), start };
   });
   return {
     nets: codeNets, typeNames, guards, actions, parameters: codeParameters(language), variables: codeVariables, owners, resources, problems,

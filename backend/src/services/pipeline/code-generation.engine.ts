@@ -1,5 +1,6 @@
 import path from 'path';
 import Handlebars from 'handlebars';
+import { compileTemplate } from '../../../../shared/raw-blocks';
 import {
   CodeGenerationResult,
   CodeGenerationTemplate,
@@ -295,8 +296,8 @@ export class CodeGenerationEngine {
       // A getter on the last copy of the context, because a copy would read it and few templates need the net.
       Object.defineProperty(templateContext, 'systemNet', { enumerable: true, get: () => (systemNet ||= systemNetOf(model, metamodel)) });
       const { value: [content, outputName], warnings } = placementReads.track(template.name, () => [
-        engine.compile(template.templateContent, { noEscape: true })(templateContext),
-        engine.compile(template.outputPattern, { noEscape: true })(templateContext),
+        compileTemplate(engine, template.templateContent)(templateContext),
+        compileTemplate(engine, template.outputPattern)(templateContext),
       ]);
       templateWarnings.push(...warnings);
       const filename = claim(safeFilename(outputName));
