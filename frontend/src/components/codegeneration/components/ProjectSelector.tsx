@@ -17,6 +17,7 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { CodeGenerationProject, Metamodel } from '../../../models/types';
+import { AddBehaviourControllerButton } from './AddBehaviourControllerButton';
 
 interface ProjectSelectorProps {
   selectedProject: string;
@@ -25,6 +26,9 @@ interface ProjectSelectorProps {
   metamodels: Metamodel[];
   onProjectChange: (event: SelectChangeEvent<string>) => void;
   onNewProject: () => void;
+  onAddBehaviourController: (metamodel: Metamodel) => Promise<void>;
+  /** The metamodel of the model that the page was opened for. */
+  modelMetamodelId?: string;
   onGenerate: () => void;
   canCreate: boolean;
   canGenerate: boolean;
@@ -41,11 +45,14 @@ export const ProjectSelector: React.FC<ProjectSelectorProps> = ({
   metamodels,
   onProjectChange,
   onNewProject,
+  onAddBehaviourController,
+  modelMetamodelId,
   onGenerate,
   canCreate,
   canGenerate,
   generating = false
 }) => {
+  const selectedTarget = [...projects, ...exampleProjects].find(project => project.id === selectedProject)?.targetMetamodelId;
   return (
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
       {/* Generate Code operates on the selected project, so they form one group */}
@@ -92,13 +99,20 @@ export const ProjectSelector: React.FC<ProjectSelectorProps> = ({
       </Box>
 
       {canCreate && (
-        <Button
-          variant="outlined"
-          startIcon={<AddIcon />}
-          onClick={onNewProject}
-        >
-          New Configuration
-        </Button>
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+          <AddBehaviourControllerButton
+            metamodels={metamodels}
+            preferredMetamodelId={modelMetamodelId || selectedTarget}
+            onAdd={onAddBehaviourController}
+          />
+          <Button
+            variant="outlined"
+            startIcon={<AddIcon />}
+            onClick={onNewProject}
+          >
+            New Configuration
+          </Button>
+        </Box>
       )}
     </Box>
   );

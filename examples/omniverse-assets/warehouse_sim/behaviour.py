@@ -6,8 +6,8 @@ and each robot names its net in `behaviour`. A robot without a behaviour runs
 DEFAULT_NET, the cycle the brain always ran.
 
 Each robot is one token. The robot tokens start in the place with
-`robotStart`. A place with `initialTokens` above 0 holds shared tokens, such
-as a free charger, and robots that use the same net share them. A transition
+`robotStart`. A place that is `shared` or has `initialTokens` above 0 holds
+shared tokens, such as a free charger, and robots that use the same net share them. A transition
 moves one robot token from one robot place to one robot place, and takes and
 gives shared tokens on its other arcs.
 
@@ -73,10 +73,11 @@ class BehaviourNet:
             raise ValueError("Behaviour %r (%s) needs one place or state where robots start; it has %d."
                              % (self.name, self.id, len(starts)))
         self.start = starts[0]["id"]
-        if self.tokens[self.start]:
-            raise ValueError("%s%s is where robots start, so it cannot hold shared tokens (InitialTokens)."
+        shared = {pid for pid, place in self.places.items() if place.get("shared") or self.tokens[pid]}
+        if self.start in shared:
+            raise ValueError("%s%s is where robots start, so it cannot hold shared tokens (InitialTokens or Shared)."
                              % (_label("Place", starts[0]), owner))
-        self.robot_places = {pid for pid, count in self.tokens.items() if count == 0}
+        self.robot_places = set(self.places) - shared
 
         self.inputs = {t["id"]: [] for t in self.transitions}
         self.outputs = {t["id"]: [] for t in self.transitions}
@@ -103,7 +104,7 @@ class BehaviourNet:
             robot_out = [(pid, w) for pid, w in self.outputs[transition["id"]] if pid in self.robot_places]
             if len(robot_in) != 1 or len(robot_out) != 1 or robot_in[0][1] != 1 or robot_out[0][1] != 1:
                 raise ValueError("%s needs one arc of weight 1 from a place that holds robots and one to such a "
-                                 "place. A place with InitialTokens holds shared tokens, not robots." % label)
+                                 "place. A place with InitialTokens or Shared holds shared tokens, not robots." % label)
             self.robot_input[transition["id"]] = robot_in[0][0]
         self.robots = {}
 

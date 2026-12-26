@@ -96,8 +96,8 @@ describe('behaviour of a language that imports the Behaviour library', () => {
   it('reads the word settings that the Behaviour library declares', () => {
     const settings = getLibrary(BEHAVIOUR_LIBRARY, 1)!.settings || [];
 
-    expect(settings.map(setting => [setting.key, setting.kind])).toEqual([['guardWords', 'enum'], ['actionWords', 'enum']]);
-    expect([language.guards.description, language.actions.description]).toEqual(settings.map(setting => setting.description));
+    expect(settings.map(setting => [setting.key, setting.kind])).toEqual([['guardWords', 'enum'], ['actionWords', 'enum'], ['rules', 'rules']]);
+    expect([language.guards.description, language.actions.description]).toEqual(settings.slice(0, 2).map(setting => setting.description));
   });
 
   it('accepts any word with one warning when the import names no word enumerations', () => {

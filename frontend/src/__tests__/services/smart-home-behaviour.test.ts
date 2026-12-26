@@ -16,6 +16,7 @@ import { ModelMigrationService } from '../../services/model/model-migration.serv
 import { ModelElementCrudService } from '../../services/model/model-element-crud.service';
 import { behaviourElements, behaviourLanguage, modelBehaviours, ownerBehaviours } from '../../services/behaviour/behaviour-net';
 import { behaviourFindings, reachabilityGraph } from '../../services/behaviour/behaviour-analysis';
+import { ruleFindings, rulesOf, rulesText } from '../../services/behaviour/rules';
 
 const metamodel = withImports(metamodelData as unknown as Metamodel);
 const model = modelData as unknown as Model;
@@ -41,17 +42,23 @@ const validate = (target: Model, targetMetamodel: Metamodel) => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('Smart Home behaviours', () => {
-  it('imports the Behaviour library with the home guard and action words', () => {
+  it('imports the Behaviour library with the home guard and action words and their rules', () => {
     const own = metamodelData as unknown as Metamodel;
     expect(own.imports).toEqual([{
       library: 'spatialdsl.behaviour',
       version: 1,
-      settings: { guardWords: enumId('HomeGuards', own), actionWords: enumId('HomeActions', own) },
+      settings: { guardWords: enumId('HomeGuards', own), actionWords: enumId('HomeActions', own), rules: rulesText(rulesOf(own)) },
     }]);
     expect(metamodel.classes.filter(metaClass => metaClass.importedFrom).map(metaClass => metaClass.name))
       .toEqual(library.classes.map(metaClass => metaClass.name));
 
+    const rules = rulesOf(metamodel);
+    expect(ruleFindings(metamodel, rules)).toEqual([]);
+    expect(rules.movement).toBeUndefined();
+
     const { language } = behavioursOf(model, metamodel);
+    expect(Object.keys(rules.guards)).toEqual(language.guards.words);
+    expect(Object.keys(rules.actions)).toEqual(language.actions.words);
     expect(language.guards.words).toEqual(['MotionDetected', 'NoMotion', 'TooCold', 'WarmEnough']);
     expect(language.actions.words).toEqual(['TurnOn', 'TurnOff', 'StartHeating', 'StopHeating']);
     expect(language.roles[classId('SmartPlug')]).toEqual(['BehaviourOwner']);

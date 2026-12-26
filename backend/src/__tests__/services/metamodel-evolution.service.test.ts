@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { mockReset } from 'jest-mock-extended';
 import { Metamodel } from '../../../../shared/types';
 import { prismaMock } from '../helpers/prisma.mock';
@@ -423,6 +425,46 @@ describe('MetamodelEvolutionService', () => {
       { kind: 'remove-class', classId: 'robot-class', deleteInstances: true },
     ]);
     expect(report.blockers).toEqual([expect.stringContaining('links surviving elements to instances of removed classes')]);
+  });
+
+  it('blocks a rename only for a generator that reads the name from the model', async () => {
+    const root = path.resolve(__dirname, '../../../..');
+    const controller = JSON.parse(fs.readFileSync(path.join(root, 'frontend/src/examples/data/behaviour-controller-project.json'), 'utf8'));
+    const blockersFor = async (names: { class?: string; attribute?: string }, templates: Array<Record<string, unknown>>) => {
+      const named = (className: string, attribute: string): Metamodel => ({
+        ...currentMetamodel,
+        classes: currentMetamodel.classes.map(metaClass => ({
+          ...metaClass, name: className, attributes: metaClass.attributes.map(item => ({ ...item, name: attribute })),
+        })),
+      });
+      const before = named(names.class || 'Pump', names.attribute || 'Speed');
+      const next = named(names.class ? `${names.class}X` : 'Pump', names.attribute ? `${names.attribute}X` : 'Speed');
+      prismaMock.metamodel.findFirst.mockResolvedValue({ ...metamodelRow, classes: before.classes } as any);
+      prismaMock.model.findMany.mockResolvedValue([]);
+      prismaMock.codeGenerationProject.findMany.mockResolvedValue([{ id: 'g', name: 'Mine', templates }] as any);
+      return (await metamodelEvolutionService.preview(projectId, metamodelId, next)).blockers;
+    };
+    const blocked = ['Generator Mine must be updated before applying this breaking evolution'];
+    const text = (templateContent: string, outputPattern = 'out.txt') => [{ templateContent, outputPattern }];
+
+    for (const names of [{ class: 'Device' }, { class: 'Controller' }, { attribute: 'name' }, { attribute: 'state' }, { attribute: 'time' }]) {
+      expect(await blockersFor(names, controller.templates)).toEqual([]);
+    }
+    expect(await blockersFor({ class: 'Device' }, text('Device {{! Device }}{{{{raw}}}}{{Device}}{{{{/raw}}}} {{DeviceList}} {{model.Device}}'))).toEqual([]);
+    expect(await blockersFor({ attribute: 'Speed' }, text('{{settings.Speed}} {{#each behaviourCode.nets}}{{Speed}}{{/each}}'))).toEqual([]);
+
+    for (const use of [
+      '{{#each elementsByClassName.Device}}{{/each}}', '{{#each Device}}{{/each}}', '{{countByClassName "Device"}}',
+      '{{#each elements}}{{#if (eq metaClassName "Device")}}x{{/if}}{{/each}}', '{{#each broken}}{{Device}}',
+    ]) expect(await blockersFor({ class: 'Device' }, text(use))).toEqual(blocked);
+    for (const use of [
+      '{{#each elements}}{{name}}{{/each}}', '{{#each elementsByClassName.Pump}}{{#each tasks}}{{../name}}{{/each}}{{/each}}', '{{Pump.[0].style.name}}',
+      '{{#each behaviourCode.nets}}{{#each transitions}}{{params.name.id}}{{/each}}{{/each}}', '{{#each behaviourCode.nets}}{{#each @root.elements}}{{name}}{{/each}}{{/each}}',
+    ]) expect(await blockersFor({ attribute: 'name' }, text(use))).toEqual(blocked);
+    expect(await blockersFor({ attribute: 'name' }, text('', '{{Pump.name}}.txt'))).toEqual(blocked);
+    const setting = (mainClass: string) => [{ templateContent: '{{settings.mainClass}}', outputPattern: 'out.txt', settings: { mainClass } }];
+    expect(await blockersFor({ class: 'Device' }, setting('Device'))).toEqual(blocked);
+    expect(await blockersFor({ class: 'Device' }, setting('DeviceList'))).toEqual([]);
   });
 });
 

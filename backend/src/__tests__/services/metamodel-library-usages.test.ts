@@ -36,11 +36,12 @@ const home = (classes: MetaClass[] = [lamp, room]): Metamodel => withImports({
 });
 
 describe('library settings', () => {
-  it('declares the guard and action word enumerations of Behaviour v1', () => {
+  it('declares the word enumerations and the rules of Behaviour v1', () => {
     expect(behaviour.description).toEqual(expect.any(String));
     expect(behaviour.settings).toEqual([
       { key: 'guardWords', label: 'Guard words', description: 'The enumeration that lists the guard words of this language', kind: 'enum' },
       { key: 'actionWords', label: 'Action words', description: 'The enumeration that lists the action words of this language', kind: 'enum' },
+      { key: 'rules', label: 'Behaviour rules', description: 'What the guard and action words mean. Change the rules on the Behaviours page', kind: 'rules' },
     ]);
   });
 

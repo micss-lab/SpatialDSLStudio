@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import DiagramElementProperties from '../../components/diagram/DiagramElementProperties';
 import { diagramService } from '../../services/diagram';
+import { getLibrary } from '../../services/libraries';
 import { modelService } from '../../services/model';
 
 jest.mock('../../components/diagram/ElementAppearanceSelector', () => () => null);
@@ -146,4 +147,31 @@ describe('DiagramElementProperties property sections', () => {
 
     expect(await screen.findByRole('spinbutton', { name: 'BatteryLevel' })).toHaveValue(0);
   });
+});
+
+it('suggests the words of the language for the guard and the actions of a transition', async () => {
+  const library = getLibrary('spatialdsl.behaviour', 1)!;
+  const transition = library.classes.find(({ name }) => name === 'Transition')!;
+  const words = (id: string, names: string[]) => ({ id, name: id, literals: names.map(name => ({ name })) });
+  (modelService.getModelById as jest.Mock).mockReturnValue({
+    ...model, elements: [{ id: 'step', modelElementId: transition.id, style: { name: 'Step', Action: 'Open, Cl' }, references: {} }],
+  });
+  const { container } = render(
+    <DiagramElementProperties
+      element={{ id: 'step', type: 'node', modelElementId: transition.id, style: {} }}
+      metamodel={{
+        ...metamodel, classes: library.classes, enums: [words('guards', ['TooHigh', 'TooLow']), words('actions', ['Open', 'Close'])],
+        imports: [{ library: library.library, version: library.version, settings: { guardWords: 'guards', actionWords: 'actions' } }],
+      }}
+      diagramId="diagram-1"
+      onChange={jest.fn()}
+    />
+  );
+  await screen.findByDisplayValue('Open, Cl');
+  const suggestions = (label: string) => {
+    const list = screen.getByLabelText(label).getAttribute('list');
+    return Array.from(container.querySelectorAll(`datalist[id="${list}"] option`)).map(option => option.getAttribute('value'));
+  };
+  expect(suggestions('Guard')).toEqual(['TooHigh', 'TooLow']);
+  expect(suggestions('Action')).toEqual(['Open, Close']);
 });

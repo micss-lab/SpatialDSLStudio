@@ -5,6 +5,7 @@ import {
   WordList,
   hasRole,
   isBehaviour,
+  isSharedPlace,
   isTransition,
   lookup,
   modelBehaviours,
@@ -16,8 +17,8 @@ import {
  * Checks of a behaviour net before a run.
  *
  * The firing rule is the rule of the runtimes, such as the robot brain
- * (warehouse_sim/behaviour.py). A place with `initialTokens` above 0 holds
- * shared tokens. Every other place holds owners, and each owner is one token.
+ * (warehouse_sim/behaviour.py). A place that is `shared` or has
+ * `initialTokens` above 0 holds shared tokens. Every other place holds owners, and each owner is one token.
  * A transition fires when its input places hold enough tokens and its output
  * places have room within their capacity after the step. A runtime also needs
  * the guard to be true; these checks treat every guard as possibly true.
@@ -200,10 +201,10 @@ function runProblems(net: BehaviourNet, owners: number, location: string): Behav
   if (starts.length !== 1) return null;
   const owner = `of behaviour ${quoted(net.name)}`;
   const start = starts[0];
-  if (start.initialTokens > 0) {
+  if (isSharedPlace(start)) {
     return [{
       severity: 'error', elementId: start.id, location,
-      message: `Place ${quoted(start.name)} ${owner} is where owners start, so it cannot hold shared tokens (InitialTokens).`,
+      message: `Place ${quoted(start.name)} ${owner} is where owners start, so it cannot hold shared tokens (InitialTokens or Shared).`,
     }];
   }
   const findings: BehaviourFinding[] = [];
@@ -213,7 +214,7 @@ function runProblems(net: BehaviourNet, owners: number, location: string): Behav
       message: `Place ${quoted(start.name)} ${owner} has Capacity ${start.capacity}, but ${ownerWord(owners)} start there.`,
     });
   }
-  const ownerPlaces = new Set(net.places.filter(place => place.initialTokens === 0).map(place => place.id));
+  const ownerPlaces = new Set(net.places.filter(place => !isSharedPlace(place)).map(place => place.id));
   let incomplete = false;
   net.transitions.forEach(transition => {
     const inputs = net.arcs.filter(arc => arc.to === transition.id);
@@ -228,7 +229,7 @@ function runProblems(net: BehaviourNet, owners: number, location: string): Behav
       findings.push({
         severity: 'error', elementId: transition.id, location,
         message: `Transition ${quoted(transition.name)} ${owner} needs one arc of weight 1 from a place that holds owners`
-          + ' and one arc of weight 1 to such a place. A place with InitialTokens holds shared tokens, not owners.',
+          + ' and one arc of weight 1 to such a place. A place with InitialTokens or Shared holds shared tokens, not owners.',
       });
     }
   });
@@ -261,7 +262,7 @@ export function netFindings(net: BehaviourNet, owners: number, limit = MARKING_L
     const marking = graph.markings[analysis.deadlocks[0]];
     const ownerPlaces = net.places
       .map((place, index) => ({ place, tokens: marking[index] }))
-      .filter(({ place, tokens }) => place.initialTokens === 0 && tokens > 0);
+      .filter(({ place, tokens }) => !isSharedPlace(place) && tokens > 0);
     const where = ownerPlaces.map(({ place, tokens }) => `${ownerWord(tokens)} in ${quoted(place.name)}`).join(' and ');
     const path = pathTo(graph, analysis.deadlocks[0]).map(id => quoted(nameOf[id]));
     const others = analysis.deadlocks.length - 1;
@@ -357,7 +358,7 @@ export function structureFindings(elements: BehaviourElement[]): BehaviourFindin
         findings.push({
           severity: 'error', elementId: element.id, location: `${location}.tokens`,
           message: `Place ${name} has InitialTokens ${String(element.attributes.InitialTokens)}. Use a whole number of 0 or more.`
-            + ' These tokens are not owners, for example a free charger.',
+            + ' These tokens are not owners, for example a free machine.',
         });
       } else if (!isEmpty(element.attributes.Capacity) && (!Number.isInteger(capacity) || capacity < 1 || capacity < tokens)) {
         findings.push({
@@ -468,6 +469,22 @@ export function wordFindings(elements: BehaviourElement[], language: BehaviourLa
 }
 
 /**
+ * The net without the shared places that other nets use too. Alone, the net
+ * would wait for tokens that only the other nets bring, so only the check of
+ * all behaviours together can judge these places.
+ */
+const withoutCommonPlaces = (net: BehaviourNet, nets: BehaviourNet[]): BehaviourNet => {
+  const common = net.places.filter(place => isSharedPlace(place)
+    && nets.some(other => other.id !== net.id && other.places.some(candidate => candidate.id === place.id))).map(place => place.id);
+  if (common.length === 0) return net;
+  return {
+    ...net,
+    places: net.places.filter(place => common.indexOf(place.id) < 0),
+    arcs: net.arcs.filter(arc => common.indexOf(arc.from) < 0 && common.indexOf(arc.to) < 0),
+  };
+};
+
+/**
  * The findings for the behaviours of a model: the structure checks, the words
  * of the language, and the check of each state machine and Petri net for the
  * number of owners that use it (at least 1).
@@ -477,9 +494,11 @@ export function behaviourFindings(
   language: BehaviourLanguage,
   limit = MARKING_LIMIT
 ): BehaviourFinding[] {
+  const behaviours = modelBehaviours(elements);
+  const nets = behaviours.map(({ net }) => net);
   return [
     ...structureFindings(elements),
     ...wordFindings(elements, language),
-    ...modelBehaviours(elements).flatMap(({ net, owners }) => netFindings(net, owners, limit)),
+    ...behaviours.flatMap(({ net, owners }) => netFindings(withoutCommonPlaces(net, nets), owners, limit)),
   ];
 }

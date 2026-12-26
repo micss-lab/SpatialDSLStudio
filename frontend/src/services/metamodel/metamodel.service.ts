@@ -3,8 +3,9 @@ import { v4 as uuidv4 } from 'uuid';
 import { metaMetamodelService } from '../metametamodel';
 import { exampleDataService } from './exampleData.service';
 import { apiClient, API_ENDPOINTS } from '../core';
+import { SavedChange } from './save-queue';
 import { migrateMetamodels } from './metamodel-migration.service';
-import { syncMetamodelToAPI, saveMetamodelToAPI, deleteMetamodelFromAPI } from './metamodel-api-sync.service';
+import { syncMetamodelToAPI, saveMetamodelToAPI, saveMetamodelChangeToAPI, deleteMetamodelFromAPI } from './metamodel-api-sync.service';
 import {
   validateMetamodel,
   validateMetaClassSettings,
@@ -135,7 +136,7 @@ class MetamodelService {
     if (changedMetamodelId) {
       const metamodel = this.metamodels.find(m => m.id === changedMetamodelId);
       if (metamodel) {
-        syncMetamodelToAPI(metamodel, this.syncedToDb, this.pendingSaves);
+        syncMetamodelToAPI(metamodel, this.syncedToDb, this.pendingSaves, () => this.getMetamodelById(changedMetamodelId));
       }
     }
   }
@@ -573,6 +574,26 @@ class MetamodelService {
     this.metamodels[index] = metamodel;
     this.saveToStorage(id);
     return metamodel;
+  }
+
+  /**
+   * Changes a metamodel and waits for the server. The change gets the
+   * metamodel as it is after the earlier saves. When the save fails, it
+   * rejects and Studio keeps the metamodel as it was.
+   */
+  saveMetamodel(id: string, change: (current: Metamodel) => Metamodel): Promise<SavedChange<Metamodel>> {
+    return saveMetamodelChangeToAPI(id, {
+      read: () => this.getMetamodelById(id),
+      write: next => { this.metamodels = this.metamodels.map(candidate => (candidate.id === id ? next : candidate)); },
+      change: current => {
+        const changed = change(current);
+        if (changed === current) return current;
+        const metamodel = withImports(changed);
+        const errors = [...validateImports(metamodel.imports), ...validateMetaClassSettings(metamodel)];
+        if (errors.length > 0) throw new Error(errors[0]);
+        return metamodel;
+      },
+    }, this.syncedToDb, this.pendingSaves);
   }
 
   /**

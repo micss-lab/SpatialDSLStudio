@@ -90,10 +90,10 @@ export class DiagramApiSyncService {
   }
 
   /**
-   * Save a single diagram to API (for initial creation)
+   * Create a diagram in the API. Rejects when the save fails.
    */
-  saveDiagramToAPI(diagram: Diagram): void {
-    const saveData = {
+  async createDiagramInAPI(diagram: Diagram): Promise<void> {
+    await apiClient.post<Diagram>(API_ENDPOINTS.DIAGRAMS, {
       id: diagram.id,
       name: diagram.name,
       description: diagram.description,
@@ -105,12 +105,17 @@ export class DiagramApiSyncService {
       gridSettings: diagram.gridSettings,
       schemaVersion: diagram.schemaVersion || 2,
       migrationWarnings: diagram.migrationWarnings || [],
-    };
+    });
+    this.syncedToDb.add(diagram.id);
+  }
 
+  /**
+   * Save a single diagram to API (for initial creation)
+   */
+  saveDiagramToAPI(diagram: Diagram): void {
     const savePromise = (async () => {
       try {
-        await apiClient.post<Diagram>(API_ENDPOINTS.DIAGRAMS, saveData);
-        this.syncedToDb.add(diagram.id);
+        await this.createDiagramInAPI(diagram);
       } catch (err) {
         reportSaveError('the view', err);
       } finally {

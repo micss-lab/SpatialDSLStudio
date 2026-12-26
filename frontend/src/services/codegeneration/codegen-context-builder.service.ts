@@ -392,7 +392,7 @@ export class CodegenContextBuilderService {
     context.placedElementsByClassName = placedElementsByClassName;
     context.assetManifest = plan.manifest;
     context.behaviourNets = behaviours.nets;
-    context.behaviourCode = behaviourCode(behaviours.nets, behaviourInputs, language);
+    context.behaviourCode = behaviourCode(behaviours.nets, behaviourInputs, language, metamodel);
     
     // Count elements by type (using IDs)
     context.countByClass = {};

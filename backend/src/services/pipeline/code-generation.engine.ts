@@ -1,5 +1,6 @@
 import path from 'path';
 import Handlebars from 'handlebars';
+import { compileTemplate } from '../../../../shared/raw-blocks';
 import {
   CodeGenerationResult,
   CodeGenerationTemplate,
@@ -30,6 +31,7 @@ import {
 import { utf8Decode } from '../../../../shared/packaging/bytes';
 import { behaviourElements, behaviourLanguage, ownerBehaviours } from '../../../../shared/behaviour/behaviour-net';
 import { behaviourCode } from '../../../../shared/behaviour/behaviour-code';
+import { SystemNetResult, systemNetOf } from '../../../../shared/system-net/system-net';
 import { PlacementReadTracker } from '../../../../shared/packaging/placement-reads';
 import { elementPlacement, isPlaced, placementLookup } from '../../../../shared/placement';
 import { contentHash } from '../lifecycle/canonical';
@@ -251,7 +253,7 @@ export class CodeGenerationEngine {
       placedElementsByClassName: placedByClassName,
       assetManifest: plan.manifest,
       behaviourNets: behaviours.nets,
-      behaviourCode: behaviourCode(behaviours.nets, behaviourInputs, language),
+      behaviourCode: behaviourCode(behaviours.nets, behaviourInputs, language, metamodel),
       countByClassId,
       countByClassName,
       ...classAliases,
@@ -278,6 +280,7 @@ export class CodeGenerationEngine {
     const plan = this.planSceneAssets(model, metamodel, options.assets, { readableUploads: new Set(uploads.keys()) });
     const placementReads = new PlacementReadTracker();
     const context = this.buildContext(model, metamodel, plan, placementReads);
+    let systemNet: SystemNetResult | undefined;
     const templateWarnings: string[] = [];
     const filenames = new Set<string>();
     const claim = (filename: string): string => {
@@ -290,9 +293,11 @@ export class CodeGenerationEngine {
         throw new ApiError(409, `Template ${template.name} targets a different metamodel`);
       }
       const templateContext = { ...context, settings: template.settings || {} };
+      // A getter on the last copy of the context, because a copy would read it and few templates need the net.
+      Object.defineProperty(templateContext, 'systemNet', { enumerable: true, get: () => (systemNet ||= systemNetOf(model, metamodel)) });
       const { value: [content, outputName], warnings } = placementReads.track(template.name, () => [
-        engine.compile(template.templateContent, { noEscape: true })(templateContext),
-        engine.compile(template.outputPattern, { noEscape: true })(templateContext),
+        compileTemplate(engine, template.templateContent)(templateContext),
+        compileTemplate(engine, template.outputPattern)(templateContext),
       ]);
       templateWarnings.push(...warnings);
       const filename = claim(safeFilename(outputName));

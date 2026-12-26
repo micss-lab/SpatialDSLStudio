@@ -37,7 +37,21 @@ export class DiagramCrudService {
     saveCallback: (diagram: Diagram) => void,
     options: { viewpointId?: string; representationDescriptionId?: string; description?: string } = {}
   ): Diagram {
-    const newDiagram: Diagram = {
+    const newDiagram = this.newDiagram(name, modelId, options);
+    this.diagrams.push(newDiagram);
+    saveCallback(newDiagram);
+    return newDiagram;
+  }
+
+  /**
+   * A diagram that is not stored yet
+   */
+  newDiagram(
+    name: string,
+    modelId: string,
+    options: { viewpointId?: string; representationDescriptionId?: string; description?: string; includedElementIds?: string[] } = {}
+  ): Diagram {
+    return {
       id: uuidv4(),
       name,
       description: options.description,
@@ -45,7 +59,7 @@ export class DiagramCrudService {
       viewpointId: options.viewpointId,
       representationDescriptionId: options.representationDescriptionId,
       elements: [],
-      includedElementIds: [],
+      includedElementIds: options.includedElementIds || [],
       schemaVersion: 2,
       migrationWarnings: [],
       gridSettings: {
@@ -53,9 +67,6 @@ export class DiagramCrudService {
         sizeY: 20000  // Default 20m
       }
     };
-    this.diagrams.push(newDiagram);
-    saveCallback(newDiagram);
-    return newDiagram;
   }
 
   /**

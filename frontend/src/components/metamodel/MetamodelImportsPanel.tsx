@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -21,9 +22,11 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { LibraryMetamodel, LibrarySetting, MetaEnum, Metamodel, MetamodelImport } from '../../models/types';
-import { getLibrary, importsOf, libraryLabel, listLibraries, withoutImports } from '../../services/libraries';
+import { useProject } from '../../contexts/ProjectContext';
+import { getLibrary, importsOf, libraryLabel, libraryUsages, listLibraries, withoutImports } from '../../services/libraries';
 import { metamodelService } from '../../services/metamodel';
 import { modelService } from '../../services/model';
+import { SetupConfirmDialog } from '../behaviours/SetupConfirmDialog';
 import { LibraryChip } from './libraryClassOptions';
 
 interface MetamodelImportsPanelProps {
@@ -39,6 +42,15 @@ interface SettingRow {
   value: string;
 }
 
+const isRulesSetting = (setting: LibrarySetting): boolean => setting.kind === 'rules';
+
+/** The settings of an import that this panel does not edit, because another page does. */
+const rulesSettingsOf = (entry: MetamodelImport | undefined): Record<string, string> => Object.fromEntries(
+  ((entry && getLibrary(entry.library, entry.version)?.settings) || [])
+    .filter(setting => isRulesSetting(setting) && entry!.settings?.[setting.key])
+    .map(setting => [setting.key, entry!.settings![setting.key]])
+);
+
 const otherRowsOf = (entry: MetamodelImport, declared: LibrarySetting[]): SettingRow[] => (
   Object.entries(entry.settings || {})
     .filter(([key]) => !declared.some(setting => setting.key === key))
@@ -50,6 +62,8 @@ interface ImportCardProps {
   library: LibraryMetamodel | undefined;
   ownEnums: MetaEnum[];
   readOnly: boolean;
+  /** The page that edits the behaviour rules. */
+  rulesPage: string;
   expanded: boolean;
   onToggle: () => void;
   onRemove: () => void;
@@ -57,11 +71,11 @@ interface ImportCardProps {
 }
 
 const ImportCard: React.FC<ImportCardProps> = ({
-  entry, library, ownEnums, readOnly, expanded, onToggle, onRemove, onSaveSettings,
+  entry, library, ownEnums, readOnly, rulesPage, expanded, onToggle, onRemove, onSaveSettings,
 }) => {
   const label = libraryLabel(entry);
   const declared = library?.settings || [];
-  const declaredValuesOf = () => Object.fromEntries(declared.map(setting => [setting.key, entry.settings?.[setting.key] || '']));
+  const declaredValuesOf = () => Object.fromEntries(declared.filter(setting => !isRulesSetting(setting)).map(setting => [setting.key, entry.settings?.[setting.key] || '']));
   const [textValues, setTextValues] = useState<Record<string, string>>(declaredValuesOf);
   const [rows, setRows] = useState<SettingRow[]>(() => otherRowsOf(entry, declared));
   const storedSettings = JSON.stringify(entry.settings || {});
@@ -125,7 +139,11 @@ const ImportCard: React.FC<ImportCardProps> = ({
 
       <Typography variant="subtitle2" sx={{ mt: 1.5, mb: 1 }}>Settings</Typography>
       {declared.map(setting => (
-        setting.kind === 'enum' ? (
+        isRulesSetting(setting) ? (
+          <Typography key={setting.key} variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+            {setting.label}: you edit them on the <Link to={rulesPage}>Behaviours page</Link>.
+          </Typography>
+        ) : setting.kind === 'enum' ? (
           <TextField
             key={setting.key}
             select
@@ -213,6 +231,8 @@ export const MetamodelImportsPanel: React.FC<MetamodelImportsPanelProps> = ({
 }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<MetamodelImport | null>(null);
+  const { project } = useProject();
   const imports = importsOf(metamodel);
   const ownEnums = withoutImports(metamodel).enums || [];
   const available = listLibraries().filter(library => !imports.some(entry => entry.library === library.library));
@@ -226,6 +246,12 @@ export const MetamodelImportsPanel: React.FC<MetamodelImportsPanelProps> = ({
       setError(changeError instanceof Error ? changeError.message : String(changeError));
     }
   };
+
+  const remove = (entry: MetamodelImport) => run(() => metamodelService.removeImport(
+    metamodel.id,
+    entry,
+    modelService.getModelsByMetamodelId(metamodel.id)
+  ));
 
   return (
     <Box sx={{ p: 2 }}>
@@ -258,14 +284,35 @@ export const MetamodelImportsPanel: React.FC<MetamodelImportsPanelProps> = ({
           readOnly={readOnly}
           expanded={Boolean(expandedLibraries[entry.library])}
           onToggle={() => onToggleLibrary(entry.library)}
-          onRemove={() => run(() => metamodelService.removeImport(
-            metamodel.id,
-            entry,
-            modelService.getModelsByMetamodelId(metamodel.id)
-          ))}
-          onSaveSettings={settings => run(() => metamodelService.updateImportSettings(metamodel.id, entry.library, settings))}
+          rulesPage={`/projects/${project.id}/behaviours?metamodel=${encodeURIComponent(metamodel.id)}&tab=language`}
+          onRemove={() => {
+            const models = modelService.getModelsByMetamodelId(metamodel.id);
+            const losesRules = Object.keys(rulesSettingsOf(entry)).length > 0 && libraryUsages(metamodel, entry, models).length === 0;
+            if (losesRules) setRemoving(entry);
+            else remove(entry);
+          }}
+          onSaveSettings={settings => run(() => {
+            const stored = importsOf(metamodelService.getMetamodelById(metamodel.id) || metamodel)
+              .find(candidate => candidate.library === entry.library);
+            return metamodelService.updateImportSettings(metamodel.id, entry.library, { ...settings, ...rulesSettingsOf(stored) });
+          })}
         />
       ))}
+
+      <SetupConfirmDialog
+        open={removing !== null}
+        title="Remove the import and its rules?"
+        action="Remove import"
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (removing) remove(removing);
+          setRemoving(null);
+        }}
+      >
+        <Typography>
+          This import holds the behaviour rules of the language. If you remove it, the rules are lost.
+        </Typography>
+      </SetupConfirmDialog>
 
       <Dialog open={pickerOpen} onClose={() => setPickerOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>Add import</DialogTitle>

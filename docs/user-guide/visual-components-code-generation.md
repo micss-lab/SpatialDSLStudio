@@ -172,8 +172,9 @@ model into Java. They use the package `warehouse.mas`, like `Config.java`.
   the room. Then it calls the actions of the transition in order, and returns
   the transition, or `null` when no transition can fire. This is the step rule
   of the robot brain, so a step names the same IDs as the brain's run log.
-- Robots that use the same net share its shared tokens (places with
-  `InitialTokens` above 0), such as a free charger. Thus two robots on the
+- All nets share the shared tokens (places with `Shared` or with
+  `InitialTokens` above 0), such as a free charger. Places of different nets
+  that link to the same element hold the same tokens. Thus two robots on the
   `Shared charger` net of the starter model never hold the charger at the same
   time.
 - `BehaviourActions.java` has one `Guards` method for each guard word and one

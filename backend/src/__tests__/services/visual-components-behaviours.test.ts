@@ -137,11 +137,44 @@ describe('robot behaviours in the Visual Components configuration', () => {
     const behaviours = (await generate(model))['RobotBehaviours.java'];
 
     expect(behaviours).toContain('public static final class SharedCharger extends Net {');
-    expect(behaviours).toContain('new Place(CHARGER_FREE, "Charger free", false, 1, 1),');
+    expect(behaviours).toContain(`new Place(CHARGER_FREE, "Charger free", false, 1, 1, "${idOf(model, 'Idle Location')}"),`);
     expect(behaviours).toContain(`new Arc("${idOf(model, 'Arc 15')}", RELEASE_THE_CHARGER, CHARGER_FREE, 1),`);
     expect(behaviours).toContain(`null, null, new Link("${idOf(model, 'Idle Location')}", "Idle Location")),`);
     expect(behaviours).toContain(`add(nets, "${idOf(model, 'Mobile Robot Resource')}", "Mobile Robot Resource", "Robot1", SharedCharger.ID);`);
   });
+
+  (javac ? it : it.skip)('keeps a Shared place that starts empty as shared tokens', async () => {
+    const model = withSharedCharger(starterModel());
+    Object.assign(model.elements.find(element => element.style.name === 'Charger free')!.style, { InitialTokens: 0, Shared: true });
+    const files = await generate(model);
+    expect(files['RobotBehaviours.java']).toContain(`new Place(CHARGER_FREE, "Charger free", false, 0, 1, "${idOf(model, 'Idle Location')}"),`);
+    expect(runJava(files, ['Robot1:batteryLow', 'Robot1:arrived'])).toEqual(['- []', expect.stringContaining('[pick, ')]);
+  }, 60000);
+
+  (javac ? it : it.skip)('keeps one number of tokens for a place that two nets share', async () => {
+    const model = starterModel();
+    const library = (name: string) => metamodel.classes.find(metaClass => metaClass.name === name && metaClass.id.startsWith('b0000000'))!.id;
+    const add = (id: string, className: string, style: Record<string, unknown> = {}, references: Record<string, unknown> = {}) => (
+      model.elements.push({ id, modelElementId: library(className), style: { name: id, ...style }, references } as any)
+    );
+    const net = (id: string, transition: string, guard: string, start: string, queue: 'fromPlace' | 'toPlace') => {
+      const end = queue === 'toPlace' ? 'fromTransition' : 'toTransition';
+      add(id, 'PetriNet', {}, { places: queue === 'toPlace' ? [start, 'queue'] : [start], transitions: [transition], arcs: [`${id}1`, `${id}2`, `${id}3`] });
+      add(start, 'Place', { Initial: true });
+      add(transition, 'NetTransition', { Guard: guard });
+      add(`${id}1`, 'Arc', { Weight: 1 }, { fromPlace: start, toTransition: transition });
+      add(`${id}2`, 'Arc', { Weight: 1 }, { fromTransition: transition, toPlace: start });
+      add(`${id}3`, 'Arc', { Weight: 1 }, { [queue]: 'queue', [end]: transition });
+    };
+    net('make', 'put', '', 'making', 'toPlace');
+    net('use', 'get', '', 'using', 'fromPlace');
+    add('queue', 'Place', { Shared: true, Capacity: 2 });
+    const robots = model.elements.filter(element => element.modelElementId === robotClassId);
+    robots.forEach((robot, index) => { robot.references = { ...robot.references, behaviour: index === 0 ? 'make' : 'use' }; });
+
+    const steps = ['Robot2:', 'Robot1:', 'Robot1:', 'Robot1:', 'Robot2:', 'Robot2:', 'Robot2:'];
+    expect(runJava(await generate(model), steps)).toEqual(['- []', 'put []', 'put []', '- []', 'get []', 'get []', '- []']);
+  }, 60000);
 
   (javac ? it : it.skip)('compiles as Java 8 and steps like the robot brain', async () => {
     const model = starterModel();

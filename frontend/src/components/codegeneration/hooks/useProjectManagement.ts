@@ -4,9 +4,10 @@
 
 import { useState, useCallback } from 'react';
 import { SelectChangeEvent } from '@mui/material';
-import { CodeGenerationProject } from '../../../models/types';
+import { CodeGenerationProject, Metamodel } from '../../../models/types';
 import { reportImportError, reportSaveError, showError } from '../../../services/common/error-notification.service';
 import { codeGenerationService } from '../../../services/codegeneration';
+import { addBehaviourController } from '../../../services/codegeneration/behaviour-controller.service';
 import { AssetBindings, validateAssetBindings } from '../../../services/codegeneration/packaging/scene-assets';
 import { ProjectTemplate } from '../types';
 
@@ -49,6 +50,8 @@ export interface UseProjectManagementReturn {
   handleCreateProject: (templates: ProjectTemplate[]) => void;
   handleUpdateProject: (templates: ProjectTemplate[]) => void;
   handleImportProject: (file: File) => Promise<void>;
+  /** Adds the ready behaviour controller for the metamodel and selects it when it is saved. Gives false when that fails. */
+  handleAddBehaviourController: (metamodel: Metamodel) => Promise<boolean>;
   handleEditProject: (project: CodeGenerationProject) => ProjectTemplate[];
   handleDeleteProject: (projectId: string) => void;
   resetProjectForm: () => ProjectTemplate[];
@@ -221,6 +224,18 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
     }
   }, []);
 
+  const handleAddBehaviourController = useCallback(async (metamodel: Metamodel): Promise<boolean> => {
+    try {
+      const added = await addBehaviourController(metamodel);
+      setProjects(prev => [...prev, added]);
+      setSelectedProject(added.id);
+      return true;
+    } catch (error) {
+      reportSaveError('the generator configuration', error);
+      return false;
+    }
+  }, []);
+
   /**
    * Edit a project (opens dialog with project data)
    * Returns templates to be set in template management hook
@@ -324,6 +339,7 @@ export const useProjectManagement = (): UseProjectManagementReturn => {
     handleCreateProject,
     handleUpdateProject,
     handleImportProject,
+    handleAddBehaviourController,
     handleEditProject,
     handleDeleteProject,
     resetProjectForm

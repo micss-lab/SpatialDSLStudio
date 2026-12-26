@@ -1,5 +1,6 @@
 import { Diagram, CodeGenerationResult, CodeGenerationTemplate, Model } from '../../models/types';
 import Handlebars from 'handlebars';
+import { compileTemplate } from './raw-blocks';
 import { metamodelService } from '../metamodel';
 import { modelService } from '../model';
 import { codegenContextBuilderService } from './codegen-context-builder.service';
@@ -21,6 +22,7 @@ import {
   isTextBundleFile,
   readSceneUploads,
 } from './packaging/scene-assets';
+import { SystemNetResult, systemNetOf } from '../system-net/system-net';
 import { PlacementReadTracker } from './packaging/placement-reads';
 import { TemplateValue, inspectTemplate } from './template-inspection';
 
@@ -89,8 +91,8 @@ export class CodegenModelGenerationService {
       console.warn(`Template metamodel (${template.targetMetamodelId}) doesn't match model's metamodel (${model.conformsTo})`);
     }
 
-    const compiledTemplate = Handlebars.compile(template.templateContent, { noEscape: true });
-    const filenameTemplate = Handlebars.compile(template.outputPattern, { noEscape: true });
+    const compiledTemplate = compileTemplate(Handlebars, template.templateContent);
+    const filenameTemplate = compileTemplate(Handlebars, template.outputPattern);
     const placementReads = new PlacementReadTracker();
     const context = this.buildTemplateContext(model, template, assets, sceneOptions, placementReads);
 
@@ -120,9 +122,9 @@ export class CodegenModelGenerationService {
         throw new Error(`Model with ID ${modelId} not found`);
       }
       const context = this.buildTemplateContext(model, template, assets);
-      preview.filename = Handlebars.compile(template.outputPattern, { noEscape: true })(context);
+      preview.filename = compileTemplate(Handlebars, template.outputPattern)(context);
       preview.values = inspectTemplate(template.templateContent, context);
-      preview.content = Handlebars.compile(template.templateContent, { noEscape: true })(context);
+      preview.content = compileTemplate(Handlebars, template.templateContent)(context);
     } catch (error) {
       preview.error = error instanceof Error ? error.message : String(error);
     }
@@ -233,10 +235,14 @@ export class CodegenModelGenerationService {
     if (!metamodel) {
       throw new Error('Metamodel not found');
     }
-    return {
+    const context = {
       ...this.buildModelContext(model, metamodel, assets, sceneOptions, placementReads),
       settings: template.settings || {},
     };
+    let systemNet: SystemNetResult | undefined;
+    // A getter on the last copy of the context, because a copy would read it and few templates need the net.
+    Object.defineProperty(context, 'systemNet', { enumerable: true, get: () => (systemNet ||= systemNetOf(model, metamodel)) });
+    return context;
   }
 
   /**

@@ -63,6 +63,7 @@ import { OwnerFilterProvider } from './contexts/OwnerFilterContext';
 import { LAST_PROJECT_KEY, ProjectProvider, useProject } from './contexts/ProjectContext';
 import { ProjectOverviewPage, ProjectPickerPage, ProjectSettingsPage } from './components/projects';
 import { ProjectHistoryPage } from './components/projects/ProjectHistoryPage';
+import { BehavioursPage } from './components/behaviours/BehavioursPage';
 import { SimulationResultsPage } from './components/projects/SimulationResultsPage';
 import { metamodelService } from './services/metamodel';
 import { diagramService } from './services/diagram';
@@ -649,6 +650,7 @@ const ProjectWorkspace: React.FC<ProjectWorkspaceProps> = ({ user, isAdmin, onLo
             <Route path="views" element={<DiagramsPage />} />
             <Route path="views/:id" element={<DiagramEditorPage />} />
             <Route path="views/:id/code" element={<LegacyViewCodeGenerationRedirect />} />
+            <Route path="behaviours" element={<BehavioursPage key={projectId} />} />
             <Route path="code-generation" element={<StandaloneCodeGenerationPage />} />
             <Route path="transformations" element={<TransformationDashboard />} />
             <Route path="testing" element={<ModelBasedTestingDashboard />} />

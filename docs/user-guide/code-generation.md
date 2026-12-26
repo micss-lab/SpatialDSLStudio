@@ -72,6 +72,13 @@ Importable Smart Warehouse examples are available under `examples/codegen-projec
 - `smart-warehouse-visual-components-project.json`: generates Visual Components setup, OPC UA, MAS config, and position files.
 - `smart-warehouse-ar-project.json`: generates the warehouse as AR files for iPhone (`.usdz`) and Android (`.glb`); see [View the Warehouse in AR](view-in-ar.md).
 
+## Add a behaviour controller
+
+If a metamodel has behaviours, click **Add behaviour controller** at the top of
+the page. Studio adds the configuration **Behaviour controller (Python)**, which
+runs the state machines and Petri nets of a model. See
+[Behaviours in generated code](behaviour-models.md#behaviours-in-generated-code).
+
 ## Manage templates in a project
 
 Projects support multiple templates (tabbed editor inside project dialog).
@@ -190,6 +197,20 @@ Common helper examples in UI:
 
 The editor also includes autocompletion support for template authoring.
 
+### Raw blocks
+
+A raw block goes into the file as you wrote it. Use it for code that has its own
+curly brackets, such as a Python f-string:
+
+```text
+{{{{raw}}}}
+payload = f'{{"device": "{device_id}"}}'
+{{{{/raw}}}}
+```
+
+Studio does not read expressions or helpers in a raw block. A tag that stands
+alone on its line leaves no empty line in the file.
+
 Multi-element contexts retain raw semantic reference IDs and also expose
 `resolvedReferences`, whose target summaries include stable name/class data and
 generated runtime identifiers. Smart Warehouse robots and conveyors receive
@@ -214,6 +235,15 @@ method name (`behaviourCode.guards`, `behaviourCode.actions`), and the class
 of each parameter (`behaviourCode.parameters`). The words are in the order of
 the enumerations that the import settings `guardWords` and `actionWords`
 name. The Visual Components configuration uses them for its Java files.
+
+`behaviourCode` also holds the behaviour rules as code. Each guard and action
+has its rule as text and as Python and JavaScript, for example `condition`,
+`python` and `javascript`. `behaviourCode.variables`, `behaviourCode.owners`
+and `behaviourCode.resources` hold the variables, the owners with their start
+values, and the shared tokens. `behaviourCode.problems` lists what the code
+cannot do. `systemNet.net` holds the Petri net of all behaviours together, and
+`systemNet.problems` says why there is no net. See
+[Behaviours in generated code](behaviour-models.md#behaviours-in-generated-code).
 
 ## Placement fields
 
