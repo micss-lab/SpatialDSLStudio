@@ -1,8 +1,8 @@
-import { BehaviourNet, NetPlace, behaviourElements, behaviourLanguage, isSharedPlace, ownerBehaviours } from '../behaviour/behaviour-net';
+import { BehaviourNet, behaviourElements, behaviourLanguage, isSharedPlace, ownerBehaviours, resourceOf } from '../behaviour/behaviour-net';
 import { Expr, Value, fieldsOf, replaceFields } from '../behaviour/expression';
-import { RulesMetamodel } from '../behaviour/rules';
-import { ResourceUnit, sharedResourcePool, Zone, zoneWithCapacity, ZoneTables } from './patterns';
-import { evaluate, OWNER, SystemNet, SystemTransition, tableKey, Token } from './timed-net';
+import { RulesMetamodel, attributeValue } from '../behaviour/rules';
+import { NO_ZONE, ResourceUnit, sharedResourcePool, Zone, zoneWithCapacity, ZoneTables } from './patterns';
+import { dependentFields, evaluate, OWNER, SystemNet, SystemTransition, tableKey, Token } from './timed-net';
 import { contains, hopsOf, metresBetween, RouteArea, routesTo } from './zone-routes';
 
 /**
@@ -168,8 +168,9 @@ export function generateSystemNet(
   const tables: ZoneTables = { next: {}, cross: {} };
   goals.forEach(goal => areas.forEach(area => {
     const route = routes[goal.id][area.id];
-    if (route) tables.next[tableKey(area.id, goal.id)] = route.next;
+    tables.next[tableKey(area.id, goal.id)] = route ? route.next : NO_ZONE;
   }));
+  areas.forEach(area => { tables.next[tableKey(area.id, NO_ZONE)] = NO_ZONE; });
   areas.forEach(before => hops[before.id].forEach(into => {
     // An owner stops at the border of its goal.
     tables.cross[tableKey(before.id, into.to, into.to)] = 0;
@@ -205,37 +206,41 @@ export function generateSystemNet(
       return id;
     };
     if (params[link]) return known(params[link], `Action ${word}`);
-    const goalTable = `goal/${word}`;
-    const rows = net.tables[goalTable] || (net.tables[goalTable] = {});
-    const byJob = users.flatMap(user => jobsOf[user.id]).map(job => [job, linkOf(job.references, link)] as const);
-    if (byJob.length > 0 && byJob.every(([, target]) => target)) {
-      byJob.forEach(([job, target]) => { rows[job.id] = known(target!, `"${nameOf(job)}"`); });
-      return { table: goalTable, key: [{ field: 'job' }] };
-    }
-    if (users.every(user => linkOf(user.references, link))) {
-      users.forEach(user => { rows[user.id] = known(linkOf(user.references, link)!, `"${nameOf(user)}"`); });
-      return { table: goalTable, key: [{ field: OWNER }] };
+    // One row for each job, or for each owner of a language without jobs.
+    const field = usesJobs ? 'job' : OWNER;
+    const linked = users.flatMap(user => {
+      const own = linkOf(user.references, link);
+      const ofOwner = own && known(own, `"${nameOf(user)}"`);
+      if (!usesJobs) return [{ row: user.id, target: ofOwner }];
+      return jobsOf[user.id].map(job => {
+        const target = linkOf(job.references, link);
+        return { row: job.id, target: target ? known(target, `"${nameOf(job)}"`) : ofOwner };
+      });
+    });
+    const tableOf = (kind: string) => net.tables[`${kind}/${word}`] || (net.tables[`${kind}/${word}`] = {});
+    if (linked.every(({ target }) => target)) {
+      linked.forEach(({ row, target }) => { tableOf('goal')[row] = target!; });
+      return { table: `goal/${word}`, key: [{ field }] };
     }
     const sites = model.elements.filter(element => routes[element.id] && kinds.some(kind => isA(element, kind)));
-    const nearest = `nearest/${word}`;
-    net.tables[nearest] = {};
-    areas.forEach(area => {
+    const nearestTo = (area: RouteArea): string => {
       const reachable = sites.filter(site => routes[site.id][area.id]);
-      if (reachable.length === 0) return;
-      net.tables[nearest][area.id] = reachable
+      return reachable.length === 0 ? NO_ZONE : reachable
         .reduce((a, b) => (routes[b.id][area.id].metres < routes[a.id][area.id].metres ? b : a)).id;
-    });
-    return { table: nearest, key: [AT] };
+    };
+    areas.forEach(area => { tableOf('nearest')[area.id] = nearestTo(area); });
+    if (linked.every(({ target }) => !target)) return { table: `nearest/${word}`, key: [AT] };
+    linked.forEach(({ row, target }) => areas.forEach(area => {
+      tableOf('goalFrom')[tableKey(row, area.id)] = target || tableOf('nearest')[area.id];
+    }));
+    return { table: `goalFrom/${word}`, key: [{ field }, AT] };
   };
 
   // Shared places of different behaviours that link to the same element are the same resource.
-  const linked = (place: NetPlace): string => Object.values(place.params || {}).sort().join('+');
   const unitOf = new Map<string, string>();
   const units = new Map<string, ResourceUnit>();
   nets.forEach(behaviour => behaviour.places.filter(isSharedPlace).forEach(place => {
-    const link = linked(place);
-    const alone = link !== '' && behaviour.places.filter(other => isSharedPlace(other) && linked(other) === link).length === 1;
-    const id = alone ? link : place.id;
+    const id = resourceOf(place, behaviour);
     const same = units.get(id);
     if (same && (same.tokens !== place.initialTokens || same.capacity !== place.capacity)) {
       throw new Error(`Place "${place.name}" of behaviour "${behaviour.name}" and a place of another behaviour stand for the`
@@ -244,7 +249,7 @@ export function generateSystemNet(
     unitOf.set(place.id, id);
     units.set(id, {
       id, tokens: place.initialTokens, capacity: place.capacity,
-      sources: [...(same ? same.sources : Object.values(place.params || {})), place.id],
+      sources: [...(same ? same.sources : Object.values(place.params || {})), place.id].filter((source, index, all) => all.indexOf(source) === index),
     });
   }));
 
@@ -286,19 +291,16 @@ export function generateSystemNet(
       .map(([field, expr]) => [field, substitute(expr, { metres: distance })])),
   });
 
-  const numberAttributes = new Set(metamodel.classes
-    .flatMap(metaClass => (metaClass.attributes || []).filter(attribute => attribute.type === 'number').map(attribute => attribute.name)));
   /** The value of `attribute` of the element that a link names. */
   const linkedValue = (link: string, attribute: string, targetId: string | undefined, from: string): Value => {
     const target = targetId ? elements.get(targetId) : undefined;
     if (!target) throw new Error(`${from} has no element in the link "${link}", but a rule reads "${link}.${attribute}".`);
-    const value = target.style?.[attribute];
-    if (value === undefined || value === null || value === '') {
+    const value = attributeValue(metamodel, target.modelElementId, attribute, target.style?.[attribute]);
+    if (value === undefined) {
       throw new Error(`"${nameOf(target)}" has no value for "${attribute}", but a rule reads "${link}.${attribute}".`);
     }
-    if (!numberAttributes.has(attribute)) return value as Value;
-    if (!Number.isFinite(Number(value))) throw new Error(`${attribute} of "${nameOf(target)}" is not a number.`);
-    return Number(value);
+    if (Number.isNaN(value)) throw new Error(`${attribute} of "${nameOf(target)}" is not a number.`);
+    return value;
   };
   /** Gives each `link.attribute` its value: from the link of the transition, else from the link of each owner. */
   const withLinks = (expr: Expr, params: Record<string, string>, users: SystemModelElement[], name: string): Expr => (
@@ -315,6 +317,11 @@ export function generateSystemNet(
     })
   );
 
+  /** The variables that a sensor gives, and those that get a value from them. */
+  const sensed = dependentFields(
+    [...Object.keys(binding.actions).map(word => binding.actions[word].set || {}), binding.move?.set || {}], binding.sensors || []
+  );
+
   nets.forEach(behaviour => {
     const users = usersOf(behaviour);
     const ownerPlaces = behaviour.places.filter(place => !isSharedPlace(place));
@@ -326,8 +333,9 @@ export function generateSystemNet(
         const token = starts.get(user.id)!;
         if (!hasSpace || !binding.start) return token;
         const goal = String(evaluate(goalOf(binding.start, {}, users), token, net));
-        if (!routes[goal][String(token.at)]) {
-          throw new Error(`"${nameOf(user)}" has no route to "${nameOf(elements.get(goal)!)}".`);
+        if (goal === NO_ZONE || !routes[goal][String(token.at)]) {
+          const target = goal === NO_ZONE ? `a ${binding.actions[binding.start].goTo!.classes.join(' or ')}` : `"${nameOf(elements.get(goal)!)}"`;
+          throw new Error(`"${nameOf(user)}" has no route to ${target}.`);
         }
         return { ...token, goal };
       }) : [];
@@ -361,16 +369,15 @@ export function generateSystemNet(
         values.forEach(([field, expr]) => { set[field] = expr; });
       });
       const guard = binding.guards[transition.guard];
-      const sensors = binding.sensors || [];
-      const outside = transition.guard !== '' && (guard?.condition === undefined
-        ? guard?.after === undefined
-        : fieldsOf(guard.condition).some(field => sensors.indexOf(field) >= 0));
-      const wait = add(linked(guard?.after ?? 0), outside ? linked(guard?.expected ?? options.eventSeconds ?? 0) : 0);
+      const outside = transition.guard !== '' && guard?.condition === undefined && guard?.after === undefined;
+      const expected = outside || (guard?.condition !== undefined && fieldsOf(guard.condition).some(field => sensed.has(field)))
+        ? linked(guard?.expected ?? options.eventSeconds ?? 0) : 0;
       const system: SystemTransition = {
         id: transition.id, name: transition.name, from: into[0].from, to: out[0].to,
         guard: guard?.condition === undefined ? [] : [linked(guard.condition)],
-        ...(wait !== 0 && { after: wait }),
+        ...(guard?.after !== undefined && { after: linked(guard.after) }),
         ...(outside && { outside }),
+        ...(expected !== 0 && { expected }),
         takes: arcs('from', true).map(arc => pool!.arc(unitOf.get(arc.from)!, arc.weight)),
         // The owner holds what it took until the action ends.
         gives: arcs('to', true).map(arc => ({ ...pool!.arc(unitOf.get(arc.to)!, arc.weight), delay })),

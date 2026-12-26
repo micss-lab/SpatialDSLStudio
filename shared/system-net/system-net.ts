@@ -1,4 +1,4 @@
-import { behaviourElements, behaviourLanguage, ownerBehaviours } from '../behaviour/behaviour-net';
+import { BehaviourNet, behaviourElements, behaviourLanguage, ownerBehaviours } from '../behaviour/behaviour-net';
 import { netFindings, structureFindings } from '../behaviour/behaviour-analysis';
 import { Expr } from '../behaviour/expression';
 import { BehaviourRules, RulesMetamodel, SpaceRule, readExpression, ruleFindings, rulesOf } from '../behaviour/rules';
@@ -52,12 +52,13 @@ export function systemNetOf(model: SystemModel, metamodel: RulesMetamodel, optio
     const wrong = ruleFindings(metamodel, rules);
     if (wrong.length > 0) return { problems: wrong.map(finding => `Rule ${finding.path}: ${finding.message}`) };
     const elements = behaviourElements(model.elements, language);
-    const { nets } = ownerBehaviours(elements);
+    const { nets, netIdByOwner } = ownerBehaviours(elements);
+    const ownersOf = (net: BehaviourNet) => Object.keys(netIdByOwner).filter(owner => netIdByOwner[owner] === net.id).length;
     if (nets.length === 0) return { problems: ['No element of this model follows a behaviour.'] };
     const errors = [
       ...structureFindings(elements).filter(finding => finding.severity === 'error'),
       // Without a situation to follow, only the problems that stop a run are left.
-      ...nets.flatMap(net => netFindings(net, 1, 1)).filter(finding => finding.location === 'behaviourAnalysis.cannotRun'),
+      ...nets.flatMap(net => netFindings(net, ownersOf(net), 1)).filter(finding => finding.location === 'behaviourAnalysis.cannotRun'),
     ];
     if (errors.length > 0) return { problems: errors.map(finding => finding.message) };
     return { net: generateSystemNet(model, metamodel, bindingOf(rules), options), problems: [] };

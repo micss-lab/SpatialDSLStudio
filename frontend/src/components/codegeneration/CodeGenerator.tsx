@@ -254,6 +254,10 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
             resetProjectFormWrapper();
             projectManagement.setIsProjectDialogOpen(true);
           }}
+          onAddBehaviourController={(metamodel) => {
+            if (projectManagement.handleAddBehaviourController(metamodel)) setActiveTab(TABS.templates);
+          }}
+          modelMetamodelId={routeModel?.conformsTo}
           onGenerate={handleGenerateCode}
           canCreate={canCreate}
           canGenerate={canGenerate}

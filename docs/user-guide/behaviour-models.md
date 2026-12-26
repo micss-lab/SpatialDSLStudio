@@ -1,13 +1,102 @@
 # Behaviour Models
 
-A behaviour tells what an element of your language does over time. Studio has
-a built-in **Behaviour** library with state machines and Petri nets. Any
-metamodel can import it. The Smart Warehouse starter uses it for its mobile
-robots. The Smart Home starter uses it for its smart plugs and thermostats.
+A behaviour tells what an element of your language does over time. It is a
+state machine or a Petri net. Any language can have behaviours: a greenhouse, a
+home, a factory, or another system of devices.
 
-This page tells how to give a language behaviours, which checks Studio does,
-and how to run a behaviour step by step. It ends with a walkthrough of the
-Smart Home starter for testers.
+On the **Behaviours** page you do three steps, one in each tab:
+
+1. **Language**: say which classes have a behaviour, and what the words of the
+   behaviours mean.
+2. **Behaviours**: add behaviours to a model, and say which element follows
+   which behaviour.
+3. **Check and run**: check all behaviours of the model together, and run them
+   with time.
+
+Then you can generate a program that runs the behaviours. See
+[Behaviours in generated code](#behaviours-in-generated-code).
+
+## First example: a greenhouse
+
+This example uses a language with three classes. Three pumps share one water
+tank. Two vents open and close.
+
+| Class | Attributes |
+| --- | --- |
+| `Pump` | `name`, `WateringSeconds` (number) |
+| `Vent` | `name` |
+| `SoilSensor` | `name`, `DryBelow` (number) |
+
+### Set up the language
+
+1. Make a metamodel `Greenhouse` with these classes. Make a model with three
+   pumps, two vents and one soil sensor. Set `WateringSeconds` to 60, 120 and
+   180, and `DryBelow` to 30.
+2. Open **Behaviours** and select the metamodel `Greenhouse`.
+3. In the **Language** tab, select `Pump` and `Vent` below **Which classes have
+   a behaviour?**. Type `SoilDry` in **Guard words**.
+4. Click **Set up behaviours**.
+5. Below **Links from a transition**, type `sensor` in **Link name**, select
+   `SoilSensor` in **Link to class**, and click **Add link**.
+
+### Add the behaviours
+
+1. Select the **Behaviours** tab and click **Add from a pattern**.
+2. Select the pattern **Shared resource**. Name it `Watering`, select the three
+   pumps, and keep **Units** at 1. Click **Add behaviour**.
+3. Add the pattern **Switch on an event** in the same way. Name it `Air` and
+   select the two vents.
+
+### Write the rules
+
+1. Go back to the **Language** tab. In the variable `useTime`, set **Start value
+   from attribute** to `WateringSeconds`. Each pump now has its own time.
+2. Click **Add variable**. Name it `moisture`, set **Start value** to 50, and
+   set **Where the value comes from** to **A sensor measures it**.
+3. Open the guard word `SoilDry`. Set **Condition** to
+   `moisture < sensor.DryBelow`, and **Expected after, in seconds** to 30.
+4. Click **Save rules**.
+5. In the **Behaviours** tab, click **Open diagram** for `Watering`. Select the
+   transition `Start to use`. Set its `Guard` to `SoilDry` and its `sensor` to
+   the soil sensor.
+
+### Check and run
+
+1. Select the **Check and run** tab and click **Check all behaviours together**.
+   Both checks say "No owner can get stuck. Studio looked at all 16 situations."
+   At most 1 of 3 pumps is in `Using`.
+2. Click **Run** with 3600 seconds. The pumps finish 29 waterings. `Pump 1` is
+   blocked for about 2,700 seconds, and the tank is in use 99% of the time.
+3. In the diagram, set `InitialTokens` and `Capacity` of `Free units` to 2. Do
+   the run again. Now the pumps finish about 64 waterings, and `Pump 1` is
+   blocked for about 1,200 seconds.
+
+So a second outlet on the tank more than doubles the waterings. This is an
+estimate from the times in the rules.
+
+## Set up a language
+
+The **Language** tab does the setup in one step. The setup removes nothing. It
+adds these parts:
+
+- the import of the **Behaviour** library
+- the supertype `BehaviourOwner` for each class that you select
+- two enumerations: one for the guard words and one for the action words
+- a **State Machine** diagram and a **Petri Net** diagram in a viewpoint, for
+  the kinds that you select
+
+After the setup you can add another class, a diagram, or a link in this tab.
+
+A **link** lets one transition name one element, for example the sensor that it
+listens to. The first link gives the language its own transition classes. Only
+transitions that you add after that have the link. A rule can read the
+attributes of the linked element, such as `sensor.DryBelow`.
+
+To change the metamodel, you need the right to edit it. Without this right, you
+can read the tab. See [Roles and Sharing](roles-and-sharing.md).
+
+You can also do the setup by hand in the metamodel and viewpoint editors. See
+[Import a library](metamodels.md#import-a-library).
 
 ## The Behaviour library
 
@@ -22,7 +111,7 @@ are read-only.
 | `State` | `name`, `Initial` | |
 | `Transition` | `name`, `Guard`, `Action` | `source` and `target`: a `State` each |
 | `PetriNet` (a `Behaviour`) | | `places`, `transitions`, `arcs` |
-| `Place` | `name`, `Initial`, `InitialTokens`, `Capacity` | |
+| `Place` | `name`, `Initial`, `InitialTokens`, `Capacity`, `Shared` | |
 | `NetTransition` | `name`, `Guard`, `Action` | |
 | `Arc` | `name`, `Weight` | `fromPlace` and `toTransition`, or `fromTransition` and `toPlace` |
 
@@ -32,51 +121,172 @@ tokens. An arc joins a place and a transition. A transition fires when each
 place before it holds the `Weight` of its arc in tokens. Then it moves the
 tokens to the places after it.
 
-## Give a language behaviours
-
-1. Open the metamodel, select the **Imports** tab, click **Add import**, and
-   select **Behaviour v1**. See [Import a library](metamodels.md#import-a-library).
-2. Add `BehaviourOwner` to the **Supertypes** of each class that has a
-   behaviour. The class then has the reference `behaviour`.
-3. If a transition needs a link to an element of your language, add a class
-   that extends `Transition` or `NetTransition`, and give it the reference.
-   For example, the Smart Home `DeviceTransition` extends `Transition` with the
-   reference `sensor` to a `MotionSensor`. Each reference that the library does
-   not declare is a parameter of the transition. Generated code and the robot
-   brain get it in `params`, for example `params.sensor`.
-4. Add two enumerations: one for the guard words and one for the action words.
-   In the **Imports** tab, select them as **Guard words** and **Action words**.
-   See [Import settings](metamodels.md#import-settings).
-5. Add a representation for each kind of behaviour to a viewpoint. Make the
-   states and your transition class visible and creatable in a state machine
-   diagram, with edges for `source` and `target`. Make places, your net
-   transition class and arcs visible and creatable in a Petri net diagram,
-   with edges for the four arc references. The Smart Home `Home Layout`
-   viewpoint has both diagrams. See [Viewpoints](viewpoints.md).
-
 The `Guard` of a transition is one guard word, or empty for "always". The
 `Action` is a list of action words, separated by commas. Validation reports an
-error for a word that is not a literal of its enumeration.
+error for a word that is not in the word list of the language.
+
+Use a state machine when an element works alone. Use a Petri net when elements
+share something.
 
 ## Owners and tokens
 
 An owner is an element of a class that extends `BehaviourOwner`. An owner
 follows the behaviour in its `behaviour` reference. An owner without its own
 behaviour follows the behaviour that has `Default` set. Only one behaviour can
-be the default.
+be the default. In the **Behaviours** tab, **Who follows what** shows and
+changes the behaviour of each element.
 
 Each owner is one token. In a state machine, all owners start in the state
 with `Initial` set. In a Petri net, all owners start in the place with
-`Initial` set. A place with `InitialTokens` above 0 holds shared tokens, not
-owners, for example a free charger. `Capacity` is the most tokens that a place
-can hold. Leave it empty for no limit.
+`Initial` set. `Capacity` is the most tokens that a place can hold. Leave it
+empty for no limit.
 
-## Checks before a run
+### Shared places and queues
+
+A shared place holds tokens that are not owners. There are two kinds:
+
+- **Free units**: set `InitialTokens` to the number of units, for example 1 for
+  one water tank. An owner takes a token when it starts, and gives it back when
+  it stops.
+- **A queue**: set `Shared` and leave `InitialTokens` at 0. One owner puts
+  tokens in the place, and another owner takes them out. Set `Capacity` to the
+  room in the queue.
+
+All owners of a Petri net use the same shared tokens. Owners of different Petri
+nets can share too. There are two ways:
+
+- An arc of one Petri net starts or ends at a shared place of the other. The
+  pattern **Message queue** does this.
+- Each net has its own shared place, and both places link to the same element.
+  For this, add a class that extends `Place` and give it a reference to the
+  element. The two places need the same `InitialTokens` and `Capacity`.
+
+## Patterns
+
+A pattern is a ready behaviour. It adds its words and rules to the language, and
+its states, places and transitions to the model. It never changes a rule that
+the language already has. In a pattern you select the elements that follow it.
+Then you can change the behaviour in its diagram.
+
+| Pattern | What it does | Kind |
+| --- | --- | --- |
+| **Switch on an event** | An element is off until an event turns it on. | State machine |
+| **Shared resource** | Elements share a number of units. An element waits when all units are in use. | Petri net |
+| **Timed job** | An element gets a job, works for a fixed time, and reports that it is done. | State machine |
+| **Level and refill** | An element uses up a level, and refills when the level is low. | State machine |
+| **Connection with retry** | An element that loses its connection waits and tries again. | State machine |
+| **Message queue** | Some elements put messages in a queue, and other elements handle them. | Two Petri nets |
+
+## Rules
+
+A rule says what a word means. Without a rule, a guard word is an event from
+outside, and an action word takes no time and changes nothing. Write the rules
+in **Words and rules** on the **Language** tab. Studio shows a problem next to
+its field. You can save the rules when they have no problems.
+
+The rules use names of classes, attributes and words. If you change such a name
+in the metamodel, change it in the rules too.
+
+### Variables
+
+A variable is a value that each owner has, such as a level.
+
+| Field | Meaning |
+| --- | --- |
+| **Name** | Letters, digits and `_`. It starts with a letter or `_`. |
+| **Start value from attribute** | The attribute of the owner that gives the start value. |
+| **Type** | Number, text, or yes or no. |
+| **Start value** or **If it is empty** | The start value, or the value for an owner without the attribute. |
+| **Where the value comes from** | See the next table. |
+
+| Where the value comes from | Use it for | Effect |
+| --- | --- | --- |
+| **Only the rules change it** | A counter, a setting, a fixed time | The check and the run calculate it. |
+| **The rules estimate it** | A battery level, a tank level | The check expects any value. The run calculates it. |
+| **A sensor measures it** | A temperature, a moisture | Rules cannot set it. The check expects any value. The run waits for the expected time. |
+
+### Guard words
+
+| Field | Meaning |
+| --- | --- |
+| **Condition** | An expression that must be true. |
+| **Waiting time in seconds** | The owner must be in the state for this time before, such as a time-out. |
+| **Expected after, in seconds** | When the run expects an event from outside or a value from a sensor. Generated code uses it only in a simulation. |
+
+A guard word with no condition and no waiting time is an event from outside,
+such as a button press. The check assumes that it can happen at any time.
+
+### Action words
+
+| Field | Meaning |
+| --- | --- |
+| **Time in seconds** | How long the action takes. The owner cannot do the next step before that. |
+| **Change a variable** | The new value of the variable, as an expression. |
+| **Movement** | Only with movement rules: the element stays, goes to an element, or leaves the space. |
+
+All new values of one action read the old values. If a transition has more than
+one action, Studio does them in order. The second action reads the new values of
+the first one. Other owners can use a token that the transition gives back when
+all actions have ended.
+
+### Movement and jobs
+
+Movement is optional. Use it when owners move through a space, for example
+vehicles on paths. The classes of the space need a 2D or 3D placement.
+
+- **Areas** are elements that owners go through. Areas that touch make a route.
+- **Sites** are elements where a route can end.
+- **Room** is the most owners in one element at the same time. **As many as fit
+  by size** calculates it from the sizes. If two owners cannot pass each other
+  in an area for both directions, the area has room for one.
+- **Direction attribute** and **Speed limit attribute** name attributes of the
+  area. A direction is `Forward`, `Backward`, or another word for both ways. A
+  speed is in mm per second.
+- **Start action** is the action that gives each owner its first goal. **Speed
+  variable** is the variable with the speed of the owner.
+- **Changes in a move** says what a move changes, for example
+  `max(0, battery - metres * 0.06)`.
+
+An owner starts in the area that holds its position. If you select **Elements
+start outside the space, and can enter each site from there**, it starts outside.
+
+Jobs are optional too. A job is an element that names its owner. The owner does
+its jobs in the order of the model, and then starts again with the first one.
+Set **Class of the jobs**, **Reference to who does the job**, and **Action that
+ends a job**. If the model has jobs, each owner needs at least one.
+
+### Expressions
+
+| Part | How to write it | Example |
+| --- | --- | --- |
+| Number | Digits, with a point for decimals | `20`, `0.5` |
+| Text | In single or double quotes | `'open'` |
+| Yes or no | `true`, `false` | `ready = true` |
+| Variable | Its name | `level` |
+| Attribute of a linked element | Link, point, attribute | `sensor.DryBelow` |
+| Calculate | `+`, `-`, `*`, `/` | `(level - 5) / 2` |
+| Smallest and largest | `min(a, b)`, `max(a, b)`, with two values or more | `max(0, level - 10)` |
+| Compare | `<`, `<=`, `>`, `>=`, `=`, `!=` | `level <= 20` |
+| Join conditions | `and`, `or`, `not` | `level < 20 and not busy` |
+
+- Upper case and lower case are different in names and in text.
+- Studio first does `*` and `/`, then `+` and `-`, then the comparison, then
+  `not`, then `and`, then `or`. Use parentheses for another order.
+- One comparison has two sides. Write `10 < level and level < 20`, not
+  `10 < level < 20`.
+- `<` and `>` compare numbers. `=` and `!=` compare two values of the same type.
+- A link is first read from the transition. If the transition does not have
+  the link, Studio reads it from the owner.
+- With movement rules, a guard can also read `arrived` (the owner is at its
+  goal). `at` and `goal` give the IDs of the elements.
+- **Changes in a move** can also read `metres`, the length of the move.
+
+## Check one behaviour
 
 Model validation checks each behaviour that has at least one owner. It counts
 the owners that use the behaviour (at least 1) and follows every situation
 that the owners can reach, up to 10,000 situations. The check treats every
-guard as possibly true.
+guard as possibly true. It does not read the rules.
 
 | Issue | Shown on | Severity |
 | --- | --- | --- |
@@ -93,36 +303,188 @@ guard as possibly true.
 | The check stopped at 10,000 situations, so it can miss problems | The behaviour | Warning |
 | A Petri net that a runtime cannot run, for example a transition without one arc of weight 1 from a place that holds owners and one arc of weight 1 to such a place | The place or the transition | Error |
 
-The behaviours of both starters show no issues.
+This check leaves out a shared place that another Petri net uses too. Only the
+check of all behaviours together can judge such a place. The behaviours of both
+starters show no issues.
 
-## Run a behaviour step by step
+### Run one behaviour step by step
 
 Open a view that shows a state machine or a Petri net, and click **Run
 behaviour** in the toolbar. You fire one transition at a time, with no
 simulator, and you see the tokens on each state or place. The run does not
 change the model. See [Run a behaviour step by step](diagrams.md#run-a-behaviour-step-by-step).
 
+## Check all behaviours together
+
+Two behaviours can be correct alone and still stop each other. For example, one
+owner holds the tank and waits for the power, and another owner holds the power
+and waits for the tank. The **Check and run** tab makes one Petri net from all
+owners, all behaviours, the shared places and the space. Click **Check all
+behaviours together** to follow every order of steps in this net.
+
+An owner is **stuck** when it can never move again, also when other owners still
+move. An owner in a state without a way out has finished. It does not count as
+stuck.
+
+Studio does the check two times:
+
+- **Outside events can always happen**: each event and each sensor value comes
+  at some time. A problem here is a fault in the model.
+- **Nobody counts on an outside event**: an owner does not count on an event to
+  get out of a wait, unless it can do nothing else. A problem here means that
+  only an event can end the wait. For example, two vehicles block each other, and
+  one gets away only when its battery is low.
+
+| Result | Meaning |
+| --- | --- |
+| **OK** | Studio looked at every situation. No owner can get stuck. |
+| **Problem** | An owner can get stuck. Studio shows who is stuck, what it waits for, and the shortest list of steps that leads there. |
+| **Incomplete** | The check stopped at 100,000 situations. No owner is stuck in them, but Studio did not look at the others. This is not an OK. |
+
+Both checks expect that a variable which a sensor measures, or which a rule
+estimates, can have any value. So an OK is true only if these variables can get
+every value that the conditions need. The result names them. For example, a level
+that only falls can stop an owner for good, although the check says OK. The timed
+run shows such a stop.
+
+If a check is incomplete, use fewer owners in a copy of the model, or remove a
+variable that has many different values.
+
+The check has no time. It also finds a stop that needs an unlikely order of
+steps. Below the results, **What the owners can do** shows the most owners in
+each state at the same time, and the transitions that never fire.
+
+You can save the result with **Download check (CSV)**. A click on a name opens a
+view that shows the element, if there is one.
+
+## Run with time
+
+The run in **Timed run** calculates one run of the whole system from the times
+in the rules.
+
+1. Set **Run for (seconds)**.
+2. Set **Seconds until an outside event, when its rule does not say it**.
+3. Click **Run**.
+
+The result shows:
+
+- **Timeline**: the state of each owner over time, and when it was blocked. A
+  blocked owner is ready, but something that it needs is not free.
+- **Use of shared resources** and **Use of areas**: how much of the time each
+  one was taken.
+- **How often each transition fired**.
+
+An owner takes the first transition that can fire, in the order of the
+transitions in its behaviour. The owner that could go on for the longest time
+goes first. **Download timeline (CSV)** and **Download totals (CSV)** save the numbers.
+
+The run is one estimate. It does not tell:
+
+- that a problem cannot happen: use the check for that
+- what happens when times are different in each run: all times are fixed
+- when a sensor value comes: the run uses the expected time of the guard
+- how a device moves or reacts: there is no physics
+
+**Download net (JSON)** saves the Petri net, so that you can use it in your own
+tool. It also says which model elements each part comes from.
+
+## Behaviours in generated code
+
+### Add the ready controller
+
+1. Open **Code Generation** and click **Add behaviour controller**. If the
+   project has more than one metamodel, select the metamodel.
+2. Studio adds the configuration **Behaviour controller (Python)**. Select a
+   model and generate the code.
+3. Click **Download All** in **Generated Files**, and unzip the file.
+4. Run `python3 main.py --simulate 600`. The program shows the steps of 600
+   seconds at once. It uses no devices.
+5. Run `python3 main.py` to run in real time with your code.
+
+| File | Contents |
+| --- | --- |
+| `device_hooks.py` | Your code for the devices |
+| `behaviour_model.py` | The behaviours, the rules and the owners |
+| `behaviour_runtime.py` | The program part that takes the steps |
+| `main.py` | The start of the program |
+| `README.md` | How to use the program, with the methods of this model |
+
+The program needs Python 3.9 or later and no other packages. For a language
+without movement rules, the simulation takes the same steps as the run in
+Studio, if each event has an expected time in its rule.
+
+### Write your code in the template
+
+`device_hooks.py` has one method, called a hook, for each outside event, each
+sensor or estimated variable, and each action. Write your methods in the class
+`DeviceHooks` at the end of the **template** in Studio, not in the generated
+file. Studio then keeps your code when you generate again.
+
+```python
+class DeviceHooks(GeneratedHooks):
+    def read_moisture(self, owner):
+        return read_probe(owner.name)
+
+    def do_take_unit(self, owner, links):
+        open_valve(owner.id)
+```
+
+- `check_...` belongs to an event. Return `True` when the event happened. You can
+  also call `self.send_event(owner, word)` from another thread.
+- `read_...` belongs to a variable. Return the value, or `None` to keep the last
+  value.
+- `do_...` belongs to an action. Start what the device must do.
+
+If a language has movement rules, you write how an owner moves and when it
+arrives, because the program has no map.
+
+### Write your own templates
+
+Each template of a language that imports the library gets these values:
+
+| Value | Contents |
+| --- | --- |
+| `behaviourNets` | Each behaviour that an owner follows, as a net |
+| `behaviourCode.nets` | The same nets, with names for code |
+| `behaviourCode.guards` | Each guard word with `method`, `hook`, `condition`, `python`, `javascript`, `after`, `expected`. `event` is true for an event from outside. `manual` is true when code cannot calculate the rule. |
+| `behaviourCode.actions` | Each action word with `method`, `hook`, `set`, `seconds` and `goTo` |
+| `behaviourCode.variables` | Each variable with its `source`, `hook` and `start` values |
+| `behaviourCode.owners` | Each owner with its net, links and start values |
+| `behaviourCode.resources` | The shared tokens, with their number and capacity |
+| `behaviourCode.problems` | What the code cannot do, in words |
+| `systemNet` | `net`: the Petri net of all behaviours together. `problems`: why there is no net |
+
+For example, `{{#each behaviourCode.guards}}{{word}}: {{python}}{{/each}}` writes
+each guard word with its Python condition. See
+[Template syntax and helpers](code-generation.md#template-syntax-and-helpers).
+
+The Smart Warehouse Visual Components configuration writes the robot
+behaviours as Java, with a JADE agent that steps one robot. These templates are
+made for mobile robots. See [Robot behaviours in Java](visual-components-code-generation.md#robot-behaviours-in-java).
+
 ## Behaviours in simulation runs
 
-Only the Smart Warehouse has a runtime now. The robot brain follows the
+Only the Smart Warehouse has a simulator now. The robot brain follows the
 behaviour of each mobile robot in Isaac Sim and Unity runs. Each fired
 transition goes into the run log. In **Simulation Results**, **Behaviour
 steps** shows a timeline for each robot, and **Open transition** opens the
 transition in a 2D view. See [Robot behaviour](end-to-end-omniverse.md#robot-behaviour)
 and [Check a Run in Studio](end-to-end-omniverse.md#check-a-run-in-studio).
 
-The Smart Home has no runtime. Studio checks its behaviours and runs them step
-by step, but no simulator runs them.
+The robot brain knows a fixed list of words. It does not read the rules of the
+language.
 
-## Behaviours in generated code
+## Limits
 
-Every code generation template of a language that imports the library gets
-the behaviours as `behaviourNets` and `behaviourCode`. See
-[Template syntax and helpers](code-generation.md#template-syntax-and-helpers).
-
-The Smart Warehouse Visual Components configuration writes the robot
-behaviours as Java, with a JADE agent that steps one robot. These templates are
-made for mobile robots. See [Robot behaviours in Java](visual-components-code-generation.md#robot-behaviours-in-java).
+- Each owner is one token. An owner cannot be in two states at the same time.
+- An owner cannot read the variables of another owner. Owners work together
+  only through shared places, areas and sites.
+- All times are fixed. There are no random times.
+- A variable changes only when a transition fires or an owner moves. It does not
+  change while time passes.
+- The run is one estimate, not a simulation with physics.
+- A run stops with a message after 200,000 steps, or when steps repeat without
+  time. Give one of these steps a time.
 
 ## Walkthrough: Smart Home behaviours
 
@@ -136,7 +498,7 @@ net `Heating budget`, so only one thermostat can heat at a time.
 2. Open **Metamodels** and select **Smart Home**. Select the **Imports** tab.
    Expected result: the tab shows **Behaviour v1** with 9 library classes,
    **Guard words** set to `HomeGuards` and **Action words** set to
-   `HomeActions`.
+   `HomeActions`. **Behaviour rules** holds a text.
 3. On the metamodel diagram, find `DeviceTransition` and `DeviceNetTransition`.
    Expected result: each has the reference `sensor` to `MotionSensor`.
    `SmartPlug` and `Thermostat` extend `Device` and `BehaviourOwner`.
@@ -168,7 +530,23 @@ net `Heating budget`, so only one thermostat can heat at a time.
     `Weight` to 2. Expected result: validation reports a deadlock in "Heating
     budget" with 1 owner in `Idle` and 1 in `Heating`, and the transition
     "Stop heating" can never fire. Set the weight back to 1.
-13. Open **Metamodels**, open the menu of **Smart Home**, and select **Export
+13. Open **Behaviours** and select the metamodel **Smart Home**. Expected
+    result: the **Language** tab shows the classes `Thermostat` and `SmartPlug`
+    under **Classes with a behaviour**. Under **Guard words**, `TooCold` has the
+    rule `temperature < setpoint - 0.5`.
+14. Select the **Behaviours** tab. Expected result: 3 elements follow `Plug
+    logic`, which is the default, and 2 elements follow `Heating budget`.
+15. Select the **Check and run** tab and click **Check all behaviours
+    together**. Expected result: both checks say "No owner can get stuck. Studio
+    looked at all 24 situations." At most 1 of 2 owners is in `Heating`.
+16. Click **Run** with 3600 seconds. Expected result: `Start heating` fires 2
+    times. `TH-BED` is blocked for 900 seconds, because `TH-LIV` heats first.
+    **Use of shared resources** shows 50% for `Power free`.
+17. Set the `Weight` of the arc between `Stop heating` and `Power free` to 2
+    again, as in step 12. Do the check of step 15 again. Expected result: both
+    checks show **Problem**. `TH-LIV` cannot put its token in `Power free`, and
+    `TH-BED` waits for it. Set the weight back to 1.
+18. Open **Metamodels**, open the menu of **Smart Home**, and select **Export
     (JSON or Ecore)**, then **Ecore**. Expected result: a ZIP file with
     `Smart_Home.ecore` and `behaviour-v1.ecore`. In `Smart_Home.ecore`,
     `SmartPlug` has `eSuperTypes="#//Device behaviour-v1.ecore#//BehaviourOwner"`.
@@ -178,15 +556,29 @@ net `Heating budget`, so only one thermostat can heat at a time.
 - **Behaviour**: a state machine or a Petri net that tells what an element does over time.
 - **State machine**: a behaviour in which an element is in one state at a time and transitions move it to another state.
 - **Petri net**: a behaviour of places that hold tokens, and transitions that move tokens between places along arcs.
-- **Owner**: an element that follows a behaviour, for example a smart plug or a mobile robot.
-- **Token**: a marker in a state or a place. Each owner is one token. A shared token is not an owner, for example a free charger.
+- **Transition**: a step of a behaviour. It fires when the owner takes the step.
+- **Owner**: an element that follows a behaviour, for example a pump or a smart plug.
+- **Token**: a marker in a state or a place. Each owner is one token. A shared token is not an owner, for example a free unit of a resource.
+- **Shared place**: a place that holds shared tokens, for example free units or waiting messages.
 - **Guard**: a word that must be true before a transition can fire, for example `TooCold`.
 - **Action**: a word for what the owner does when a transition fires, for example `StartHeating`.
+- **Rule**: what a guard word or an action word means.
+- **Variable**: a value that each owner has and that rules read or change.
+- **Expression**: a text that gives a value, for example `level <= 20`.
+- **Link**: a reference from a transition or an owner to one element, for example to a sensor.
+- **Event from outside**: something that the model does not control, for example a button press.
+- **Pattern**: a ready behaviour with its words and rules.
 - **Capacity**: the most tokens that a place can hold.
+- **Situation**: where all owners and shared tokens are at one moment.
 - **Deadlock**: a situation in which no transition can fire, so the owners stop for good.
+- **Stuck**: an owner is stuck when it can never move again, also when other owners still move.
+- **Blocked**: an owner is blocked when it is ready, but something that it needs is not free.
+- **Area and site**: elements that owners move through, and elements where a route ends.
+- **Hook**: a method in the generated program in which you write the code for your device.
 - **Library**: a read-only, built-in metamodel that other metamodels import.
 - **Import setting**: a value that a metamodel gives to an imported library, for example the enumeration of guard words.
 - **Enumeration**: a list of fixed words that an attribute can have.
 - **Runtime**: a program that runs the model, for example the robot brain in an Isaac Sim run.
+- **CSV and JSON**: two text formats for data that other programs can read.
 - **Ecore**: the file format of Eclipse modeling tools for metamodels.
 - **JADE**: a Java framework for programs made of agents.

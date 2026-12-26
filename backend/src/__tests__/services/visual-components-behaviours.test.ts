@@ -143,6 +143,14 @@ describe('robot behaviours in the Visual Components configuration', () => {
     expect(behaviours).toContain(`add(nets, "${idOf(model, 'Mobile Robot Resource')}", "Mobile Robot Resource", "Robot1", SharedCharger.ID);`);
   });
 
+  (javac ? it : it.skip)('keeps a Shared place that starts empty as shared tokens', async () => {
+    const model = withSharedCharger(starterModel());
+    Object.assign(model.elements.find(element => element.style.name === 'Charger free')!.style, { InitialTokens: 0, Shared: true });
+    const files = await generate(model);
+    expect(files['RobotBehaviours.java']).toContain('new Place(CHARGER_FREE, "Charger free", false, 0, 1, true),');
+    expect(runJava(files, ['Robot1:batteryLow', 'Robot1:arrived'])).toEqual(['- []', expect.stringContaining('[pick, ')]);
+  }, 60000);
+
   (javac ? it : it.skip)('compiles as Java 8 and steps like the robot brain', async () => {
     const model = starterModel();
     const cycle = runJava(await generate(model), [

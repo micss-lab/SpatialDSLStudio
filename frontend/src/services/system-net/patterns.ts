@@ -23,8 +23,6 @@ export interface Zone {
   occupied: number;
 }
 
-const copies = <T>(count: number, make: () => T): T[] => Array.from({ length: count }, make);
-
 /** One place for all units: the `unit` field of a token names the unit, so more units add no places. */
 export function sharedResourcePool(net: SystemNet, id: string, name: string, units: ResourceUnit[]) {
   const limits: Record<string, number> = {};
@@ -32,7 +30,7 @@ export function sharedResourcePool(net: SystemNet, id: string, name: string, uni
   const place: SystemPlace = {
     id, name, tokenType: ['unit'], capacity: null, capacityBy: { field: 'unit', limits },
     units: Object.fromEntries(units.map(unit => [unit.id, unit.tokens])),
-    tokens: units.flatMap(unit => copies(unit.tokens, () => ({ unit: unit.id }))),
+    free: Object.fromEntries(units.map(unit => [unit.id, unit.tokens])), tokens: [],
   };
   net.places.push(place);
   units.forEach(unit => net.trace.push({ target: `${id}/${unit.id}`, sources: unit.sources, rule: 'sharedResourcePool' }));
@@ -45,6 +43,9 @@ export interface ZoneFields {
   /** The owner field with the zone that the owner goes to. */
   goal: string;
 }
+
+/** The next zone and the goal of an owner that has no way to go. No such zone exists, so the owner waits for it. */
+export const NO_ZONE = '';
 
 export interface ZoneTables {
   /** The next zone on the way, by zone and goal. */
@@ -73,7 +74,7 @@ export function zoneWithCapacity(
   zones.forEach(zone => { limits[zone.id] = zone.capacity; });
   net.places.push({
     id, name, tokenType: ['zone'], capacity: null, capacityBy: { field: 'zone', limits }, units: { ...limits },
-    tokens: zones.flatMap(zone => copies(zone.capacity - zone.occupied, () => ({ zone: zone.id }))),
+    free: Object.fromEntries(zones.map(zone => [zone.id, zone.capacity - zone.occupied])), tokens: [],
   });
   zones.forEach(zone => net.trace.push({ target: `${id}/${zone.id}`, sources: [zone.id], rule: 'zoneWithCapacity' }));
   net.tables[`${id}/next`] = tables.next;
@@ -85,7 +86,7 @@ export function zoneWithCapacity(
   return {
     /** The transition that moves an owner one zone on while it stays in a place of its behaviour. */
     advance: (transitionId: string, transitionName: string, place: string): SystemTransition => ({
-      id: transitionId, name: transitionName, from: place, to: place,
+      id: transitionId, name: transitionName, from: place, to: place, move: true,
       guard: [{ op: 'ne', args: [at, goal] }],
       takes: [{ place: id, token: { zone: next }, count: 1 }],
       gives: [{ place: id, token: { zone: at }, count: 1 }],

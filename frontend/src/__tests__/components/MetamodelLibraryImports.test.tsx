@@ -205,6 +205,37 @@ describe('metamodel imports in the editor', () => {
   });
 });
 
+describe('the behaviour rules of an import', () => {
+  const rules = '{"variables":[],"guards":{},"actions":{}}';
+  const withStoredRules = { ...BEHAVIOUR, settings: { rules } };
+
+  it('are not a text field, link to the Behaviours page, and stay when other settings change', async () => {
+    renderEditor(homeMetamodel([lampClass()], [withStoredRules]));
+    openImports();
+    expect(screen.queryByDisplayValue(rules)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Behaviours page' }))
+      .toHaveAttribute('href', '/projects/project-1/behaviours?metamodel=home&tab=language');
+
+    fireEvent.mouseDown(screen.getByLabelText('Guard words'));
+    fireEvent.click(within(await screen.findByRole('listbox')).getByText('LampWords'));
+    expect(stored().imports).toEqual([{ ...BEHAVIOUR, settings: { guardWords: 'lamp-words', rules } }]);
+  });
+
+  it('are lost with the import only after a confirmation', async () => {
+    renderEditor(homeMetamodel([lampClass()], [withStoredRules]));
+    openImports();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove import' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(stored().imports).toEqual([withStoredRules]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove import' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove import' }));
+    expect(stored().imports).toEqual([]);
+  });
+});
+
 describe('the class form', () => {
   it('offers library classes as supertypes under the library name', async () => {
     render(

@@ -23,6 +23,11 @@ describe('expressions of behaviour rules', () => {
     expect(() => parseExpression(text)).toThrow(message);
   });
 
+  it('asks for two values in min and max', () => {
+    expect(() => parseExpression('max(level)')).toThrow('max needs two or more values');
+    expect(parseExpression('max(level, 2)')).toEqual({ op: 'max', args: [{ field: 'level' }, 2] });
+  });
+
   it('writes the same expression as rule text, Python and JavaScript', () => {
     const expr = parseExpression("not (level <= low - 1) and (mode = 'eco' or on != true) and min(a, b) > 0 - (1 - 2)");
     expect(parseExpression(expressionText(expr))).toEqual(expr);
@@ -56,8 +61,20 @@ describe('behaviour rules', () => {
     expect(paths).toEqual([
       'variables.0.name', 'variables.1.attribute', 'variables.2.name', 'guards.Nothing', 'guards.TooCold.condition', 'guards.WarmEnough.condition',
       'guards.NoMotion.condition', 'guards.NoMotion.after', 'guards.MotionDetected.condition', 'actions.TurnOn.set.heat', 'actions.TurnOn.set.level', 'actions.TurnOn.set.other',
-      'actions.TurnOn', 'jobs.class', 'jobs.done',
+      'actions.TurnOn', 'jobs.class', 'jobs.done', 'jobs.owner',
     ]);
+  });
+
+  it('checks the attribute behind a link, and its type', () => {
+    const metamodel = metamodelOf('smart-home');
+    const owner = metamodel.classes.find((metaClass: any) => metaClass.name === 'Light' || metaClass.name === 'Thermostat');
+    metamodel.classes.push({ id: 'gate', name: 'Gate', superTypes: [], attributes: [{ name: 'Limit', type: 'number' }], references: [] });
+    owner.references = [...(owner.references || []), { id: 'gate-link', name: 'gate', target: 'gate' }];
+    const messagesFor = (condition: string) => ruleFindings(metamodel, { variables: [], guards: { NoMotion: { condition } }, actions: {} }).map(finding => finding.message);
+    expect(messagesFor('gate.Limit > 3')).toEqual([]);
+    expect(messagesFor('gate.Limt > 3')).toEqual(['The elements of the link "gate" have no attribute "Limt".']);
+    expect(messagesFor("gate.Limit = 'high'")).toHaveLength(1);
+    expect(messagesFor('constructor = constructor')).toEqual(['"constructor" is not a variable. Add it to the variables, or write text in quotes.']);
   });
 
   it('refuses text that is not a set of rules', () => {

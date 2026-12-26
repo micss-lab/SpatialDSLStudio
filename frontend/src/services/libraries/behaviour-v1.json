@@ -29,7 +29,7 @@
     {
       "id": "b0000000-0000-4000-8000-000000000001",
       "name": "BehaviourOwner",
-      "description": "An element that follows a behaviour, for example a robot. Extend this class to give a class of your language a behaviour.",
+      "description": "An element that follows a behaviour, for example a pump. Extend this class to give a class of your language a behaviour.",
       "eClass": "EClass",
       "abstract": true,
       "superTypes": [],

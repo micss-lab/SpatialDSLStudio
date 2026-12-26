@@ -115,6 +115,18 @@ class DiagramService {
     }, options);
   }
 
+  /** Makes a view that shows some model elements, and waits for the server. Rejects when the save fails. */
+  async createViewOfElements(
+    name: string,
+    modelId: string,
+    options: { viewpointId: string; representationDescriptionId: string; description?: string; includedElementIds: string[] }
+  ): Promise<Diagram> {
+    const diagram = diagramCrudService.newDiagram(name, modelId, options);
+    await diagramApiSyncService.createDiagramInAPI(diagram);
+    diagramCrudService.getDiagramsRef().push(diagram);
+    return this.getDiagramById(diagram.id)!;
+  }
+
   async deleteDiagram(id: string): Promise<boolean> {
     if (!diagramCrudService.getDiagramById(id)) {
       return false;

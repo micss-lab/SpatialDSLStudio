@@ -10,10 +10,12 @@ import fs from 'fs';
 import path from 'path';
 import { behaviourFindings } from '../shared/behaviour/behaviour-analysis';
 import { behaviourElements, behaviourLanguage } from '../shared/behaviour/behaviour-net';
+import { rulesOf } from '../shared/behaviour/rules';
 import { withImports } from '../shared/libraries';
 import { Metamodel, Model } from '../shared/types';
 import { generateSystemNet, SystemNetBinding } from '../shared/system-net/generate';
-import { checkSystemNet, simulateSystemNet, StuckSituation, SystemNet } from '../shared/system-net/timed-net';
+import { bindingOf, systemNetOf } from '../shared/system-net/system-net';
+import { checkSystemNet, simulateSystemNet, StuckSituation, summariseRun, SystemNet } from '../shared/system-net/timed-net';
 import { codeGenerationEngine } from '../backend/src/services/pipeline/code-generation.engine';
 
 const root = path.resolve(__dirname, '..');
@@ -21,12 +23,14 @@ const outDir = path.join(__dirname, 'results', 'system-net');
 const SECONDS = 600;
 const readJson = (file: string): any => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
 
-const starter = (name: string) => ({
-  name,
-  model: readJson(`frontend/src/examples/data/${name}-model.json`) as Model,
-  metamodel: withImports(readJson(`frontend/src/examples/data/${name}-metamodel.json`)) as Metamodel,
-  binding: readJson(`examples/system-net/${name}.json`) as SystemNetBinding,
-});
+const starter = (name: string) => {
+  const metamodel = withImports(readJson(`frontend/src/examples/data/${name}-metamodel.json`)) as Metamodel;
+  return {
+    name, metamodel,
+    model: readJson(`frontend/src/examples/data/${name}-model.json`) as Model,
+    binding: bindingOf(rulesOf(metamodel)),
+  };
+};
 type Starter = ReturnType<typeof starter>;
 
 const withRoom = (binding: SystemNetBinding, capacity: number): SystemNetBinding => ({
@@ -45,23 +49,35 @@ const describe = (stuck: StuckSituation, name: (id: unknown) => string): string[
   + `${[...new Set(wait.needs.map(need => `"${name(need.token.zone ?? need.token.unit)}"`))].join(' or ') || 'a guard'}`
 ));
 
-function report(source: Starter, title: string, binding: SystemNetBinding, lines: string[]): SystemNet {
-  const net = generateSystemNet(source.model, source.metamodel, binding);
+/** The net as the Behaviours page makes it, from the rules of the language. */
+const netOf = (source: Starter): SystemNet => {
+  const { net, problems } = systemNetOf(source.model, source.metamodel);
+  if (!net) throw new Error(problems.join('\n'));
+  return net;
+};
+
+/** The net with room for two owners in each area and site. */
+const roomyNetOf = (source: Starter): SystemNet => (
+  generateSystemNet(source.model, source.metamodel, withRoom(source.binding, 2))
+);
+
+function report(source: Starter, title: string, net: SystemNet, lines: string[]) {
   const name = namesOf(source.model);
   lines.push(`### ${title}`, '', `${net.places.length} places, ${net.transitions.length} transitions, ${net.trace.length} trace links.`, '');
-  // The battery is the only measured value of the starters.
-  const fields = Object.keys(binding.fields).filter(field => field === 'battery');
-  (fields.length > 0 ? [true, false] : [true]).forEach(assume => {
-    const check = checkSystemNet(net, { ignore: fields, assume });
-    const label = fields.length === 0 ? 'Check' : assume ? 'Check, battery guards possibly true' : 'Check, battery guards never true';
+  [true, false].forEach(trustOutside => {
+    const check = checkSystemNet(net, { trustOutside });
+    const label = trustOutside ? 'Check, outside events and measured values can help' : 'Check, outside events and measured values do not help';
     lines.push(`- ${label}: ${check.situations} situations${check.complete ? '' : ' (stopped at the limit)'},`
       + ` ${check.deadlocks} deadlocks, ${check.stuckSituations} with an owner that is stuck for good.`);
     if (check.firstStuck) describe(check.firstStuck, name).forEach(line => lines.push(`  - ${line}.`));
   });
   const run = simulateSystemNet(net, SECONDS);
+  const summary = summariseRun(net, run);
   lines.push(`- Run with time: ${run.stopped ? `every owner stops at ${run.end.toFixed(1)} s` : `no stop in ${SECONDS} s`}.`
-    + ` Waiting: ${Object.entries(run.waiting).map(([owner, t]) => `${name(owner)} ${t.toFixed(1)} s`).join(', ')}.`, '');
-  return net;
+    + ` Blocked: ${summary.owners.map(({ owner, blockedSeconds }) => `${name(owner)} ${blockedSeconds.toFixed(1)} s`).join(', ')}.`);
+  const busy = summary.resources.filter(({ use }) => use > 0).sort((a, b) => b.use - a.use).slice(0, 5);
+  if (busy.length > 0) lines.push(`- Most used: ${busy.map(({ unit, use }) => `${name(unit)} ${(use * 100).toFixed(0)}%`).join(', ')}.`);
+  lines.push('');
 }
 
 async function brainSteps(source: Starter) {
@@ -83,12 +99,15 @@ async function main() {
     const language = behaviourLanguage(source.metamodel);
     const findings = behaviourFindings(behaviourElements(source.model.elements, language), language);
     lines.push(`## ${source.name}`, '', `The check of each behaviour alone gives ${findings.length} findings.`, '');
-    const net = report(source, 'Room from the binding', source.binding, lines);
+    const net = netOf(source);
     fs.writeFileSync(path.join(outDir, `${source.name}-net.json`), JSON.stringify(net, null, 2));
-    report(source, 'Room for two owners everywhere', withRoom(source.binding, 2), lines);
+    report(source, 'Room from the rules', net, lines);
+    if (source.binding.areas.length + source.binding.sites.length > 0) {
+      report(source, 'Room for two owners everywhere', roomyNetOf(source), lines);
+    }
   }
 
-  const net = generateSystemNet(warehouse.model, warehouse.metamodel, withRoom(warehouse.binding, 2));
+  const net = roomyNetOf(warehouse);
   const work = new Set(net.transitions.filter(t => !t.id.endsWith('/advance')).map(t => t.id));
   const predicted = simulateSystemNet(net, SECONDS).firings.filter(firing => work.has(firing.transition));
   const brain = await brainSteps(warehouse);

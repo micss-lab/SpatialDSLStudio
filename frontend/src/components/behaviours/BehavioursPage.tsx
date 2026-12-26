@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, Container, MenuItem, Stack, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { useProject } from '../../contexts/ProjectContext';
@@ -7,12 +7,12 @@ import { modelService } from '../../services/model';
 import { AnalysisTab } from './AnalysisTab';
 import { BehavioursTab } from './BehavioursTab';
 import { LanguageTab } from './LanguageTab';
-import { BehaviourTab } from './types';
+import { BehaviourTab, BehaviourTabProps } from './types';
 
-const TABS: Array<{ value: BehaviourTab; label: string }> = [
-  { value: 'language', label: 'Language' },
-  { value: 'behaviours', label: 'Behaviours' },
-  { value: 'analysis', label: 'Check and run' },
+const TABS: Array<{ value: BehaviourTab; label: string; content: React.FC<BehaviourTabProps> }> = [
+  { value: 'language', label: 'Language', content: LanguageTab },
+  { value: 'behaviours', label: 'Behaviours', content: BehavioursTab },
+  { value: 'analysis', label: 'Check and run', content: AnalysisTab },
 ];
 
 /** State machines and Petri nets of a project: set up a language, add behaviours to a model, check them and run them. */
@@ -36,7 +36,9 @@ export const BehavioursPage: React.FC = () => {
     Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
     setParams(next, { replace: true });
   };
-  const content = { language: LanguageTab, behaviours: BehavioursTab, analysis: AnalysisTab }[tab];
+  // A tab stays mounted after the first visit, so unsaved rules and results survive a change of tab.
+  const [visited, setVisited] = useState<BehaviourTab[]>([tab]);
+  useEffect(() => { setVisited(tabs => (tabs.indexOf(tab) >= 0 ? tabs : [...tabs, tab])); }, [tab]);
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
@@ -64,12 +66,13 @@ export const BehavioursPage: React.FC = () => {
             <Tabs value={tab} onChange={(_, value) => select({ tab: value })} aria-label="Behaviour steps">
               {TABS.map(item => <Tab key={item.value} value={item.value} label={item.label} />)}
             </Tabs>
-            {React.createElement(content, {
-              key: `${metamodel.id}/${model?.id || ''}`,
-              projectId: project.id, metamodel, model,
-              canEditLanguage: can('metamodel.update'), canEditModel: can('model.update'),
-              onChanged: refresh, onOpenTab: (value: BehaviourTab) => select({ tab: value }),
-            })}
+            {TABS.filter(({ value }) => value === tab || visited.includes(value)).map(({ value, content: Content }) => (
+              <div key={`${value}/${metamodel.id}/${model?.id || ''}`} hidden={value !== tab}>
+                <Content projectId={project.id} metamodel={metamodel} model={model}
+                  canEditLanguage={can('metamodel.update')} canEditModel={can('model.update')}
+                  onChanged={refresh} onOpenTab={next => select({ tab: next })} />
+              </div>
+            ))}
           </>
         )}
       </Stack>

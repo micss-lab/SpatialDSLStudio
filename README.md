@@ -31,6 +31,7 @@ You can:
 
 - Define metamodels (classes, attributes, references, constraints)
 - Declare spatial rules (no overlap, minimum clearance, maximum distance, within, adjacent to) as part of the language, checked in the editor and the headless pipeline
+- Give any language behaviours: state machines and Petri nets with rules, a check of the whole system, a timed run, and a Python controller. See [Behaviour Models](docs/user-guide/behaviour-models.md)
 - Import and export common EMF Ecore metamodels and XMI instance models
 - Create models that conform to those metamodels
 - Define Sirius-style viewpoints and diagram representation descriptions

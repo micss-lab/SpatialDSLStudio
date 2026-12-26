@@ -103,6 +103,24 @@ class SharedChargerTests(unittest.TestCase):
         _, trace = run(with_behaviour(layout, load_net("default_robot_cycle.json")), 800)
         self.assertTrue(any(all(out["state"] in ("to_charge", "charging") for out in step.values()) for step in trace))
 
+    def test_a_shared_place_can_start_empty(self):
+        """Each drop puts a permit in an empty shared place, and each claim of the charger takes one."""
+        layout, net = shared_charger_layout()
+        net["places"].append({"id": "permits", "name": "Permits", "robotStart": False, "shared": True,
+                              "initialTokens": 0, "capacity": None})
+        ids = {name: [t["id"] for t in net["transitions"] if t["name"].startswith(name)] for name in ("Drop", "Claim")}
+        net["arcs"] += [{"from": drop, "to": "permits", "weight": 1} for drop in ids["Drop"]]
+        net["arcs"] += [{"from": "permits", "to": claim, "weight": 1} for claim in ids["Claim"]]
+
+        mas, _ = run(with_behaviour(layout, net), 800)
+
+        permits = 0
+        for step in mas.fired:
+            permits += (step["transition"] in ids["Drop"]) - (step["transition"] in ids["Claim"])
+            self.assertGreaterEqual(permits, 0, "a robot claimed the charger without a permit")
+        self.assertTrue(any(step["transition"] in ids["Claim"] for step in mas.fired))
+        self.assertEqual(next(iter(mas.behaviour.values())).tokens["permits"], permits)
+
 
 class BehaviourCheckTests(unittest.TestCase):
     def _error(self, layout):

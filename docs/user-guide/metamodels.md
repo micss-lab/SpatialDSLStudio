@@ -224,7 +224,7 @@ Studio has one library now: **Behaviour** version 1 (`spatialdsl.behaviour`). It
 - `State` and `Transition` for a state machine.
 - `Place`, `NetTransition` and `Arc` for a Petri net.
 
-See [Behaviour Models](behaviour-models.md) for how to give a language behaviours, the checks, and a walkthrough of the Smart Home starter.
+The **Behaviours** page can do the import, the supertypes and the word lists in one step. See [Behaviour Models](behaviour-models.md) for this setup, the rules, the checks, and a walkthrough of the Smart Home starter.
 
 ## Import a library
 
@@ -242,12 +242,13 @@ A reference of your own class can have a library class as its target. In a model
 
 ### Import settings
 
-A library can declare settings. The Imports tab shows each declared setting as a field with its description. Behaviour v1 declares two settings:
+A library can declare settings. The Imports tab shows each declared setting as a field with its description. Behaviour v1 declares three settings:
 
 - **Guard words**: the enumeration that lists the guard words of this language.
 - **Action words**: the enumeration that lists the action words of this language.
+- **Behaviour rules**: what the guard and action words mean, as JSON text. Change the rules on the **Behaviours** page, not here. See [Rules](behaviour-models.md#rules).
 
-Each one is a list of the enumerations of your metamodel. Add the enumeration first, then select it. Below the declared settings, you can add other settings as key and value pairs.
+**Guard words** and **Action words** are lists of the enumerations of your metamodel. Add the enumeration first, then select it. Below the declared settings, you can add other settings as key and value pairs.
 
 Model validation reads the `Guard` and `Action` of each transition against these enumerations. A word that is not a literal of the enumeration is an error on the transition. If transitions use words of a kind whose setting is empty, validation accepts any word of that kind and shows one warning for the model.
 
@@ -267,12 +268,12 @@ The server refuses the same change when a client sends it.
 The metamodel JSON file keeps only your own classes and the `imports`:
 
 ```json
-"imports": [{ "library": "spatialdsl.behaviour", "version": 1, "settings": { "guardWords": "<enumeration ID>" } }]
+"imports": [{ "library": "spatialdsl.behaviour", "version": 1, "settings": { "guardWords": "<enumeration ID>", "rules": "<rules as JSON text>" } }]
 ```
 
 When Studio loads the metamodel, it adds the library classes after your own classes and marks each with `importedFrom`. If a metamodel imports a library or a version that Studio does not have, validation and import report an error.
 
-The Ecore export writes each imported library as its own `EPackage` in its own file, for example `behaviour-v1.ecore`, with the library URI as `nsURI`. Your package refers to the library classes across files, the way EMF does: `eSuperTypes="behaviour-v1.ecore#//BehaviourOwner"` and `eType="ecore:EClass behaviour-v1.ecore#//StateMachine"`. The annotation `spatialdsl/imports` on your package keeps the import settings, with enumerations by name. The Sirius project export writes the same files in its `model` folder.
+The Ecore export writes each imported library as its own `EPackage` in its own file, for example `behaviour-v1.ecore`, with the library URI as `nsURI`. Your package refers to the library classes across files, the way EMF does: `eSuperTypes="behaviour-v1.ecore#//BehaviourOwner"` and `eType="ecore:EClass behaviour-v1.ecore#//StateMachine"`. The annotation `spatialdsl/imports` on your package keeps the import settings, with enumerations by name and the behaviour rules. The Sirius project export writes the same files in its `model` folder.
 
 When you import an Ecore set, Studio finds a library by the `nsURI` of its package, by a cross-file reference, or by the `spatialdsl/imports` annotation. The metamodel then imports that library again. Studio uses its own copy of the library. If the uploaded library file has classes that Studio's copy does not have, Studio skips them and tells you.
 

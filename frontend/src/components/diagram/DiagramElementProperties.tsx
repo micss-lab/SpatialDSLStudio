@@ -25,6 +25,7 @@ import {
   Model,
   RepresentationPropertySection,
 } from '../../models/types';
+import { behaviourLanguage, parseActions } from '../../services/behaviour/behaviour-net';
 import { modelInheritanceUtilsService, modelService } from '../../services/model';
 import { diagramService } from '../../services/diagram';
 import type { PinCreationOption } from '../../services/diagram/diagram.service';
@@ -286,6 +287,19 @@ const DiagramElementProperties: React.FC<DiagramElementPropertiesProps> = ({
     );
   };
 
+  /** The words that the language has for the guard or the actions of a transition. */
+  const wordSuggestions = (attributeName: string, value: unknown): string[] => {
+    if (attributeName !== 'Guard' && attributeName !== 'Action') return [];
+    const language = behaviourLanguage(metamodel);
+    const roles = language.roles[activeModelElement?.modelElementId || element.modelElementId] || [];
+    if (!roles.includes('Transition') && !roles.includes('NetTransition')) return [];
+    if (attributeName === 'Guard') return language.guards.words || [];
+    // A step can have several actions, so each suggestion keeps the ones that are complete.
+    const words = language.actions.words || [];
+    const present = parseActions(value).filter(word => words.includes(word));
+    return words.filter(word => !present.includes(word)).map(word => [...present, word].join(', '));
+  };
+
   // Render an appropriate input field based on attribute type
   const renderAttributeField = (attribute: MetaAttribute) => {
     const sourceStyle = activeModelElement?.style || element.style;
@@ -316,18 +330,28 @@ const DiagramElementProperties: React.FC<DiagramElementPropertiesProps> = ({
     }
 
     switch (attribute.type) {
-      case 'string':
+      case 'string': {
+        const suggestions = wordSuggestions(attribute.name, value);
+        const listId = `${attribute.id}-words`;
         return (
-          <TextField
-            key={attribute.id}
-            label={attribute.name}
-            value={value || ''}
-            onChange={(e) => handleTextFieldChange(e, attribute.name)}
-            fullWidth
-            margin="dense"
-            size="small"
-          />
+          <React.Fragment key={attribute.id}>
+            <TextField
+              label={attribute.name}
+              value={value || ''}
+              onChange={(e) => handleTextFieldChange(e, attribute.name)}
+              fullWidth
+              margin="dense"
+              size="small"
+              slotProps={{ htmlInput: suggestions.length > 0 ? { list: listId } : {} }}
+            />
+            {suggestions.length > 0 && (
+              <datalist id={listId}>
+                {suggestions.map(word => <option key={word} value={word} />)}
+              </datalist>
+            )}
+          </React.Fragment>
         );
+      }
       
       case 'number':
         return (

@@ -177,6 +177,34 @@ const TAKEN_NAMES = [...RESERVED_NAMES, ...Object.keys(PLACE_NAMES), 'metres', '
 
 const filled = (text: string | undefined): text is string => text !== undefined && text.trim() !== '';
 
+const TYPES: Record<string, ValueType> = { number: 'number', boolean: 'yes/no', string: 'text', date: 'text' };
+
+/** The attribute of a class or its supertypes. */
+function attributeOf(metamodel: RulesMetamodel, classId: string, name: string): { type?: unknown } | undefined {
+  const line = [classId];
+  for (let i = 0; i < line.length; i += 1) {
+    const metaClass = metamodel.classes.find(candidate => candidate.id === line[i]);
+    const attribute = metaClass && (metaClass.attributes || []).find(candidate => candidate.name === name);
+    if (attribute) return attribute;
+    ((metaClass && metaClass.superTypes) || []).forEach(id => { if (line.indexOf(id) < 0) line.push(id); });
+  }
+  return undefined;
+}
+
+/** The type of an attribute in a rule. An enumeration gives text. */
+const typeOfAttribute = (attribute: { type?: unknown }): ValueType | undefined => (
+  typeof attribute.type === 'string' ? TYPES[attribute.type] || 'text' : undefined
+);
+
+/** The value of an attribute of an element as a rule reads it: undefined when it is empty, NaN when a number is wrong. */
+export function attributeValue(metamodel: RulesMetamodel, classId: string, name: string, value: unknown): Value | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const type = typeOfAttribute(attributeOf(metamodel, classId, name) || {});
+  if (type === 'number') return Number.isFinite(Number(value)) ? Number(value) : NaN;
+  if (type === 'yes/no') return value === true || value === 'true';
+  return type === 'text' ? String(value) : value as Value;
+}
+
 /** The condition as the net reads it: `arrived` compares two fields of the owner. */
 export const readExpression = (text: string): Expr => {
   const inline = (expr: Expr): Expr => {
@@ -207,11 +235,16 @@ export function ruleFindings(metamodel: RulesMetamodel, rules: BehaviourRules): 
     return names;
   };
   const isOwner = (id: string) => (language.roles[id] || []).indexOf('BehaviourOwner') >= 0;
-  const linkNames = Object.keys(classes)
+  const linkTargets: Record<string, string[]> = Object.create(null);
+  Object.keys(classes)
     .filter(id => isOwner(id) || (language.roles[id] || []).some(role => role === 'Transition' || role === 'NetTransition'))
-    .flatMap(id => (language.parameters[id] || []).map(reference => reference.name));
+    .forEach(id => (language.parameters[id] || []).forEach(reference => {
+      linkTargets[reference.name] = [...(linkTargets[reference.name] || []), reference.target];
+    }));
+  const extendsOneOf = (id: string, targets: string[], seen: string[] = []): boolean => targets.indexOf(id) >= 0
+    || (seen.indexOf(id) < 0 && ((classes[id] && classes[id].superTypes) || []).some(parent => extendsOneOf(parent, targets, [...seen, id])));
 
-  const types: Record<string, ValueType> = {};
+  const types: Record<string, ValueType> = Object.create(null);
   const ownerAttributes = attributesWhere(isOwner);
   rules.variables.forEach((variable, index) => {
     const path = `variables.${index}`;
@@ -230,17 +263,23 @@ export function ruleFindings(metamodel: RulesMetamodel, rules: BehaviourRules): 
 
   const check = (path: string, text: string | undefined, wanted: ValueType | undefined, extra: Record<string, ValueType> = {}) => {
     if (!filled(text)) return;
-    const known: Record<string, ValueType> = { ...types, ...(rules.movement ? PLACE_NAMES : {}), ...extra };
+    const known: Record<string, ValueType> = Object.assign(Object.create(null), types, rules.movement ? PLACE_NAMES : {}, extra);
     try {
       const expr = parseExpression(text);
       fieldsOf(expr).forEach(field => {
         const dot = field.indexOf('.');
         if (dot >= 0) {
-          if (linkNames.indexOf(field.slice(0, dot)) < 0) {
-            throw new Error(`No transition and no class that has a behaviour has the link "${field.slice(0, dot)}".`);
-          }
+          const link = field.slice(0, dot);
+          const attribute = field.slice(dot + 1);
+          const targets = linkTargets[link];
+          if (!targets) throw new Error(`No transition and no class that has a behaviour has the link "${link}".`);
+          const found = Object.keys(classes).filter(id => extendsOneOf(id, targets)).map(id => attributeOf(metamodel, id, attribute))
+            .filter((candidate): candidate is { type?: unknown } => candidate !== undefined);
+          if (found.length === 0) throw new Error(`The elements of the link "${link}" have no attribute "${attribute}".`);
+          const type = typeOfAttribute(found[0]);
+          if (type) known[field] = type;
         } else if (!known[field]) {
-          throw new Error(field in PLACE_NAMES
+          throw new Error(Object.keys(PLACE_NAMES).indexOf(field) >= 0
             ? `"${field}" needs movement rules.`
             : `"${field}" is not a variable. Add it to the variables, or write text in quotes.`);
         }
@@ -269,6 +308,12 @@ export function ruleFindings(metamodel: RulesMetamodel, rules: BehaviourRules): 
     }
   };
 
+  const { movement, jobs } = rules;
+  const jobReferences = !jobs ? [] : Object.keys(classes)
+    .filter(id => extendsOneOf(id, Object.keys(classes).filter(other => language.classNames[other] === jobs.class))
+      || Object.keys(classes).some(job => language.classNames[job] === jobs.class && extendsOneOf(job, [id])))
+    .flatMap(id => classes[id].references || []);
+
   Object.keys(rules.guards).forEach(word => {
     checkWord(`guards.${word}`, language.guards, word);
     check(`guards.${word}.condition`, rules.guards[word].condition, 'yes/no');
@@ -285,10 +330,22 @@ export function ruleFindings(metamodel: RulesMetamodel, rules: BehaviourRules): 
     if (rule.leave && rules.movement && !rules.movement.startOutside) {
       add(`actions.${word}.leave`, `"${word}" leaves the space. That needs the movement rule that owners start outside.`);
     }
-    if (rule.goTo) rule.goTo.classes.forEach((name, index) => checkClass(`actions.${word}.goTo.classes.${index}`, name));
+    const { goTo } = rule;
+    if (!goTo) return;
+    if (filled(goTo.link) && !linkTargets[goTo.link] && !jobReferences.some(reference => reference.name === goTo.link)) {
+      add(`actions.${word}.goTo.link`, `No transition, no class that has a behaviour and no job has the link "${goTo.link}".`);
+    }
+    goTo.classes.forEach((name, index) => {
+      const path = `actions.${word}.goTo.classes.${index}`;
+      checkClass(path, name);
+      const ids = Object.keys(classes).filter(id => language.classNames[id] === name);
+      const sites = Object.keys(classes).filter(id => rules.movement && rules.movement.sites.some(site => site.class === language.classNames[id]));
+      if (rules.movement && ids.length > 0 && !ids.some(id => extendsOneOf(id, sites) || sites.some(site => extendsOneOf(site, [id])))) {
+        add(path, `"${name}" is not a class of the sites in the movement rules, so no route ends there.`);
+      }
+    });
   });
 
-  const { movement, jobs } = rules;
   if (movement) {
     [['areas', movement.areas] as const, ['sites', movement.sites] as const].forEach(([kind, spaces]) => spaces.forEach((space, index) => {
       const path = `movement.${kind}.${index}`;
@@ -310,10 +367,21 @@ export function ruleFindings(metamodel: RulesMetamodel, rules: BehaviourRules): 
       }
     }
     checkSet('movement.onMove', movement.onMove, { metres: 'number' });
+    Object.keys(movement.onMove || {}).filter(name => (movement.onMove![name] || '').indexOf('.') >= 0).forEach(name => {
+      try {
+        const link = fieldsOf(parseExpression(movement.onMove![name])).find(field => field.indexOf('.') >= 0);
+        if (link) add(`movement.onMove.${name}`, `A move cannot read a value from a link, such as "${link}". Use a variable.`);
+      } catch (error) {
+        // `checkSet` reports an expression that Studio cannot read.
+      }
+    });
   }
   if (jobs) {
     checkClass('jobs.class', jobs.class);
     checkWord('jobs.done', language.actions, jobs.done);
+    if (!jobReferences.some(reference => reference.name === jobs.owner)) {
+      add('jobs.owner', `${jobs.class} has no reference "${jobs.owner}".`);
+    }
   }
   return findings;
 }

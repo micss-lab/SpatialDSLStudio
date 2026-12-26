@@ -70,6 +70,11 @@ and a runnable simulation, from one web tool.
   guard and action words. Studio checks each behaviour for deadlocks, runs it
   step by step, and gives it to code generation. The Smart Warehouse and Smart
   Home examples use the library.
+- The Behaviours page sets up behaviours for a language in one step. The user
+  writes rules that say what the guard and action words mean, and adds
+  behaviours from patterns. Studio makes one Petri net from all behaviours of a
+  model, checks it for owners that get stuck, and runs it with time. A ready
+  code generation configuration runs the behaviours in Python.
 
 ### Project workspaces and MDE lifecycle
 
@@ -148,7 +153,7 @@ and a runnable simulation, from one web tool.
 | Higher-fidelity Ecore/XMI | Opposites, containment nuances, multi-resource sessions, and sidecar representation resources widen interoperability. | |
 | Branching and merge | Workspace branches retain a named base and head. Three-way previews show conflicts and dependency gaps. Users choose a version for each conflict, and the reviewed merge advances the target branch. | Conflicts resolve per artifact; merging edits inside one artifact remains open. |
 | Cross-project artifact reuse | Every artifact belongs to exactly one project, so a user's own library metamodel must be copied rather than referenced. | Deliberate: the one-project invariant is what makes scoping and restore predictable. Built-in libraries, such as Behaviour v1, are imported by reference (PR #107). |
-| Behaviour library in older data and runtimes | Checkpoints and JSON exports from before PR #110 keep the old warehouse behaviour classes. The Smart Home behaviours have no runtime: Studio checks them and runs them step by step only. Visual Components does not run the generated JADE behaviour classes yet. | Stored Smart Warehouse projects moved onto the library in PR #110. For Visual Components, see the next table. |
+| Behaviour library in older data and runtimes | Checkpoints and JSON exports from before PR #110 keep the old warehouse behaviour classes. The Smart Home behaviours have no simulator. The generated Python controller runs them. Visual Components does not run the generated JADE behaviour classes yet. | Stored Smart Warehouse projects moved onto the library in PR #110. For Visual Components, see the next table. |
 
 ### Spatial simulation
 
@@ -325,6 +330,11 @@ December 9, 2026):
     code that read any language through the library, with the warehouse moved
     onto it (PRs #110 and #111), and behaviours in the Smart Home example with
     a guide for testers (PR #112).
+39. **Behaviour setup and analysis for any language, completed December 26,
+    2026.** The Behaviours page (setup in one step, rules, patterns), the check
+    and the timed run of all behaviours of a model together, and the Python
+    behaviour controller. A test builds a third language, a greenhouse, only
+    with the functions of this page.
 
 ## Phase plans
 

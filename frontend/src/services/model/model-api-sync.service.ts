@@ -1,6 +1,8 @@
 import { reportSaveError } from '../common/error-notification.service';
 import { Model } from '../../models/types';
 import { apiClient, API_ENDPOINTS } from '../core';
+import { SavedChange, queueSave, saveChange } from '../metamodel/save-queue';
+import { modelCrudService } from './model-crud.service';
 
 /**
  * Service for API synchronization of models
@@ -35,55 +37,12 @@ export class ModelApiSyncService {
   }
 
   /**
-   * Sync a model to API using upsert pattern (handles race conditions)
+   * Sync a model to API using upsert pattern (handles race conditions).
+   * It sends the model as it is when its turn comes, because an earlier save can have changed it.
    */
   syncModelToAPI(model: Model): void {
-    const saveData = this.buildSaveData(model);
-
-    // Check if there's a pending save for this model, wait for it first
-    const pendingSave = this.pendingSaves.get(model.id);
-    
-    const doSave = async (): Promise<void> => {
-      if (pendingSave) {
-        await pendingSave.catch(() => {}); // Wait for previous save to complete
-      }
-      
-      try {
-        if (this.syncedToDb.has(model.id)) {
-          // Model exists in DB, use PUT
-          await apiClient.put<Model>(
-            `${API_ENDPOINTS.MODELS}/${model.id}`,
-            {
-              name: model.name,
-              description: model.description,
-              elements: model.elements,
-              connections: model.connections,
-            }
-          );
-        } else {
-          // Model doesn't exist in DB, use POST
-          await apiClient.post<Model>(API_ENDPOINTS.MODELS, saveData);
-          this.syncedToDb.add(model.id);
-        }
-      } catch (error: any) {
-        // If PUT fails with 404, try POST (model might have been deleted)
-        if (error.message?.includes('not found') || error.message?.includes('404')) {
-          try {
-            await apiClient.post<Model>(API_ENDPOINTS.MODELS, saveData);
-            this.syncedToDb.add(model.id);
-          } catch (postError) {
-            reportSaveError('the model', postError);
-          }
-        } else {
-          reportSaveError('the model', error);
-        }
-      }
-    };
-
-    const savePromise = doSave().finally(() => {
-      if (this.pendingSaves.get(model.id) === savePromise) this.pendingSaves.delete(model.id);
-    });
-    this.pendingSaves.set(model.id, savePromise);
+    queueSave(this.pendingSaves, model.id, () => this.sendModel(modelCrudService.getModelById(model.id) || model))
+      .catch(error => reportSaveError('the model', error));
   }
 
   /**
@@ -106,12 +65,28 @@ export class ModelApiSyncService {
     this.pendingSaves.set(model.id, savePromise);
   }
 
-  async upsertModelToAPI(model: Model): Promise<Model> {
+  /**
+   * Save a model after its pending saves. Rejects when the save fails.
+   */
+  upsertModelToAPI(model: Model): Promise<Model> {
+    return queueSave(this.pendingSaves, model.id, () => this.sendModel(model));
+  }
+
+  /**
+   * Save a change of a model after its pending saves. Rejects when the save
+   * fails, and the model in memory stays as it was.
+   */
+  saveModelChange(id: string, change: (current: Model) => Model): Promise<SavedChange<Model>> {
+    return queueSave(this.pendingSaves, id, () => saveChange({
+      read: () => modelCrudService.getModelById(id),
+      write: next => modelCrudService.setModels(modelCrudService.getAllModels().map(model => (model.id === id ? next : model))),
+      send: model => this.sendModel(model),
+      change,
+    }));
+  }
+
+  private async sendModel(model: Model): Promise<Model> {
     const saveData = this.buildSaveData(model);
-    const pendingSave = this.pendingSaves.get(model.id);
-    if (pendingSave) {
-      await pendingSave.catch(() => {});
-    }
 
     try {
       const savedModel = this.syncedToDb.has(model.id)

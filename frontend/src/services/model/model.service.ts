@@ -166,6 +166,17 @@ class ModelService {
     return modelCrudService.updateModel(modelId, updatedModel, (id) => this.saveToStorage(id));
   }
 
+  /**
+   * Changes a model and waits for the server. The change gets the model as it
+   * is after the earlier saves. When the save fails, it rejects and Studio
+   * keeps the model as it was.
+   */
+  async saveModel(id: string, change: (current: Model) => Model): Promise<Model> {
+    const { after } = await modelApiSyncService.saveModelChange(id, change);
+    this.notifyModelChanged(id);
+    return after;
+  }
+
   async deleteModel(id: string): Promise<boolean> {
     if (!this.getModelById(id)) {
       return false;

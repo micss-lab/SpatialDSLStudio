@@ -358,7 +358,7 @@ export function structureFindings(elements: BehaviourElement[]): BehaviourFindin
         findings.push({
           severity: 'error', elementId: element.id, location: `${location}.tokens`,
           message: `Place ${name} has InitialTokens ${String(element.attributes.InitialTokens)}. Use a whole number of 0 or more.`
-            + ' These tokens are not owners, for example a free charger.',
+            + ' These tokens are not owners, for example a free machine.',
         });
       } else if (!isEmpty(element.attributes.Capacity) && (!Number.isInteger(capacity) || capacity < 1 || capacity < tokens)) {
         findings.push({
@@ -469,6 +469,22 @@ export function wordFindings(elements: BehaviourElement[], language: BehaviourLa
 }
 
 /**
+ * The net without the shared places that other nets use too. Alone, the net
+ * would wait for tokens that only the other nets bring, so only the check of
+ * all behaviours together can judge these places.
+ */
+const withoutCommonPlaces = (net: BehaviourNet, nets: BehaviourNet[]): BehaviourNet => {
+  const common = net.places.filter(place => isSharedPlace(place)
+    && nets.some(other => other.id !== net.id && other.places.some(candidate => candidate.id === place.id))).map(place => place.id);
+  if (common.length === 0) return net;
+  return {
+    ...net,
+    places: net.places.filter(place => common.indexOf(place.id) < 0),
+    arcs: net.arcs.filter(arc => common.indexOf(arc.from) < 0 && common.indexOf(arc.to) < 0),
+  };
+};
+
+/**
  * The findings for the behaviours of a model: the structure checks, the words
  * of the language, and the check of each state machine and Petri net for the
  * number of owners that use it (at least 1).
@@ -478,9 +494,11 @@ export function behaviourFindings(
   language: BehaviourLanguage,
   limit = MARKING_LIMIT
 ): BehaviourFinding[] {
+  const behaviours = modelBehaviours(elements);
+  const nets = behaviours.map(({ net }) => net);
   return [
     ...structureFindings(elements),
     ...wordFindings(elements, language),
-    ...modelBehaviours(elements).flatMap(({ net, owners }) => netFindings(net, owners, limit)),
+    ...behaviours.flatMap(({ net, owners }) => netFindings(withoutCommonPlaces(net, nets), owners, limit)),
   ];
 }

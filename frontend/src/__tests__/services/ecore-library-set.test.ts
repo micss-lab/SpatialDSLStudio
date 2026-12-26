@@ -146,7 +146,11 @@ describe('an Ecore set of a metamodel that imports the Behaviour library', () =>
     const imported = metamodelService.getMetamodelById(result.metamodelId!)!;
     const enumId = (name: string) => imported.enums!.find(metaEnum => metaEnum.name === name)!.id;
     expect(imported.imports).toEqual([{
-      library: 'spatialdsl.behaviour', version: 1, settings: { guardWords: enumId('HomeGuards'), actionWords: enumId('HomeActions') },
+      library: 'spatialdsl.behaviour', version: 1,
+      settings: {
+        guardWords: enumId('HomeGuards'), actionWords: enumId('HomeActions'),
+        rules: smartHome.imports![0].settings!.rules,
+      },
     }]);
     expect(own(imported).map(metaClass => metaClass.name)).toEqual(smartHome.classes.map(metaClass => metaClass.name));
     expect(own(imported).find(metaClass => metaClass.name === 'SmartPlug')!.superTypes).toContain(OWNER_ID);

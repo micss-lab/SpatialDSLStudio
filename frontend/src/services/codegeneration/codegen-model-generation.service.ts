@@ -21,6 +21,7 @@ import {
   isTextBundleFile,
   readSceneUploads,
 } from './packaging/scene-assets';
+import { SystemNetResult, systemNetOf } from '../system-net/system-net';
 import { PlacementReadTracker } from './packaging/placement-reads';
 import { TemplateValue, inspectTemplate } from './template-inspection';
 
@@ -233,10 +234,14 @@ export class CodegenModelGenerationService {
     if (!metamodel) {
       throw new Error('Metamodel not found');
     }
-    return {
+    const context = {
       ...this.buildModelContext(model, metamodel, assets, sceneOptions, placementReads),
       settings: template.settings || {},
     };
+    let systemNet: SystemNetResult | undefined;
+    // A getter on the last copy of the context, because a copy would read it and few templates need the net.
+    Object.defineProperty(context, 'systemNet', { enumerable: true, get: () => (systemNet ||= systemNetOf(model, metamodel)) });
+    return context;
   }
 
   /**

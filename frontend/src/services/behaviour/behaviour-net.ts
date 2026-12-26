@@ -350,14 +350,23 @@ export function stateMachineToNet(machine: BehaviourElement, elements: Behaviour
   };
 }
 
+/**
+ * The places of a Petri net are the places that it contains, and each shared
+ * place of another net that one of its arcs names, such as a queue between two nets.
+ */
 export function petriNetToNet(net: BehaviourElement, elements: BehaviourElement[]): BehaviourNet {
   const find = lookup(elements);
-  const places = find(net.references.places, 'Place');
+  const arcElements = find(net.references.arcs, 'Arc');
+  const own = find(net.references.places, 'Place');
+  const outer = find(arcElements.flatMap(arc => [arc.references.fromPlace, arc.references.toPlace]), 'Place')
+    .filter((place, index, all) => all.indexOf(place) === index && own.indexOf(place) < 0
+      && (place.attributes.Shared === true || count(place.attributes.InitialTokens, 0) > 0));
+  const places = [...own, ...outer];
   const transitions = find(net.references.transitions, 'NetTransition');
   const placeIds = places.map(place => place.id);
   const transitionIds = transitions.map(transition => transition.id);
   const arcs: NetArc[] = [];
-  find(net.references.arcs, 'Arc').forEach(arc => {
+  arcElements.forEach(arc => {
     const weight = count(arc.attributes.Weight, 1);
     const fromPlace = single(arc.references.fromPlace);
     const toTransition = single(arc.references.toTransition);
@@ -420,4 +429,19 @@ export function modelBehaviours(elements: BehaviourElement[]): ModelBehaviour[] 
   Object.keys(netIdByOwner).forEach(owner => { owners[netIdByOwner[owner]] = (owners[netIdByOwner[owner]] || 0) + 1; });
   return elements.filter(isBehaviour)
     .map(behaviour => ({ net: behaviourNet(behaviour, elements), owners: Math.max(1, owners[behaviour.id] || 0) }));
+}
+
+/**
+ * The resource that a shared place of a net stands for. Places of different
+ * nets that link to the same element are one resource, so the element gives the
+ * ID. A place without a link, or one of several places of a net with the same link, stands for itself.
+ */
+export function resourceOf(place: NetPlace, net: BehaviourNet): string {
+  const linkOf = (candidate: NetPlace): string => {
+    const params = candidate.params || {};
+    return Object.keys(params).map(name => params[name]).sort().join('+');
+  };
+  const link = linkOf(place);
+  const alone = net.places.filter(other => isSharedPlace(other) && linkOf(other) === link).length === 1;
+  return link !== '' && alone ? link : place.id;
 }

@@ -71,6 +71,18 @@ describe('system net analysis', () => {
     expect(checkSystemNet(takers({ a: ['x', 'y'], c: ['z'] }), { limit: 2 })).toMatchObject({ complete: false, stuckSituations: 0 });
   });
 
+  it('does not call an owner in a final state stuck, unless it blocks another owner', () => {
+    const net = takers({ a: ['x'], b: ['y'] });
+    net.transitions = net.transitions.filter(transition => transition.id !== 'a-back');
+    expect(checkSystemNet(net)).toMatchObject({ complete: true, deadlocks: 0, stuckSituations: 0 });
+
+    const blocking = takers({ a: ['x'], b: ['x'] });
+    blocking.transitions = blocking.transitions.filter(transition => transition.id !== 'a-back');
+    const check = checkSystemNet(blocking);
+    expect(check.deadlocks).toBe(1);
+    expect(check.firstStuck!.waits.map(wait => wait.owner)).toEqual(['b']);
+  });
+
   it('runs with time, lets the longest waiting owner go first, and reports a stop', () => {
     const run = simulateSystemNet(takers({ a: ['x'], b: ['x'] }), 5);
     expect(run.firings.map(f => `${f.t} ${f.transition}`)).toEqual(['0 a-x', '1 a-back', '1 b-x', '2 b-back', '2 a-x', '3 a-back', '3 b-x', '4 b-back', '4 a-x', '5 a-back', '5 b-x']);
@@ -168,6 +180,20 @@ describe('system net of the Smart Warehouse', () => {
     expect(JSON.parse(JSON.stringify(net))).toEqual(net);
   });
 
+  it('sends each owner to its own link, also when another owner has no link', () => {
+    const source = starter('smart-warehouse');
+    const rules = source.binding.actions;
+    const word = Object.keys(rules).find(name => rules[name].goTo?.link === 'dropoff')!;
+    const tasks = source.model.elements.filter((candidate: any) => candidate.references?.dropoff && candidate.references?.assignedTo);
+    delete tasks[0].references.dropoff;
+    const table = generate(source).tables[`goalFrom/${word}`];
+    tasks.slice(1).forEach((task: any) => {
+      const rows = Object.keys(table).filter(key => key.startsWith(`${task.id}|`));
+      expect(rows.length).toBeGreaterThan(0);
+      rows.forEach(key => expect(table[key]).toBe(task.references.dropoff));
+    });
+  });
+
   it('names a task without a robot', () => {
     const source = starter('smart-warehouse');
     delete element(source.model, id('102')).references.assignedTo;
@@ -178,7 +204,7 @@ describe('system net of the Smart Warehouse', () => {
     const source = starter('smart-warehouse');
     [id('002'), id('003')].forEach(robot => { element(source.model, robot).references.behaviour = id('220'); });
     const net = generate({ ...source, binding: roomFor(source.binding, 2) });
-    expect(net.places.find(place => place.id === 'system/resources')!.tokens).toEqual([{ unit: id('007') }]);
+    expect(net.places.find(place => place.id === 'system/resources')!.free).toEqual({ [id('007')]: 1 });
     expect(net.trace.find(link => link.rule === 'sharedResourcePool')!.sources).toEqual([id('007'), id('223')]);
     expect(checkSystemNet(net)).toMatchObject({ complete: true, stuckSituations: 0 });
   });
@@ -194,7 +220,7 @@ describe('system net of the Smart Warehouse', () => {
 
     const net = generate(source);
 
-    expect(net.places.find(place => place.id === 'system/resources')!.tokens).toEqual([{ unit: id('007') }]);
+    expect(net.places.find(place => place.id === 'system/resources')!.free).toEqual({ [id('007')]: 1 });
     expect(net.trace.find(link => link.rule === 'sharedResourcePool')!.sources.sort()).toEqual([id('007'), id('223'), 'copy-23']);
     element(source.model, 'copy-23').style.Capacity = 2;
     expect(() => generate(source)).toThrow('InitialTokens or Capacity differ');
@@ -253,7 +279,7 @@ const queueLanguage = (rules: BehaviourRules = emptyRules()) => {
   const el = (elementId: string, modelElementId: string, style: any = {}, references: any = {}) => ({ id: elementId, modelElementId, style: { name: elementId, ...style }, references });
   const arc = (from: string, to: string, out: boolean) => el(`${from}-${to}`, lib('9'), {}, out ? { fromTransition: from, toPlace: to } : { fromPlace: from, toTransition: to });
   const netOf = (prefix: string, guard: string, shared: any) => [
-    el(`${prefix}-net`, lib('6'), {}, { places: [`${prefix}-idle`, 'queue'], transitions: [prefix], arcs: [`${prefix}-idle-${prefix}`, `${prefix}-${prefix}-idle`, shared.id] }),
+    el(`${prefix}-net`, lib('6'), {}, { places: prefix === 'send' ? ['send-idle', 'queue'] : ['read-idle'], transitions: [prefix], arcs: [`${prefix}-idle-${prefix}`, `${prefix}-${prefix}-idle`, shared.id] }),
     el(`${prefix}-idle`, lib('7'), { Initial: true }), el(prefix, lib('8'), { Guard: guard, Action: '' }),
     arc(`${prefix}-idle`, prefix, false), arc(prefix, `${prefix}-idle`, true), shared,
   ];
@@ -275,6 +301,9 @@ describe('system net of a language without a layout', () => {
     const { metamodel, model } = queueLanguage();
     const { net, problems } = systemNetOf(model, metamodel, { eventSeconds: 10 });
     expect(problems).toEqual([]);
+    expect(net!.trace.find(link => link.rule === 'sharedResourcePool')!.sources).toEqual(['queue']);
+    const language = behaviourLanguage(metamodel);
+    expect(behaviourFindings(behaviourElements(model.elements, language), language).filter(finding => finding.severity === 'error')).toEqual([]);
     expect(checkSystemNet(net!)).toMatchObject({ complete: true, stuckSituations: 0, neverFired: [] });
     expect(simulateSystemNet(net!, 25).firings).toEqual([
       { t: 10, owner: 'sensor', transition: 'send' }, { t: 10, owner: 'reader', transition: 'read' },
@@ -293,6 +322,29 @@ describe('system net of a language without a layout', () => {
     model.elements[0].style.Limit = '9';
     const blocked = systemNetOf(model, metamodel).net!;
     expect(checkSystemNet(blocked)).toMatchObject({ deadlocks: 1, neverFired: ['read', 'send'] });
+  });
+
+  it('stops at the limit when a queue has no Capacity', () => {
+    const { metamodel, model } = queueLanguage();
+    model.elements.filter(element => element.id === 'queue').forEach(queue => { delete queue.style.Capacity; });
+    expect(checkSystemNet(systemNetOf(model, metamodel).net!)).toMatchObject({ situations: 100000, complete: false, stuckSituations: 0 });
+  });
+
+  it('serves the owner that could go on for the longest time first', () => {
+    const net = takers({ a: ['x'], b: ['x'], c: ['x'] });
+    const step = (owner: string) => net.transitions.find(transition => transition.id === `${owner}-x`)!;
+    step('c').delay = 100;
+    step('a').after = 60;
+    step('b').after = 50;
+    expect(simulateSystemNet(net, 150).firings.map(({ t, owner }) => [t, owner])).toEqual([[0, 'c'], [100, 'c'], [100, 'b'], [101, 'b'], [101, 'a'], [102, 'a']]
+      .concat([[102, 'c']]));
+  });
+
+  it('checks the start places with the real number of owners', () => {
+    const { metamodel, model } = queueLanguage();
+    model.elements.filter(element => element.id === 'read-idle').forEach(place => { place.style.Capacity = 1; });
+    model.elements.push({ ...model.elements[2], id: 'reader-2' });
+    expect(systemNetOf(model, metamodel).problems).toEqual(['Place "read-idle" of behaviour "read-net" has Capacity 1, but 2 owners start there.']);
   });
 
   it('gives the reasons when it cannot make a net, and never throws', () => {

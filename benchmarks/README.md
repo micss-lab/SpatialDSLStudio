@@ -65,9 +65,9 @@ cd benchmarks && npm run system-net
 ```
 
 Generates one coloured, timed Petri net from each starter model
-(`shared/system-net/`), with the binding of its language in
-`examples/system-net/`. A binding gives the two patterns, a shared resource
-pool and a zone with a capacity, the classes and words of the language.
+(`shared/system-net/`). The behaviour rules of the starter metamodel say what
+its guard and action words mean. The **Check and run** tab of the Behaviours
+page makes the same net. See [Behaviour Models](../docs/user-guide/behaviour-models.md).
 
 - **Net**: all owners and all behaviours are in one net. A token names its
   owner, its zone and its goal, so more robots or chargers add tokens and
@@ -75,15 +75,17 @@ pool and a zone with a capacity, the classes and words of the language.
   the walkways, their direction and their speed limits.
 - **Trace links**: each place and transition, and each zone and resource,
   names the model elements that it comes from.
-- **Check**: follows every order of steps, without time and without the battery
-  level. It reports deadlocks, and also owners that are stuck while others
-  still move. It runs two times: with the battery guards always possible, and
-  with them never true.
-- **Run with time**: one run of 600 s, with waiting time for each owner.
+- **Check**: follows every order of steps, without time. It leaves out measured
+  values, such as the battery level. It reports deadlocks, and also owners that
+  are stuck while others still move. It runs two times. In the first check, an
+  outside event or a measured value can always help an owner. In the second
+  check, an owner does not count on that help, unless it can do nothing else.
+- **Run with time**: one run of 600 s, with the time that each owner is blocked
+  and the most used areas and resources.
 - **Comparison**: the same steps from the robot brain, with robots that follow
   it exactly. This is not an Isaac Sim run.
 
-Two assumptions decide the results. With `"capacity": "footprint"`, a two-way
+Two assumptions decide the results. With the capacity `footprint` in the rules, a two-way
 walkway in which two robots cannot pass each other holds one robot. The size of
 a robot is its 3D size in the model (3 m in the starter). The robot brain does
 not reserve walkways: its robots avoid each other. So a stop in the net is a
@@ -92,7 +94,7 @@ middle of each border between walkways, which is longer than the route of the
 brain.
 
 Outputs: `results/system-net/report.md` and one net for each starter as JSON.
-Expected runtime: about 30 seconds.
+Expected runtime: about 20 seconds on an Apple M2.
 
 ## Twin loop
 

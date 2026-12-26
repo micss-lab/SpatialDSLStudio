@@ -123,6 +123,7 @@ export function parseExpression(source: string): Expr {
       const args = [either()];
       while (takes(',')) args.push(either());
       expect(')');
+      if (args.length < 2) throw new Error(`${call} needs two or more values, for example ${call}(a, b).`);
       return { op: call as Operator, args };
     }
     if (lexeme.kind === 'end') throw new Error('The expression ends too early.');
@@ -222,3 +223,22 @@ export const javascriptExpression = (expr: Expr): string => write(expr, {
   field: name => `owner[${JSON.stringify(name)}]`,
   call: op => `Math.${op}`,
 });
+
+/**
+ * The condition with each part that reads an unknown field replaced by
+ * `value`. Below a `not`, the replacement turns around.
+ */
+const withUnknown = (expr: Expr, unknown: ReadonlySet<string>, value: boolean): Expr => {
+  if (!isCompound(expr) || !fieldsOf(expr).some(field => unknown.has(field))) return expr;
+  if ('op' in expr && (expr.op === 'and' || expr.op === 'or')) {
+    return { ...expr, args: expr.args.map(arg => withUnknown(arg, unknown, value)) };
+  }
+  if ('op' in expr && expr.op === 'not') return { ...expr, args: [withUnknown(expr.args[0], unknown, !value)] };
+  return value;
+};
+
+/** A condition that is true when `expr` can be true for some values of the unknown fields. */
+export const canBeTrue = (expr: Expr, unknown: ReadonlySet<string>): Expr => withUnknown(expr, unknown, true);
+
+/** A condition that is true when `expr` is true for all values of the unknown fields. */
+export const isCertain = (expr: Expr, unknown: ReadonlySet<string>): Expr => withUnknown(expr, unknown, false);

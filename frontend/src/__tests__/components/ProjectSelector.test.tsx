@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 
+import { getLibrary } from '../../services/libraries';
 import { ProjectSelector } from '../../components/codegeneration/components/ProjectSelector';
 
 const metamodels = [{ id: 'mm-1', name: 'Smart Warehouse', classes: [] }] as any;
@@ -11,6 +12,7 @@ const projects = [
 const renderSelector = (overrides: Record<string, unknown> = {}) => {
   const onGenerate = jest.fn();
   const onNewProject = jest.fn();
+  const onAddBehaviourController = jest.fn();
   render(
     <ProjectSelector
       selectedProject="p-1"
@@ -19,13 +21,14 @@ const renderSelector = (overrides: Record<string, unknown> = {}) => {
       metamodels={metamodels}
       onProjectChange={jest.fn()}
       onNewProject={onNewProject}
+      onAddBehaviourController={onAddBehaviourController}
       onGenerate={onGenerate}
       canCreate
       canGenerate
       {...overrides}
     />
   );
-  return { onGenerate, onNewProject };
+  return { onGenerate, onNewProject, onAddBehaviourController };
 };
 
 describe('ProjectSelector', () => {
@@ -55,5 +58,34 @@ describe('ProjectSelector', () => {
 
     expect(onGenerate).toHaveBeenCalled();
     expect(onNewProject).toHaveBeenCalled();
+  });
+
+  describe('Add behaviour controller', () => {
+    const behaviourOwner = getLibrary('spatialdsl.behaviour', 1)!.classes.find(cls => cls.name === 'BehaviourOwner')!.id;
+    const pump = {
+      id: 'mm-2', name: 'Pumps', classes: [{ id: 'pump', name: 'Pump', superTypes: [behaviourOwner] }],
+      imports: [{ library: 'spatialdsl.behaviour', version: 1 }],
+    } as any;
+    const button = () => screen.queryByRole('button', { name: /add behaviour controller/i });
+
+    it('is disabled with the reason when no metamodel has behaviours', () => {
+      renderSelector();
+      expect(button()).toBeDisabled();
+      expect(screen.getByLabelText(/no metamodel has behaviours/i)).toBeInTheDocument();
+    });
+
+    it('is hidden from a role that cannot change configurations', () => {
+      renderSelector({ canCreate: false });
+      expect(button()).toBeNull();
+    });
+
+    it('lets the user choose a metamodel that has behaviours', () => {
+      const { onAddBehaviourController } = renderSelector({ metamodels: [...metamodels, pump] });
+      fireEvent.click(button()!);
+      const items = screen.getAllByRole('menuitem');
+      expect(items.map(item => item.getAttribute('aria-disabled'))).toEqual([null, 'true']);
+      fireEvent.click(items[0]);
+      expect(onAddBehaviourController).toHaveBeenCalledWith(pump);
+    });
   });
 });

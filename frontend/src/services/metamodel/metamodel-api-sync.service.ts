@@ -2,6 +2,7 @@ import { reportSaveError } from '../common/error-notification.service';
 import { Metamodel } from '../../models/types';
 import { apiClient, API_ENDPOINTS } from '../core';
 import { withoutImports } from '../libraries';
+import { ChangeToSave, SavedChange, queueSave, saveChange } from './save-queue';
 
 /** The request body for a metamodel: library classes stay out, because Studio adds them on load. */
 function saveDataOf(metamodel: Metamodel) {
@@ -22,60 +23,57 @@ function saveDataOf(metamodel: Metamodel) {
   };
 }
 
+/** Saves a metamodel with PUT, or with POST when the database does not have it. Rejects when the save fails. */
+async function putOrPost(metamodel: Metamodel, syncedToDb: Set<string>): Promise<void> {
+  const saveData = saveDataOf(metamodel);
+  if (syncedToDb.has(metamodel.id)) {
+    try {
+      await apiClient.put<Metamodel>(`${API_ENDPOINTS.METAMODELS}/${metamodel.id}`, saveData);
+      return;
+    } catch (error: any) {
+      // The metamodel might have been deleted
+      if (!error.message?.includes('not found') && !error.message?.includes('404')) throw error;
+    }
+  }
+  await apiClient.post<Metamodel>(API_ENDPOINTS.METAMODELS, saveData);
+  syncedToDb.add(metamodel.id);
+}
+
+/**
+ * Saves a change of a metamodel after its pending saves. Rejects when the
+ * save fails, and the metamodel in memory stays as it was.
+ *
+ * @param id The ID of the metamodel
+ * @param change How to read, change and replace the metamodel in memory
+ * @param syncedToDb Set tracking which metamodels have been synced
+ * @param pendingSaves Map of pending save operations
+ */
+export function saveMetamodelChangeToAPI(
+  id: string,
+  change: Omit<ChangeToSave<Metamodel>, 'send'>,
+  syncedToDb: Set<string>,
+  pendingSaves: Map<string, Promise<void>>
+): Promise<SavedChange<Metamodel>> {
+  return queueSave(pendingSaves, id, () => saveChange({ ...change, send: metamodel => putOrPost(metamodel, syncedToDb) }));
+}
+
 /**
  * Synchronizes a metamodel to the API using an upsert pattern.
- * Handles race conditions with pending saves.
+ * Handles race conditions with pending saves, and reports a failed save to the user.
  * 
  * @param metamodel The metamodel to sync
  * @param syncedToDb Set tracking which metamodels have been synced
  * @param pendingSaves Map of pending save operations
+ * @param current Gives the metamodel in memory when the turn of this save comes: an earlier save can have changed it
  */
 export function syncMetamodelToAPI(
   metamodel: Metamodel,
   syncedToDb: Set<string>,
-  pendingSaves: Map<string, Promise<void>>
+  pendingSaves: Map<string, Promise<void>>,
+  current: () => Metamodel | undefined
 ): void {
-  const saveData = saveDataOf(metamodel);
-
-  // Check if there's a pending save for this metamodel, wait for it first
-  const pendingSave = pendingSaves.get(metamodel.id);
-  
-  const doSave = async (): Promise<void> => {
-    if (pendingSave) {
-      await pendingSave.catch(() => {}); // Wait for previous save to complete
-    }
-    
-    try {
-      if (syncedToDb.has(metamodel.id)) {
-        // Metamodel exists in DB, use PUT
-        await apiClient.put<Metamodel>(
-          `${API_ENDPOINTS.METAMODELS}/${metamodel.id}`,
-          saveData
-        );
-      } else {
-        // Metamodel doesn't exist in DB, use POST
-        await apiClient.post<Metamodel>(API_ENDPOINTS.METAMODELS, saveData);
-        syncedToDb.add(metamodel.id);
-      }
-    } catch (error: any) {
-      // If PUT fails with 404, try POST (metamodel might have been deleted)
-      if (error.message?.includes('not found') || error.message?.includes('404')) {
-        try {
-          await apiClient.post<Metamodel>(API_ENDPOINTS.METAMODELS, saveData);
-          syncedToDb.add(metamodel.id);
-        } catch (postError) {
-          reportSaveError('the metamodel', postError);
-        }
-      } else {
-        reportSaveError('the metamodel', error);
-      }
-    }
-  };
-
-  const savePromise = doSave().finally(() => {
-    if (pendingSaves.get(metamodel.id) === savePromise) pendingSaves.delete(metamodel.id);
-  });
-  pendingSaves.set(metamodel.id, savePromise);
+  queueSave(pendingSaves, metamodel.id, () => putOrPost(current() || metamodel, syncedToDb))
+    .catch(error => reportSaveError('the metamodel', error));
 }
 
 /**
