@@ -1342,7 +1342,8 @@
       "version": 1,
       "settings": {
         "guardWords": "7167edf7-12a1-d2a3-9a52-ec0ded75e5ef",
-        "actionWords": "46728243-76a5-88f0-a594-c15c8cc2ca70"
+        "actionWords": "46728243-76a5-88f0-a594-c15c8cc2ca70",
+        "rules": "{\"variables\":[{\"name\":\"battery\",\"attribute\":\"BatteryLevel\",\"default\":100,\"source\":\"estimate\"},{\"name\":\"fullBattery\",\"attribute\":\"BatteryLevel\",\"default\":100},{\"name\":\"lowBattery\",\"attribute\":\"LowBatteryThreshold\",\"default\":20},{\"name\":\"chargeRate\",\"attribute\":\"ChargeRate\",\"default\":10},{\"name\":\"speed\",\"attribute\":\"MaxSpeed\",\"default\":1400}],\"guards\":{\"Arrived\":{\"condition\":\"arrived\"},\"BatteryLow\":{\"condition\":\"battery <= lowBattery\"},\"BatteryFull\":{\"condition\":\"battery >= fullBattery * 0.95\"}},\"actions\":{\"GoToPickup\":{\"goTo\":{\"link\":\"pickup\",\"classes\":[\"Conveyor\"]}},\"GoToDropoff\":{\"goTo\":{\"link\":\"dropoff\",\"classes\":[\"OutputLocation\"]}},\"GoToCharger\":{\"goTo\":{\"link\":\"charger\",\"classes\":[\"ChargingStation\"]}},\"Charge\":{\"set\":{\"battery\":\"max(battery, fullBattery * 0.95)\"},\"seconds\":\"max(0, fullBattery * 0.95 - battery) / chargeRate\"}},\"movement\":{\"areas\":[{\"class\":\"PathwayArea\",\"capacity\":\"footprint\",\"direction\":\"Direction\",\"speedLimit\":\"SpeedLimitMmPerS\"}],\"sites\":[{\"class\":\"Conveyor\",\"capacity\":\"footprint\"},{\"class\":\"OutputLocation\",\"capacity\":\"footprint\"},{\"class\":\"ChargingStation\",\"capacity\":\"footprint\"}],\"start\":\"GoToPickup\",\"speed\":\"speed\",\"onMove\":{\"battery\":\"max(0, battery - metres * 0.06)\"}},\"jobs\":{\"class\":\"Task\",\"owner\":\"assignedTo\",\"done\":\"Drop\"}}"
       }
     }
   ]

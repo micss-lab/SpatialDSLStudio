@@ -94,7 +94,7 @@ export function routesTo(goal: string, areas: RouteArea[], hops: Record<string, 
   const best: Record<string, { next: string; metres: number }> = { [goal]: { next: goal, metres: 0 } };
   const open = new Set([goal]);
   while (open.size > 0) {
-    const current = [...open].reduce((a, b) => (best[b].metres < best[a].metres ? b : a));
+    const current = Array.from(open).reduce((a, b) => (best[b].metres < best[a].metres ? b : a));
     open.delete(current);
     if (current !== goal && site.has(current)) continue;
     areas.forEach(area => (hops[area.id] || []).forEach(hop => {

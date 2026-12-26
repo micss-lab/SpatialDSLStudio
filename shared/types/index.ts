@@ -592,7 +592,7 @@ export interface LibrarySetting {
   key: string;
   label: string;
   description: string;
-  kind: 'enum' | 'text';
+  kind: 'enum' | 'text' | 'rules';
 }
 
 export interface ConcreteSyntax2D {

@@ -1,7 +1,8 @@
-import { BehaviourNet, NetPlace, behaviourElements, behaviourLanguage, ownerBehaviours } from '../behaviour/behaviour-net';
-import { Metamodel, Model, ModelElement } from '../types';
+import { BehaviourNet, NetPlace, behaviourElements, behaviourLanguage, isSharedPlace, ownerBehaviours } from '../behaviour/behaviour-net';
+import { Expr, Value, fieldsOf, replaceFields } from '../behaviour/expression';
+import { RulesMetamodel } from '../behaviour/rules';
 import { ResourceUnit, sharedResourcePool, Zone, zoneWithCapacity, ZoneTables } from './patterns';
-import { evaluate, Expr, OWNER, SystemNet, SystemTransition, tableKey, Token } from './timed-net';
+import { evaluate, OWNER, SystemNet, SystemTransition, tableKey, Token } from './timed-net';
 import { contains, hopsOf, metresBetween, RouteArea, routesTo } from './zone-routes';
 
 /**
@@ -9,6 +10,26 @@ import { contains, hopsOf, metresBetween, RouteArea, routesTo } from './zone-rou
  * owner follows, the resources that they share, and the space they move in.
  * The binding is the only part that knows the words of a language.
  */
+
+/** What the generator reads from a model. */
+export interface SystemModelElement {
+  id: string;
+  name?: string;
+  modelElementId: string;
+  style?: Record<string, any>;
+  references?: Record<string, any>;
+  placement?: {
+    position?: { x: number; y: number };
+    size?: { extentXMm: number; extentYMm: number };
+    rotationZ?: number;
+  };
+}
+
+export interface SystemModel {
+  id: string;
+  name: string;
+  elements: SystemModelElement[];
+}
 
 export interface SpaceBinding {
   class: string;
@@ -34,12 +55,20 @@ export interface ActionBinding {
 }
 
 export interface SystemNetBinding {
-  /** Extra token fields: the number in an attribute of the owner. */
-  fields: Record<string, { attribute: string; default: number }>;
-  /** A guard word without an entry is an event from outside, and counts as true. */
-  guards: Record<string, Expr>;
+  /** Token fields, each with the attribute of the owner that gives its start value. */
+  fields: Record<string, { attribute?: string; default: Value }>;
+  /** Fields that a check expects to have any value. */
+  measured?: string[];
+  /** The measured fields that only the real world changes. */
+  sensors?: string[];
+  /**
+   * What must be true, the seconds that the owner waits, and the seconds
+   * after which a run expects an event. A guard word without a condition and
+   * without `after` is an event from outside.
+   */
+  guards: Record<string, { condition?: Expr; after?: Expr; expected?: Expr }>;
   actions: Record<string, ActionBinding>;
-  /** Areas that owners drive through, and sites where a route ends. */
+  /** Areas that owners drive through, and sites where a route ends. Both empty: the language has no space. */
   areas: SpaceBinding[];
   sites: SpaceBinding[];
   /** Owners start outside the space and can enter each site from there. */
@@ -58,12 +87,9 @@ const SPACE = 'system/space';
 const AT: Expr = { field: 'at' };
 
 /** Puts the values in `values` in the place of the fields they name. */
-const substitute = (expr: Expr, values: Record<string, Expr>): Expr => {
-  if (typeof expr !== 'object') return expr;
-  if ('field' in expr) return expr.field in values ? values[expr.field] : expr;
-  if ('table' in expr) return { ...expr, key: expr.key.map(part => substitute(part, values)) };
-  return { ...expr, args: expr.args.map(part => substitute(part, values)) };
-};
+const substitute = (expr: Expr, values: Record<string, Expr>): Expr => (
+  replaceFields(expr, field => (field in values ? values[field] : { field }))
+);
 
 const add = (a: Expr, b: Expr): Expr => (a === 0 ? b : b === 0 ? a : { op: 'add', args: [a, b] });
 
@@ -72,9 +98,16 @@ const linkOf = (references: Record<string, unknown> | undefined, name: string): 
   return typeof value === 'string' && value ? value : undefined;
 };
 
-export function generateSystemNet(model: Model, metamodel: Metamodel, binding: SystemNetBinding): SystemNet {
+export interface GenerateOptions {
+  /** Seconds after which a run expects an outside event, when its guard word does not say it. */
+  eventSeconds?: number;
+}
+
+export function generateSystemNet(
+  model: SystemModel, metamodel: RulesMetamodel, binding: SystemNetBinding, options: GenerateOptions = {}
+): SystemNet {
   const classes = new Map(metamodel.classes.map(metaClass => [metaClass.id, metaClass]));
-  const isA = (element: ModelElement, className: string): boolean => {
+  const isA = (element: SystemModelElement, className: string): boolean => {
     const line = [element.modelElementId];
     for (let i = 0; i < line.length; i += 1) {
       if (classes.get(line[i])?.name === className) return true;
@@ -82,20 +115,24 @@ export function generateSystemNet(model: Model, metamodel: Metamodel, binding: S
     }
     return false;
   };
-  const nameOf = (element: ModelElement): string => String(element.style?.name || element.name || element.id);
+  const nameOf = (element: SystemModelElement): string => String(element.style?.name || element.name || element.id);
   const elements = new Map(model.elements.map(element => [element.id, element]));
   const { nets, netIdByOwner } = ownerBehaviours(behaviourElements(model.elements, behaviourLanguage(metamodel)));
   const owners = Object.keys(netIdByOwner).sort().map(id => elements.get(id)!);
   if (owners.length === 0) throw new Error(`Model "${model.name}" has no owner with a behaviour.`);
 
-  const net: SystemNet = { id: `${model.id}/system-net`, name: model.name, places: [], transitions: [], tables: {}, trace: [] };
+  const net: SystemNet = {
+    id: `${model.id}/system-net`, name: model.name, places: [], transitions: [], tables: {}, trace: [],
+    measured: [...(binding.measured || [])], sensors: [...(binding.sensors || [])],
+  };
+  const hasSpace = binding.areas.length + binding.sites.length > 0;
 
   // The space: areas, sites, routes.
-  const sizeOf = (element: ModelElement) => {
+  const sizeOf = (element: SystemModelElement) => {
     const size = element.placement?.size;
     return size ? { length: size.extentXMm, width: size.extentYMm } : undefined;
   };
-  const ownerSides = owners.map(sizeOf).filter(size => size !== undefined).map(size => [size.length, size.width].sort((a, b) => b - a));
+  const ownerSides = owners.map(sizeOf).flatMap(size => (size ? [size] : [])).map(size => [size.length, size.width].sort((a, b) => b - a));
   const ownerLength = Math.max(1, ...ownerSides.map(sides => sides[0]));
   const ownerWidth = Math.max(1, ...ownerSides.map(sides => sides[1]));
   const areas: RouteArea[] = [];
@@ -143,7 +180,7 @@ export function generateSystemNet(model: Model, metamodel: Metamodel, binding: S
 
   // The jobs of each owner, in model order.
   const jobs = binding.jobs;
-  const jobsOf: Record<string, ModelElement[]> = Object.fromEntries(owners.map(owner => [owner.id, []]));
+  const jobsOf: Record<string, SystemModelElement[]> = Object.fromEntries(owners.map(owner => [owner.id, []]));
   const jobElements = jobs ? model.elements.filter(element => isA(element, jobs.class)) : [];
   jobElements.forEach(job => {
     const owner = linkOf(job.references, jobs!.owner);
@@ -161,10 +198,10 @@ export function generateSystemNet(model: Model, metamodel: Metamodel, binding: S
   }
 
   /** Where an action sends the owners, as an expression. It fills the tables that the expression reads. */
-  const goalOf = (word: string, params: Record<string, string>, users: ModelElement[]): Expr => {
+  const goalOf = (word: string, params: Record<string, string>, users: SystemModelElement[]): Expr => {
     const { link, classes: kinds } = binding.actions[word].goTo!;
     const known = (id: string, from: string): string => {
-      if (!routes[id]) throw new Error(`${from} goes to ${nameOf(elements.get(id) || { id } as ModelElement)}, which is not a site of the space.`);
+      if (!routes[id]) throw new Error(`${from} goes to ${nameOf(elements.get(id) || { id } as SystemModelElement)}, which is not a site of the space.`);
       return id;
     };
     if (params[link]) return known(params[link], `Action ${word}`);
@@ -192,13 +229,12 @@ export function generateSystemNet(model: Model, metamodel: Metamodel, binding: S
   };
 
   // Shared places of different behaviours that link to the same element are the same resource.
-  const isShared = (place: NetPlace): boolean => place.initialTokens > 0;
   const linked = (place: NetPlace): string => Object.values(place.params || {}).sort().join('+');
   const unitOf = new Map<string, string>();
   const units = new Map<string, ResourceUnit>();
-  nets.forEach(behaviour => behaviour.places.filter(isShared).forEach(place => {
+  nets.forEach(behaviour => behaviour.places.filter(isSharedPlace).forEach(place => {
     const link = linked(place);
-    const alone = link !== '' && behaviour.places.filter(other => isShared(other) && linked(other) === link).length === 1;
+    const alone = link !== '' && behaviour.places.filter(other => isSharedPlace(other) && linked(other) === link).length === 1;
     const id = alone ? link : place.id;
     const same = units.get(id);
     if (same && (same.tokens !== place.initialTokens || same.capacity !== place.capacity)) {
@@ -213,13 +249,18 @@ export function generateSystemNet(model: Model, metamodel: Metamodel, binding: S
   }));
 
   // Owners and their start.
-  const speeds = binding.move ? owners.map(owner => numberOf(owner, binding.fields[binding.move!.speed])) : [];
+  const speeds = binding.move ? owners.map(owner => {
+    const speed = Number(valueOf(owner, binding.fields[binding.move!.speed]));
+    if (!(speed > 0)) throw new Error(`"${nameOf(owner)}" needs a speed above 0 in "${binding.move!.speed}".`);
+    return speed;
+  }) : [];
   const usersOf = (behaviour: BehaviourNet) => owners.filter(owner => netIdByOwner[owner.id] === behaviour.id);
   const zoneById = new Map(zones.map(zone => [zone.id, zone]));
-  const startToken = (owner: ModelElement): Token => {
+  const startToken = (owner: SystemModelElement): Token => {
     const token: Token = { [OWNER]: owner.id };
     if (usesJobs) token.job = jobsOf[owner.id][0].id;
-    Object.entries(binding.fields).forEach(([field, source]) => { token[field] = numberOf(owner, source); });
+    Object.entries(binding.fields).forEach(([field, source]) => { token[field] = valueOf(owner, source); });
+    if (!hasSpace) return token;
     const position = owner.placement?.position;
     const at = binding.startOutside ? OUTSIDE : position && areas.find(area => !area.site && contains(area, position))?.id;
     if (!at) throw new Error(`"${nameOf(owner)}" does not start in an area of the space.`);
@@ -232,12 +273,12 @@ export function generateSystemNet(model: Model, metamodel: Metamodel, binding: S
   };
   const starts = new Map(owners.map(owner => [owner.id, startToken(owner)]));
 
-  const pool = units.size > 0 ? sharedResourcePool(net, POOL, 'Free shared resources', [...units.values()]) : undefined;
+  const pool = units.size > 0 ? sharedResourcePool(net, POOL, 'Free shared resources', Array.from(units.values())) : undefined;
   if (speeds.length > 0) {
     const fastest = Math.max(...speeds);
     net.tables.speedLimit = Object.fromEntries(areas.map(area => [area.id, limits[area.id] ?? fastest]));
   }
-  const space = zoneWithCapacity(net, SPACE, 'Free room', zones, tables, { at: 'at', goal: 'goal' }, {
+  const space = !hasSpace ? undefined : zoneWithCapacity(net, SPACE, 'Free room', zones, tables, { at: 'at', goal: 'goal' }, {
     seconds: (distance, zone) => (binding.move
       ? { op: 'div', args: [{ op: 'mul', args: [distance, 1000] }, { op: 'min', args: [{ field: binding.move.speed }, { table: 'speedLimit', key: [zone] }] }] }
       : 0),
@@ -245,16 +286,45 @@ export function generateSystemNet(model: Model, metamodel: Metamodel, binding: S
       .map(([field, expr]) => [field, substitute(expr, { metres: distance })])),
   });
 
+  const numberAttributes = new Set(metamodel.classes
+    .flatMap(metaClass => (metaClass.attributes || []).filter(attribute => attribute.type === 'number').map(attribute => attribute.name)));
+  /** The value of `attribute` of the element that a link names. */
+  const linkedValue = (link: string, attribute: string, targetId: string | undefined, from: string): Value => {
+    const target = targetId ? elements.get(targetId) : undefined;
+    if (!target) throw new Error(`${from} has no element in the link "${link}", but a rule reads "${link}.${attribute}".`);
+    const value = target.style?.[attribute];
+    if (value === undefined || value === null || value === '') {
+      throw new Error(`"${nameOf(target)}" has no value for "${attribute}", but a rule reads "${link}.${attribute}".`);
+    }
+    if (!numberAttributes.has(attribute)) return value as Value;
+    if (!Number.isFinite(Number(value))) throw new Error(`${attribute} of "${nameOf(target)}" is not a number.`);
+    return Number(value);
+  };
+  /** Gives each `link.attribute` its value: from the link of the transition, else from the link of each owner. */
+  const withLinks = (expr: Expr, params: Record<string, string>, users: SystemModelElement[], name: string): Expr => (
+    replaceFields(expr, field => {
+      const dot = field.indexOf('.');
+      if (dot < 0) return { field };
+      const link = field.slice(0, dot), attribute = field.slice(dot + 1);
+      const ownersHaveIt = users.some(user => linkOf(user.references, link));
+      if (params[link] || !ownersHaveIt) return linkedValue(link, attribute, params[link], `"${name}"`);
+      const table = `link/${field}`;
+      const rows = net.tables[table] || (net.tables[table] = {});
+      users.forEach(user => { rows[user.id] = linkedValue(link, attribute, linkOf(user.references, link), `"${nameOf(user)}"`); });
+      return { table, key: [{ field: OWNER }] };
+    })
+  );
+
   nets.forEach(behaviour => {
     const users = usersOf(behaviour);
-    const ownerPlaces = behaviour.places.filter(place => !isShared(place));
-    if (behaviour.places.filter(place => place.robotStart && !isShared(place)).length !== 1) {
+    const ownerPlaces = behaviour.places.filter(place => !isSharedPlace(place));
+    if (behaviour.places.filter(place => place.robotStart && !isSharedPlace(place)).length !== 1) {
       throw new Error(`Behaviour "${behaviour.name}" needs one place where owners start.`);
     }
     ownerPlaces.forEach(place => {
       const tokens = place.robotStart ? users.map(user => {
         const token = starts.get(user.id)!;
-        if (!binding.start) return token;
+        if (!hasSpace || !binding.start) return token;
         const goal = String(evaluate(goalOf(binding.start, {}, users), token, net));
         if (!routes[goal][String(token.at)]) {
           throw new Error(`"${nameOf(user)}" has no route to "${nameOf(elements.get(goal)!)}".`);
@@ -276,23 +346,31 @@ export function generateSystemNet(model: Model, metamodel: Metamodel, binding: S
       if (into.length !== 1 || out.length !== 1 || into[0].weight !== 1 || out[0].weight !== 1) {
         throw new Error(`Transition "${transition.name}" of behaviour "${behaviour.name}" must move one owner token.`);
       }
+      const linked = (expr: Expr): Expr => withLinks(expr, transition.params || {}, users, transition.name);
       const set: Record<string, Expr> = {};
       let delay: Expr = 0;
       transition.actions.forEach(word => {
         const action = binding.actions[word];
-        if (!action) return;
-        delay = add(delay, substitute(action.delay ?? 0, set));
-        const changes: Record<string, Expr> = { ...action.set };
-        if (action.goTo) changes.goal = goalOf(word, transition.params || {}, users);
-        if (action.leave) changes.goal = OUTSIDE;
+        if (action) delay = add(delay, substitute(linked(action.delay ?? 0), set));
+        const changes: Record<string, Expr> = {};
+        Object.keys(action?.set || {}).forEach(field => { changes[field] = linked(action!.set![field]); });
+        if (hasSpace && action?.goTo) changes.goal = goalOf(word, transition.params || {}, users);
+        if (hasSpace && action?.leave) changes.goal = OUTSIDE;
         if (usesJobs && word === jobs!.done) changes.job = { table: 'nextJob', key: [{ field: 'job' }] };
         const values = Object.entries(changes).map(([field, expr]) => [field, substitute(expr, set)] as const);
         values.forEach(([field, expr]) => { set[field] = expr; });
       });
       const guard = binding.guards[transition.guard];
+      const sensors = binding.sensors || [];
+      const outside = transition.guard !== '' && (guard?.condition === undefined
+        ? guard?.after === undefined
+        : fieldsOf(guard.condition).some(field => sensors.indexOf(field) >= 0));
+      const wait = add(linked(guard?.after ?? 0), outside ? linked(guard?.expected ?? options.eventSeconds ?? 0) : 0);
       const system: SystemTransition = {
         id: transition.id, name: transition.name, from: into[0].from, to: out[0].to,
-        guard: guard === undefined ? [] : [guard],
+        guard: guard?.condition === undefined ? [] : [linked(guard.condition)],
+        ...(wait !== 0 && { after: wait }),
+        ...(outside && { outside }),
         takes: arcs('from', true).map(arc => pool!.arc(unitOf.get(arc.from)!, arc.weight)),
         // The owner holds what it took until the action ends.
         gives: arcs('to', true).map(arc => ({ ...pool!.arc(unitOf.get(arc.to)!, arc.weight), delay })),
@@ -303,7 +381,7 @@ export function generateSystemNet(model: Model, metamodel: Metamodel, binding: S
         target: transition.id, sources: [behaviour.id, transition.id, ...Object.values(transition.params || {})], rule: 'behaviourTransition',
       });
     });
-    ownerPlaces.forEach(place => {
+    if (space) ownerPlaces.forEach(place => {
       const id = `${place.id}/advance`;
       net.transitions.push(space.advance(id, `Go on, in ${place.name}`, place.id));
       net.trace.push({ target: id, sources: [behaviour.id, place.id], rule: 'zoneWithCapacity' });
@@ -312,9 +390,11 @@ export function generateSystemNet(model: Model, metamodel: Metamodel, binding: S
   return net;
 }
 
-function numberOf(element: ModelElement, source: { attribute: string; default: number }): number {
-  const value = element.style?.[source.attribute];
+function valueOf(element: SystemModelElement, source: { attribute?: string; default: Value }): Value {
+  const value = source.attribute ? element.style?.[source.attribute] : undefined;
   if (value === undefined || value === null || value === '') return source.default;
+  if (typeof source.default === 'string') return String(value);
+  if (typeof source.default === 'boolean') return value === true || value === 'true';
   const number = Number(value);
   if (!Number.isFinite(number)) throw new Error(`${source.attribute} of "${element.style?.name || element.id}" is not a number.`);
   return number;

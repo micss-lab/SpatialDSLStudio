@@ -14,8 +14,8 @@ import { getLibrary, importsOf } from '../libraries';
  * the checks before a run read only nets.
  *
  * Each owner that uses a net is one token. The owner tokens start in the
- * place with `robotStart`. A place with `initialTokens` above 0 holds shared
- * tokens, such as a free charger. Owners that use the same net share these
+ * place with `robotStart`. A place that is `shared` or has `initialTokens`
+ * above 0 holds shared tokens, such as free chargers or waiting messages. Owners that use the same net share these
  * tokens.
  */
 
@@ -46,6 +46,8 @@ export interface NetPlace {
   initialTokens: number;
   /** The most tokens the place can hold; null when there is no limit. */
   capacity: number | null;
+  /** Set for a place marked as shared: it holds shared tokens, also when it starts empty, such as a message queue. */
+  shared?: true;
   /** The element that each parameter link of the place names, by link name. Only set when there is one. */
   params?: Record<string, string>;
 }
@@ -176,6 +178,9 @@ export interface ModelBehaviour {
 export function parseActions(value: unknown): string[] {
   return String(value ?? '').split(',').map(word => word.trim()).filter(Boolean);
 }
+
+/** True when a place holds shared tokens and not owners. */
+export const isSharedPlace = (place: NetPlace): boolean => place.shared === true || place.initialTokens > 0;
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
@@ -374,6 +379,7 @@ export function petriNetToNet(net: BehaviourElement, elements: BehaviourElement[
       robotStart: place.attributes.Initial === true,
       initialTokens: count(place.attributes.InitialTokens, 0),
       capacity: capacityOf(place.attributes.Capacity),
+      ...(place.attributes.Shared === true && { shared: true as const }),
     })),
     transitions: transitions.map(transitionOf),
     arcs,

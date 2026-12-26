@@ -35,6 +35,7 @@ import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 import SettingsIcon from '@mui/icons-material/Settings';
 import HistoryIcon from '@mui/icons-material/History';
+import TimelineIcon from '@mui/icons-material/Timeline';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import { AuthUser } from '../../services/core';
 import { useProject } from '../../contexts/ProjectContext';
@@ -105,6 +106,7 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isAdmin, onLogout, onRoleReques
       icon: <DesignServicesIcon />,
       match: pathname => pathname.startsWith(`${base}/views`) || pathname.startsWith(`${base}/diagrams`),
     },
+    { label: 'Behaviours', path: `${base}/behaviours`, icon: <TimelineIcon /> },
     { label: 'Code Generation', path: `${base}/code-generation`, icon: <CodeIcon /> },
     { label: 'Transformations', path: `${base}/transformations`, icon: <AutorenewIcon /> },
     { label: 'Testing', path: `${base}/testing`, icon: <BugReportIcon /> },

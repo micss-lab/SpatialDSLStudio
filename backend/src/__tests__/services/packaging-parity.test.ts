@@ -6,7 +6,8 @@ import path from 'path';
 const repoRoot = path.resolve(__dirname, '../../../..');
 const mirrors: Array<[string, string, number]> = [
   ['shared/packaging', 'frontend/src/services/codegeneration/packaging', 7],
-  ['shared/behaviour', 'frontend/src/services/behaviour', 1],
+  ['shared/behaviour', 'frontend/src/services/behaviour', 6],
+  ['shared/system-net', 'frontend/src/services/system-net', 5],
 ];
 
 describe.each(mirrors)('parity between %s and the frontend mirror %s', (shared, frontend, leastFiles) => {

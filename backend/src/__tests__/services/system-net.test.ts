@@ -3,19 +3,20 @@ import path from 'path';
 import { behaviourFindings } from '../../../../shared/behaviour/behaviour-analysis';
 import { behaviourElements, behaviourLanguage } from '../../../../shared/behaviour/behaviour-net';
 import { withImports } from '../../../../shared/libraries';
+import { BehaviourRules, emptyRules, rulesOf, rulesText } from '../../../../shared/behaviour/rules';
 import { generateSystemNet, SystemNetBinding } from '../../../../shared/system-net/generate';
 import { sharedResourcePool } from '../../../../shared/system-net/patterns';
-import { checkSystemNet, simulateSystemNet, SystemNet, SystemTransition } from '../../../../shared/system-net/timed-net';
+import { bindingOf, systemNetOf } from '../../../../shared/system-net/system-net';
+import { checkSystemNet, simulateSystemNet, summariseRun, SystemNet, SystemTransition } from '../../../../shared/system-net/timed-net';
 import { border, hopsOf, RouteArea, routesTo } from '../../../../shared/system-net/zone-routes';
 
 // Example files are read at run time: the backend image has no frontend/ or examples/ folder.
 const root = path.resolve(__dirname, '../../../..');
 const readJson = (file: string): any => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
-const starter = (name: string) => ({
-  model: readJson(`frontend/src/examples/data/${name}-model.json`),
-  metamodel: withImports(readJson(`frontend/src/examples/data/${name}-metamodel.json`)),
-  binding: readJson(`examples/system-net/${name}.json`) as SystemNetBinding,
-});
+const starter = (name: string) => {
+  const metamodel = withImports(readJson(`frontend/src/examples/data/${name}-metamodel.json`));
+  return { model: readJson(`frontend/src/examples/data/${name}-model.json`), metamodel, binding: bindingOf(rulesOf(metamodel)) };
+};
 const generate = ({ model, metamodel, binding }: ReturnType<typeof starter>) => generateSystemNet(model, metamodel, binding);
 const roomFor = (binding: SystemNetBinding, capacity: number): SystemNetBinding => ({
   ...binding,
@@ -73,14 +74,14 @@ describe('system net analysis', () => {
   it('runs with time, lets the longest waiting owner go first, and reports a stop', () => {
     const run = simulateSystemNet(takers({ a: ['x'], b: ['x'] }), 5);
     expect(run.firings.map(f => `${f.t} ${f.transition}`)).toEqual(['0 a-x', '1 a-back', '1 b-x', '2 b-back', '2 a-x', '3 a-back', '3 b-x', '4 b-back', '4 a-x', '5 a-back', '5 b-x']);
-    expect(run.waiting).toEqual({ a: 0, b: 1 });
+    expect(run.blocked).toEqual({ a: [], b: [{ from: 0, to: 1 }] });
     expect(simulateSystemNet(takers({ a: ['x', 'y'], b: ['y', 'x'] }), 50)).toMatchObject({ end: 1, stopped: [{ owner: 'a' }, { owner: 'b' }] });
   });
 
   it('rejects a cycle that takes no time', () => {
     const net = takers({ a: ['x'] });
     net.transitions.forEach(transition => { transition.delay = 0; });
-    expect(() => simulateSystemNet(net, 5)).toThrow('fires without end');
+    expect(() => simulateSystemNet(net, 5)).toThrow('repeat without taking time');
   });
 });
 
@@ -112,7 +113,7 @@ describe('system net of the Smart Warehouse', () => {
     const language = behaviourLanguage(source.metamodel);
     expect(behaviourFindings(behaviourElements(source.model.elements, language), language)).toEqual([]);
 
-    const check = checkSystemNet(generate(source), { ignore: ['battery'], assume: false });
+    const check = checkSystemNet(generate(source), { trustOutside: false });
 
     expect(check.complete).toBe(true);
     expect(check.deadlocks).toBeGreaterThan(0);
@@ -127,8 +128,8 @@ describe('system net of the Smart Warehouse', () => {
   it('has no stop when each area has room for two robots', () => {
     const source = starter('smart-warehouse');
     const net = generate({ ...source, binding: roomFor(source.binding, 2) });
-    [true, false].forEach(assume => {
-      expect(checkSystemNet(net, { ignore: ['battery'], assume })).toMatchObject({ complete: true, stuckSituations: 0 });
+    [true, false].forEach(trustOutside => {
+      expect(checkSystemNet(net, { trustOutside })).toMatchObject({ complete: true, stuckSituations: 0 });
     });
     const run = simulateSystemNet(net, 600);
     expect(run.stopped).toBeUndefined();
@@ -179,7 +180,7 @@ describe('system net of the Smart Warehouse', () => {
     const net = generate({ ...source, binding: roomFor(source.binding, 2) });
     expect(net.places.find(place => place.id === 'system/resources')!.tokens).toEqual([{ unit: id('007') }]);
     expect(net.trace.find(link => link.rule === 'sharedResourcePool')!.sources).toEqual([id('007'), id('223')]);
-    expect(checkSystemNet(net, { ignore: ['battery'] })).toMatchObject({ complete: true, stuckSituations: 0 });
+    expect(checkSystemNet(net)).toMatchObject({ complete: true, stuckSituations: 0 });
   });
 
   it('joins places of two behaviours that link to the same charger', () => {
@@ -201,13 +202,105 @@ describe('system net of the Smart Warehouse', () => {
 });
 
 describe('system net of the Smart Home', () => {
-  it('uses the same patterns for heating power and room limits, and has no stop', () => {
-    const net = generate(starter('smart-home'));
-    expect(net.trace.filter(link => link.rule === 'sharedResourcePool').map(link => link.sources)).toEqual([[homeId('413')]]);
-    expect(checkSystemNet(net)).toMatchObject({ complete: true, deadlocks: 0, stuckSituations: 0 });
+  it('needs no space, shares the heating power, and has no stop', () => {
+    const { model, metamodel } = starter('smart-home');
+    const { net, problems } = systemNetOf(model, metamodel);
+    expect(problems).toEqual([]);
+    expect(net!.trace.filter(link => link.rule === 'sharedResourcePool').map(link => link.sources)).toEqual([[homeId('413')]]);
+    [true, false].forEach(trustOutside => {
+      expect(checkSystemNet(net!, { trustOutside })).toMatchObject({ complete: true, deadlocks: 0, stuckSituations: 0, neverFired: [] });
+    });
+    expect(checkSystemNet(net!).mostOwners[homeId('412')]).toBe(1);
 
-    const heats = simulateSystemNet(net, 3600).firings.filter(firing => firing.transition === homeId('421'));
-    expect(heats.map(firing => firing.owner).slice(0, 2)).toEqual([homeId('205'), homeId('20e')]);
-    expect(heats[1].t - heats[0].t).toBeGreaterThanOrEqual(900);
+    // The first thermostat is too cold after 1800 s and heats for 900 s. The second one waits for the power.
+    const summary = summariseRun(net!, simulateSystemNet(net!, 3600));
+    const owner = (id: string) => summary.owners.find(entry => entry.owner === id)!;
+    expect(owner(homeId('205')).seconds[homeId('412')]).toBe(900);
+    expect(owner(homeId('20e')).blocked).toEqual([{ from: 1800, to: 2700 }]);
+    expect(summary.resources).toEqual([{ place: 'system/resources', unit: homeId('413'), total: 1, use: 0.5 }]);
+  });
+
+  it('can also limit the active devices in each room with the zone pattern', () => {
+    const source = starter('smart-home');
+    const goTo = { link: 'room', classes: ['Room'] };
+    const rules: BehaviourRules = {
+      variables: [],
+      guards: { NoMotion: { condition: 'arrived' }, WarmEnough: { condition: 'arrived' } },
+      actions: {
+        TurnOn: { goTo }, StartHeating: { goTo }, TurnOff: { leave: true, seconds: '300' }, StopHeating: { leave: true, seconds: '900' },
+      },
+      movement: { areas: [], sites: [{ class: 'Room', capacity: 1 }], startOutside: true },
+    };
+    source.metamodel.imports[0].settings.rules = rulesText(rules);
+    const { net, problems } = systemNetOf(source.model, source.metamodel, { eventSeconds: 10 });
+    expect(problems).toEqual([]);
+    expect(checkSystemNet(net!)).toMatchObject({ complete: true, stuckSituations: 0 });
+  });
+});
+
+/** A language of message producers and consumers: no layout, a queue that starts empty, and a link with a limit. */
+const queueLanguage = (rules: BehaviourRules = emptyRules()) => {
+  const lib = (n: string) => `b0000000-0000-4000-8000-00000000000${n}`;
+  const attribute = (name: string, type: string) => ({ id: name, name, eClass: 'EAttribute', type, many: false, required: false });
+  const metamodel = withImports({
+    id: 'mm', name: 'Queue', classes: [
+      { id: 'node', name: 'Node', superTypes: [lib('1')], attributes: [attribute('Level', 'number'), attribute('Mode', 'string')],
+        references: [{ id: 'gw', name: 'gateway', target: 'gate' }] },
+      { id: 'gate', name: 'Gateway', superTypes: [], attributes: [attribute('Limit', 'number')], references: [] },
+    ],
+    enums: [], imports: [{ library: 'spatialdsl.behaviour', version: 1, settings: { rules: rulesText(rules) } }],
+  } as any) as any;
+  const el = (elementId: string, modelElementId: string, style: any = {}, references: any = {}) => ({ id: elementId, modelElementId, style: { name: elementId, ...style }, references });
+  const arc = (from: string, to: string, out: boolean) => el(`${from}-${to}`, lib('9'), {}, out ? { fromTransition: from, toPlace: to } : { fromPlace: from, toTransition: to });
+  const netOf = (prefix: string, guard: string, shared: any) => [
+    el(`${prefix}-net`, lib('6'), {}, { places: [`${prefix}-idle`, 'queue'], transitions: [prefix], arcs: [`${prefix}-idle-${prefix}`, `${prefix}-${prefix}-idle`, shared.id] }),
+    el(`${prefix}-idle`, lib('7'), { Initial: true }), el(prefix, lib('8'), { Guard: guard, Action: '' }),
+    arc(`${prefix}-idle`, prefix, false), arc(prefix, `${prefix}-idle`, true), shared,
+  ];
+  const model = {
+    id: 'm', name: 'Site', elements: [
+      el('gateway', 'gate', { Limit: '3' }),
+      el('sensor', 'node', { Level: 5 }, { behaviour: 'send-net', gateway: 'gateway' }),
+      el('reader', 'node', {}, { behaviour: 'read-net', gateway: 'gateway' }),
+      el('queue', lib('7'), { Shared: true, Capacity: 2 }),
+      ...netOf('send', 'Measured', arc('send', 'queue', true)),
+      ...netOf('read', '', arc('queue', 'read', false)),
+    ],
+  };
+  return { metamodel, model };
+};
+
+describe('system net of a language without a layout', () => {
+  it('runs outside events after a time, and uses a queue that starts empty', () => {
+    const { metamodel, model } = queueLanguage();
+    const { net, problems } = systemNetOf(model, metamodel, { eventSeconds: 10 });
+    expect(problems).toEqual([]);
+    expect(checkSystemNet(net!)).toMatchObject({ complete: true, stuckSituations: 0, neverFired: [] });
+    expect(simulateSystemNet(net!, 25).firings).toEqual([
+      { t: 10, owner: 'sensor', transition: 'send' }, { t: 10, owner: 'reader', transition: 'read' },
+      { t: 20, owner: 'sensor', transition: 'send' }, { t: 20, owner: 'reader', transition: 'read' },
+    ]);
+    expect(() => simulateSystemNet(systemNetOf(model, metamodel).net!, 25)).toThrow('repeat without taking time');
+  });
+
+  it('reads variables of the owner and attributes of a linked element', () => {
+    const { metamodel, model } = queueLanguage({
+      variables: [{ name: 'level', attribute: 'Level', default: 0 }],
+      guards: { Measured: { condition: 'level > gateway.Limit', after: '5' } }, actions: {},
+    });
+    const { net } = systemNetOf(model, metamodel);
+    expect(simulateSystemNet(net!, 12).firings.filter(firing => firing.transition === 'send').map(firing => firing.t)).toEqual([5, 10]);
+    model.elements[0].style.Limit = '9';
+    const blocked = systemNetOf(model, metamodel).net!;
+    expect(checkSystemNet(blocked)).toMatchObject({ deadlocks: 1, neverFired: ['read', 'send'] });
+  });
+
+  it('gives the reasons when it cannot make a net, and never throws', () => {
+    const { metamodel, model } = queueLanguage({ variables: [], guards: { Measured: { condition: 'temp > 3' } }, actions: {} });
+    expect(systemNetOf(model, metamodel).problems).toEqual(['Rule guards.Measured.condition: "temp" is not a variable. Add it to the variables, or write text in quotes.']);
+    metamodel.imports[0].settings.rules = '{';
+    expect(systemNetOf(model, metamodel).problems).toEqual(['The behaviour rules are not valid JSON.']);
+    expect(systemNetOf({ ...model, elements: [] }, queueLanguage().metamodel).problems).toEqual(['No element of this model follows a behaviour.']);
+    expect(systemNetOf(model, { classes: [] }).problems).toEqual(['The language has no behaviours yet.']);
   });
 });

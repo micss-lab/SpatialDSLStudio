@@ -514,7 +514,8 @@
       "version": 1,
       "settings": {
         "guardWords": "c1100000-0000-4000-8000-000000000401",
-        "actionWords": "c1100000-0000-4000-8000-000000000402"
+        "actionWords": "c1100000-0000-4000-8000-000000000402",
+        "rules": "{\"variables\":[{\"name\":\"temperature\",\"default\":20,\"source\":\"sensor\"},{\"name\":\"setpoint\",\"default\":21}],\"guards\":{\"MotionDetected\":{\"expected\":\"300\"},\"NoMotion\":{\"expected\":\"600\"},\"TooCold\":{\"condition\":\"temperature < setpoint - 0.5\",\"expected\":\"1800\"},\"WarmEnough\":{\"condition\":\"temperature >= setpoint\",\"expected\":\"900\"}},\"actions\":{\"TurnOn\":{},\"TurnOff\":{},\"StartHeating\":{},\"StopHeating\":{}}}"
       }
     }
   ]

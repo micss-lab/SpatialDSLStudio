@@ -1,4 +1,5 @@
-import { Expr, ResourceArc, SystemNet, SystemPlace, SystemTransition, Value } from './timed-net';
+import { Expr, Value } from '../behaviour/expression';
+import { ResourceArc, SystemNet, SystemPlace, SystemTransition } from './timed-net';
 
 /**
  * The two patterns of a system net. They know no language: a binding gives
@@ -30,6 +31,7 @@ export function sharedResourcePool(net: SystemNet, id: string, name: string, uni
   units.forEach(unit => { if (unit.capacity !== null) limits[unit.id] = unit.capacity; });
   const place: SystemPlace = {
     id, name, tokenType: ['unit'], capacity: null, capacityBy: { field: 'unit', limits },
+    units: Object.fromEntries(units.map(unit => [unit.id, unit.tokens])),
     tokens: units.flatMap(unit => copies(unit.tokens, () => ({ unit: unit.id }))),
   };
   net.places.push(place);
@@ -70,7 +72,7 @@ export function zoneWithCapacity(
   const limits: Record<string, number> = {};
   zones.forEach(zone => { limits[zone.id] = zone.capacity; });
   net.places.push({
-    id, name, tokenType: ['zone'], capacity: null, capacityBy: { field: 'zone', limits },
+    id, name, tokenType: ['zone'], capacity: null, capacityBy: { field: 'zone', limits }, units: { ...limits },
     tokens: zones.flatMap(zone => copies(zone.capacity - zone.occupied, () => ({ zone: zone.id }))),
   });
   zones.forEach(zone => net.trace.push({ target: `${id}/${zone.id}`, sources: [zone.id], rule: 'zoneWithCapacity' }));

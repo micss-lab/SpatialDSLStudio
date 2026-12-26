@@ -17,6 +17,12 @@
       "label": "Action words",
       "description": "The enumeration that lists the action words of this language",
       "kind": "enum"
+    },
+    {
+      "key": "rules",
+      "label": "Behaviour rules",
+      "description": "What the guard and action words mean. Change the rules on the Behaviours page",
+      "kind": "rules"
     }
   ],
   "classes": [
@@ -360,6 +366,16 @@
           "name": "Capacity",
           "eClass": "EAttribute",
           "type": "number",
+          "required": false,
+          "many": false
+        },
+        {
+          "id": "b0000000-0000-4000-8000-000000000705",
+          "name": "Shared",
+          "description": "The place holds shared tokens and not owners, also when it starts empty, for example a message queue.",
+          "eClass": "EAttribute",
+          "type": "boolean",
+          "defaultValue": false,
           "required": false,
           "many": false
         }

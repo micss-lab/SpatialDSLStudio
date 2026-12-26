@@ -90,7 +90,7 @@ describe('library registry', () => {
       },
       Place: {
         abstract: false, superTypes: [],
-        attributes: ['name:string', 'Initial:boolean', 'InitialTokens:number', 'Capacity:number'], references: [],
+        attributes: ['name:string', 'Initial:boolean', 'InitialTokens:number', 'Capacity:number', 'Shared:boolean'], references: [],
       },
       NetTransition: { abstract: false, superTypes: [], attributes: ['name:string', 'Guard:string', 'Action:string'], references: [] },
       Arc: {
