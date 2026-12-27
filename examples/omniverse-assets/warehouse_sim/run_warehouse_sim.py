@@ -38,6 +38,7 @@ DRONE_MASS_KG = 1.5
 WHEEL_RADIUS_M = 0.057
 WHEEL_SEPARATION_M = 0.324
 SIM_HZ = 30.0
+SIZE_TOLERANCE = 0.2
 NAMESPACE = "urn:warehouse:mas"
 
 
@@ -207,6 +208,15 @@ def heading_of(world_matrix):
 def forward_speed(commanded_speed, heading_error):
     """A wheeled robot drives only where it points, so it slows down to turn towards its target."""
     return commanded_speed * max(0.0, math.cos(math.radians(heading_error)))
+
+
+def size_mismatch(record, size):
+    """Why the simulated robot is not the modelled robot, from the asset's length and width, or None."""
+    modelled = (record.get("length"), record.get("width"))
+    if not all(modelled) or all(abs(a - m) <= SIZE_TOLERANCE * m for a, m in zip(size, modelled)):
+        return None
+    return ("%s is %.2f x %.2f m in the model, but its simulated body is %.2f x %.2f m. "
+            "The model's checks do not hold for this run." % ((record["name"],) + modelled + tuple(size)))
 
 
 def main():
@@ -396,6 +406,11 @@ def main():
                 prim.GetReferences().AddReference(robot_asset)
         else:
             print("[sim] robot asset missing; retaining generated fallback: " + robot_asset)
+        bounds = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+        size = bounds.ComputeUntransformedBound(prim).ComputeAlignedRange().GetSize()
+        mismatch = size_mismatch(record, (size[0], size[1]))
+        if mismatch:
+            print("[sim] warning: " + mismatch)
         xf = UsdGeom.Xformable(prim)
         t_attr = prim.GetAttribute("xformOp:translate")
         if not t_attr.IsValid():

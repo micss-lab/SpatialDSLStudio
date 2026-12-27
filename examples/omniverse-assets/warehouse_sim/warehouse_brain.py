@@ -41,6 +41,7 @@ from dispatch import Dispatcher
 from layout import load_layout, scene_bounds
 
 DRAIN_PER_M = 0.06          # battery percent consumed per metre travelled
+DEFAULT_RADIUS = 0.7  # m, for a robot without a modelled size
 DEFAULT_CAPACITY = 100.0
 DEFAULT_LOW = 20.0
 DEFAULT_CHARGE_RATE = 10.0  # percent per second while charging
@@ -105,6 +106,12 @@ def check_reachable(grid, layout):
                          "or add a walkway." % ", ".join(blocked))
 
 
+def robot_radius(record):
+    """The circle around the robot's modelled size, so it has room to turn at any point."""
+    length, width = record.get("length"), record.get("width")
+    return math.hypot(length, width) / 2.0 if length and width else DEFAULT_RADIUS
+
+
 class WarehouseMAS:
     """Task- and battery-coordinating controller. No transport concerns.
 
@@ -134,10 +141,12 @@ class WarehouseMAS:
     fires there.
     """
 
-    def __init__(self, layout, *, bounds=None, cell=0.5, radius=0.7, max_speed=1.4,
+    def __init__(self, layout, *, bounds=None, cell=0.5, radius=None, max_speed=1.4,
                  control_dt=0.1, lookahead=0.7, goal_tol=1.0, drain_per_m=DRAIN_PER_M):
         if bounds is None:
             bounds = scene_bounds(layout, include_drones=False)
+        if radius is None:
+            radius = max(robot_radius(r) for r in layout["robots"]) if layout["robots"] else DEFAULT_RADIUS
         walkways = [(w["x"], w["y"], w["length"] / 2.0, w["width"] / 2.0, w.get("yaw", 0.0))
                     for w in layout.get("walkways", [])]
         if walkways:
