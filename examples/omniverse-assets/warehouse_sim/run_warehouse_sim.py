@@ -423,7 +423,7 @@ def main():
         loc_nodes[r["name"]] = client.get_node(ua.NodeId(r["opc"] + "/Location", idx))
         tgt_nodes[r["name"]] = client.get_node(ua.NodeId(r["opc"] + "/Target", idx))
         step_nodes[r["name"]] = client.get_node(ua.NodeId(r["opc"] + "/Steps", idx))
-        loc_nodes[r["name"]].set_value(ua.DataValue(ua.Variant([r["x"], r["y"], r["heading"]], ua.VariantType.Double)))
+        loc_nodes[r["name"]].write_value([r["x"], r["y"], r["heading"]], ua.VariantType.Double)
 
     dt = 1.0 / SIM_HZ
     sim_time = 0.0
@@ -460,7 +460,7 @@ def main():
                         # populated the dynamic transform on its first frame.
                         pass
                 try:
-                    tx, ty, speed = tgt_nodes[r["name"]].get_value()
+                    tx, ty, speed = tgt_nodes[r["name"]].read_value()
                 except Exception:
                     tx, ty, speed = r["x"], r["y"], 0.0
                 dx, dy = tx - r["x"], ty - r["y"]
@@ -506,10 +506,10 @@ def main():
                         r["heading"] = target_heading
                     r["t_attr"].Set(Gf.Vec3d(r["x"], r["y"], 0.0))
                     r["rz_attr"].Set(float(r["heading"]))
-                loc_nodes[r["name"]].set_value(
-                    ua.DataValue(ua.Variant([r["x"], r["y"], r["heading"]], ua.VariantType.Double)))
+                loc_nodes[r["name"]].write_value(
+                    [r["x"], r["y"], r["heading"]], ua.VariantType.Double)
                 if recorder:
-                    recorder.brain_steps(sim_time, r["id"], step_nodes[r["name"]].get_value())
+                    recorder.brain_steps(sim_time, r["id"], step_nodes[r["name"]].read_value())
             simulation_app.update()
             sim_time += dt
             if args.realtime:

@@ -381,28 +381,24 @@ def serve(mas, endpoint, hz, stop=None):
     server.set_server_name("WarehouseMAS")
     idx = server.register_namespace("urn:warehouse:mas")
     objects = server.nodes.objects
+    # asyncua 3 takes a node ID only in add_variable_with_id, which asyncua 1 does not have.
+    add = getattr(objects, "add_variable_with_id", objects.add_variable)
 
     opc = mas.opc_names()
     loc, tgt, state, product, battery, steps = {}, {}, {}, {}, {}, {}
     for robot in mas.robots:
-        rid = opc[robot.name]
-        loc[robot.name] = objects.add_variable(
-            ua.NodeId("%s/Location" % rid, idx), "%s/Location" % rid,
-            [robot.x, robot.y, robot.heading], ua.VariantType.Double)
+        def variable(name, value, kind):
+            node = "%s/%s" % (opc[robot.name], name)
+            return add(ua.NodeId(node, idx), ua.QualifiedName(node, 0), ua.Variant(value, kind))
+
+        loc[robot.name] = variable("Location", [robot.x, robot.y, robot.heading], ua.VariantType.Double)
         loc[robot.name].set_writable()  # the simulator writes Location
-        tgt[robot.name] = objects.add_variable(
-            ua.NodeId("%s/Target" % rid, idx), "%s/Target" % rid,
-            [robot.x, robot.y, 0.0], ua.VariantType.Double)
+        tgt[robot.name] = variable("Target", [robot.x, robot.y, 0.0], ua.VariantType.Double)
         tgt[robot.name].set_writable()
-        state[robot.name] = objects.add_variable(
-            ua.NodeId("%s/State" % rid, idx), "%s/State" % rid, "idle")
-        product[robot.name] = objects.add_variable(
-            ua.NodeId("%s/HasProduct" % rid, idx), "%s/HasProduct" % rid, False)
-        battery[robot.name] = objects.add_variable(
-            ua.NodeId("%s/BatteryLevel" % rid, idx), "%s/BatteryLevel" % rid,
-            mas.cap[robot.name], ua.VariantType.Double)
-        steps[robot.name] = objects.add_variable(
-            ua.NodeId("%s/Steps" % rid, idx), "%s/Steps" % rid, [], ua.VariantType.String)
+        state[robot.name] = variable("State", "idle", ua.VariantType.String)
+        product[robot.name] = variable("HasProduct", False, ua.VariantType.Boolean)
+        battery[robot.name] = variable("BatteryLevel", mas.cap[robot.name], ua.VariantType.Double)
+        steps[robot.name] = variable("Steps", [], ua.VariantType.String)
 
     server.start()
     print("[brain] WarehouseMAS OPC UA server on %s (ns=%d, urn:warehouse:mas)" % (endpoint, idx))
@@ -414,7 +410,7 @@ def serve(mas, endpoint, hz, stop=None):
         while not stop.is_set():
             reported = {}
             for robot in mas.robots:
-                value = loc[robot.name].get_value()
+                value = loc[robot.name].read_value()
                 if value and len(value) >= 3:
                     reported[robot.name] = (float(value[0]), float(value[1]), float(value[2]))
             outputs = mas.update(reported)
@@ -422,14 +418,14 @@ def serve(mas, endpoint, hz, stop=None):
             for robot in mas.robots:
                 out = outputs[robot.name]
                 tx, ty, speed = out["target"]
-                tgt[robot.name].set_value([tx, ty, speed], ua.VariantType.Double)
-                state[robot.name].set_value(out["state"])
-                product[robot.name].set_value(bool(out["has_product"]))
-                battery[robot.name].set_value(float(out["battery"]), ua.VariantType.Double)
+                tgt[robot.name].write_value([tx, ty, speed], ua.VariantType.Double)
+                state[robot.name].write_value(out["state"])
+                product[robot.name].write_value(bool(out["has_product"]))
+                battery[robot.name].write_value(float(out["battery"]), ua.VariantType.Double)
                 own = [step for step in fired if step["robot"] == robot.name]
                 if own:
                     windows[robot.name] = step_window(windows[robot.name], own)
-                    steps[robot.name].set_value(windows[robot.name], ua.VariantType.String)
+                    steps[robot.name].write_value(windows[robot.name], ua.VariantType.String)
             time.sleep(period)
     except KeyboardInterrupt:
         pass

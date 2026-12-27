@@ -93,7 +93,7 @@ class BrainServerTests(unittest.TestCase):
         with contextlib.redirect_stdout(output):
             while sim_time < 15.0 and recorder.transitions < 4:
                 for robot in robots:
-                    tx, ty, speed = robot["target"].get_value()
+                    tx, ty, speed = robot["target"].read_value()
                     dx, dy = tx - robot["x"], ty - robot["y"]
                     distance = math.hypot(dx, dy)
                     if distance > 1e-6:
@@ -101,9 +101,8 @@ class BrainServerTests(unittest.TestCase):
                         robot["x"] += dx / distance * move
                         robot["y"] += dy / distance * move
                         robot["heading"] = math.degrees(math.atan2(dy, dx))
-                    robot["location"].set_value(ua.DataValue(ua.Variant(
-                        [robot["x"], robot["y"], robot["heading"]], ua.VariantType.Double)))
-                    recorder.brain_steps(sim_time, robot["id"], robot["steps"].get_value())
+                    robot["location"].write_value([robot["x"], robot["y"], robot["heading"]], ua.VariantType.Double)
+                    recorder.brain_steps(sim_time, robot["id"], robot["steps"].read_value())
                 sim_time += dt
                 time.sleep(dt)
         recorder.close()
