@@ -242,8 +242,8 @@ from `RobotLocation.json` and the same rule to continue.
 
 ## Run it
 
-Both programs need `asyncua`. Install it with the Python that runs each
-program. On the Brev Kit Launchable, use `/isaac-sim/python.sh` for both:
+Both programs need `asyncua` (tested with 1.1.8, 2.2.0 and 3.0.1). Install it
+with the Python that runs each program. On the Brev Kit Launchable, use `/isaac-sim/python.sh` for both:
 
 ```bash
 /isaac-sim/python.sh -m pip install asyncua
