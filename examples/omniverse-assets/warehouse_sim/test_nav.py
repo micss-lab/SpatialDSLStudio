@@ -151,6 +151,11 @@ class DrivableAreaTests(unittest.TestCase):
         # Where the walkways meet, shrinking their union keeps them joined.
         self.assertTrue(grid.is_free(*grid.world_to_cell(9.5, 0.5)))
 
+    def test_a_robot_smaller_than_a_cell_keeps_its_radius_from_the_edge(self):
+        grid = nav.OccupancyGrid(-2, -4, 14, 12, 0.5, [], inflate=0.34, drivable=[(5, 0, 7, 1.5, 0)])
+        self.assertTrue(grid.is_free(*grid.world_to_cell(5, 0.75)))
+        self.assertFalse(grid.is_free(*grid.world_to_cell(5, 1.25)))
+
     def test_rotated_walkways_are_honoured(self):
         diagonal = [(0, 0, 10, 1, 45)]
         grid = nav.OccupancyGrid(-10, -10, 10, 10, 0.25, [], inflate=0.25, drivable=diagonal)

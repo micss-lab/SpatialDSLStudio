@@ -15,6 +15,13 @@ import { SystemModel } from '../../services/system-net/generate';
 import { systemNetOf } from '../../services/system-net/system-net';
 import { checkSystemNet, Stay, SystemNet, SystemTransition, simulateSystemNet } from '../../services/system-net/timed-net';
 
+/** The warehouse with robots that are too wide to pass each other on a walkway. */
+const wideRobots = {
+  ...warehouseModel,
+  elements: warehouseModel.elements.map(element => (element.modelElementId === '10000000-0000-4000-8000-000000000102'
+    ? { ...element, placement: { ...element.placement, size: { extentXMm: 3000, extentYMm: 3000, extentZMm: 310 } } } : element)),
+};
+
 const starter = (metamodel: unknown, model: unknown) => {
   const net = systemNetOf(model as Model, withImports(metamodel as Metamodel), { eventSeconds: 60 }).net!;
   return { net, names: namesOf(net, model as Model) };
@@ -39,8 +46,8 @@ const queueNet = (givesBack: boolean): { net: SystemNet; model: SystemModel } =>
 };
 
 describe('check report', () => {
-  it('names the owners, the areas and the holders of the blockage in the warehouse starter', () => {
-    const { net, names } = starter(warehouseMetamodel, warehouseModel);
+  it('names the owners, the areas and the holders of the blockage of robots that are too wide', () => {
+    const { net, names } = starter(warehouseMetamodel, wideRobots);
     const check = checkSystemNet(net, { trustOutside: false });
     const report = checkReport(net, names, check);
 
@@ -127,8 +134,11 @@ describe('run report', () => {
     expect(report.use).toMatchObject([{ space: false, use: 0.5 }]);
   });
 
-  it('says why the warehouse run stopped', () => {
-    const { net, names } = starter(warehouseMetamodel, warehouseModel);
+  it('goes on in the warehouse, and says why a run with robots that are too wide stops', () => {
+    const free = starter(warehouseMetamodel, warehouseModel);
+    expect(runReport(free.net, free.names, simulateSystemNet(free.net, 600)).stopped).toBeUndefined();
+
+    const { net, names } = starter(warehouseMetamodel, wideRobots);
     const report = runReport(net, names, simulateSystemNet(net, 3600));
     expect(report.stopped!.map(({ kind }) => kind)).toEqual(['blocked', 'blocked']);
     expect(report.use.every(({ space }) => space)).toBe(true);

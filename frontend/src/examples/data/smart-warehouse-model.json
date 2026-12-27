@@ -344,9 +344,9 @@
           "z": 0
         },
         "size": {
-          "extentXMm": 3000,
-          "extentYMm": 3000,
-          "extentZMm": 4000
+          "extentXMm": 580,
+          "extentYMm": 340,
+          "extentZMm": 310
         },
         "rotationZ": 0
       }
@@ -425,9 +425,9 @@
           "z": 0
         },
         "size": {
-          "extentXMm": 3000,
-          "extentYMm": 3000,
-          "extentZMm": 4000
+          "extentXMm": 580,
+          "extentYMm": 340,
+          "extentZMm": 310
         },
         "rotationZ": 180
       }

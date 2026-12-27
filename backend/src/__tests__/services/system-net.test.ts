@@ -120,8 +120,17 @@ describe('zone routes', () => {
 });
 
 describe('system net of the Smart Warehouse', () => {
-  it('finds two robots that block each other, which the check of each behaviour misses', () => {
+  it('finds no blockage with the robots of the starter', () => {
+    const net = generate(starter('smart-warehouse'));
+    [true, false].forEach(trustOutside => {
+      expect(checkSystemNet(net, { trustOutside })).toMatchObject({ complete: true, deadlocks: 0, stuckSituations: 0 });
+    });
+    expect(simulateSystemNet(net, 600).stopped).toBeUndefined();
+  });
+
+  it('finds two robots too wide to pass that block each other, which the check of each behaviour misses', () => {
     const source = starter('smart-warehouse');
+    [id('002'), id('003')].forEach(robot => { Object.assign(element(source.model, robot).placement.size, { extentXMm: 3000, extentYMm: 3000 }); });
     const language = behaviourLanguage(source.metamodel);
     expect(behaviourFindings(behaviourElements(source.model.elements, language), language)).toEqual([]);
 

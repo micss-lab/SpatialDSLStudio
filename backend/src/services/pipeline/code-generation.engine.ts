@@ -33,6 +33,7 @@ import { behaviourElements, behaviourLanguage, ownerBehaviours } from '../../../
 import { behaviourCode } from '../../../../shared/behaviour/behaviour-code';
 import { SystemNetResult, systemNetOf } from '../../../../shared/system-net/system-net';
 import { PlacementReadTracker } from '../../../../shared/packaging/placement-reads';
+import { usdNameWarnings } from '../../../../shared/packaging/usd-names';
 import { elementPlacement, isPlaced, placementLookup } from '../../../../shared/placement';
 import { contentHash } from '../lifecycle/canonical';
 import { modelLibraryService } from '../model-library.service';
@@ -301,6 +302,7 @@ export class CodeGenerationEngine {
       ]);
       templateWarnings.push(...warnings);
       const filename = claim(safeFilename(outputName));
+      if (/\.usda?$/i.test(filename)) templateWarnings.push(...usdNameWarnings(filename, content));
       return { template, filename, content };
     });
     const textFiles = Object.fromEntries(rendered.map(({ filename, content }) => [filename, content]));

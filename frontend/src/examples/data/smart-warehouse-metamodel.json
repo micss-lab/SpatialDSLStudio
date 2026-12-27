@@ -382,6 +382,17 @@
           "isValid": true,
           "severity": "warning",
           "type": "javascript"
+        },
+        {
+          "id": "constraint-mobile-robot-size-fits-wheels",
+          "name": "Robot size fits its wheels",
+          "contextClassName": "MobileRobot",
+          "contextClassId": "10000000-0000-4000-8000-000000000102",
+          "expression": "!self.placement.size || !self.WheelSeparationMm || (self.placement.size.extentYMm >= self.WheelSeparationMm && self.placement.size.extentYMm <= 3 * self.WheelSeparationMm)",
+          "description": "The width of a robot must be one to three times the distance between its wheels, because Studio checks the size and a simulator drives the wheels.",
+          "isValid": true,
+          "severity": "warning",
+          "type": "javascript"
         }
       ],
       "position": {

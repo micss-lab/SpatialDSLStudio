@@ -18,6 +18,7 @@ from run_warehouse_sim import (
     load_robot_asset_config,
     modeled_prim_path,
     robot_physics,
+    size_mismatch,
     simulation_launch_config,
     wrap_degrees,
 )
@@ -49,6 +50,13 @@ class RuntimeControlModeTests(unittest.TestCase):
         self.assertAlmostEqual(forward_speed(1.2, 0), 1.2)
         self.assertAlmostEqual(forward_speed(1.2, 60), 0.6)
         self.assertEqual(forward_speed(1.2, 135), 0.0)
+
+    def test_a_body_with_another_size_than_the_model_is_reported(self):
+        record = {"name": "R1", "length": 3.0, "width": 3.0}
+        self.assertIn("R1 is 3.00 x 3.00 m in the model, but its simulated body is 0.58 x 0.34 m",
+                      size_mismatch(record, (0.58, 0.34)))
+        self.assertIsNone(size_mismatch({"name": "R1", "length": 0.58, "width": 0.34}, (0.6, 0.35)))
+        self.assertIsNone(size_mismatch({"name": "R1"}, (0.58, 0.34)))
 
     def test_heading_error_wraps_at_180_degrees(self):
         self.assertEqual(wrap_degrees(190), -170)
