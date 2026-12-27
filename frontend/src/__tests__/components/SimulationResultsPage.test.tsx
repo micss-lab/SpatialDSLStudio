@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { SimulationResultsPage } from '../../components/projects/SimulationResultsPage';
 import { useProject } from '../../contexts/ProjectContext';
 import warehouse from '../../examples/data/smart-warehouse-model.json';
@@ -20,6 +20,11 @@ jest.mock('../../services/diagram', () => ({
 }));
 jest.mock('../../services/metamodel', () => ({ metamodelService: { getMetamodelById: jest.fn(), getAllMetamodels: jest.fn() } }));
 jest.mock('../../services/model', () => ({ modelService: { getModelById: jest.fn(), getAllModels: jest.fn() } }));
+jest.mock('../../services/behaviour-report/analysis-client', () => ({
+  startJob: (job: unknown) => ({
+    result: Promise.resolve(jest.requireActual('../../services/behaviour-report/analysis-jobs').runJob(job).result), cancel: jest.fn(),
+  }),
+}));
 jest.mock('../../services/viewpoint.service', () => ({
   __esModule: true,
   default: { resolveRepresentationDescription: () => ({}), resolveDefaultForMetamodel: () => ({}) },
@@ -130,4 +135,10 @@ it('shows the behaviour steps of each robot on a timeline and opens each transit
   expect(screen.getByRole('link', { name: 'Open transition' }))
     .toHaveAttribute('href', `/projects/${projectId}/views/${view.id}?element=${remapped('Picked up').id}`);
   expect(screen.getByText('Transition unavailable in current views.')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Compare with the estimate' }));
+  const table = await screen.findByRole('table', { name: 'Estimate and simulation of Mobile Robot Resource' });
+  const cells = within(within(table).getByRole('link', { name: 'Picked up' }).closest('tr')!).getAllByRole('cell').map(cell => cell.textContent);
+  expect(cells.slice(0, 4)).toEqual(['Picked up', '1', '1', '35.7 s']);
+  expect(cells[5]).toMatch(/^[+-]?[\d.]+ s$/);
 });

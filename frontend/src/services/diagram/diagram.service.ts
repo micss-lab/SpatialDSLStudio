@@ -5,6 +5,7 @@ import {
   MetaClass,
   MetaReference,
   Metamodel,
+  Model,
   ModelElement,
   ModelElementPresentation,
   RepresentationDescription,
@@ -19,6 +20,7 @@ import { diagramImportExportService } from './diagram-import-export.service';
 import { viewProjectionService } from './view-projection.service';
 import { floorPlanPosition, isFloorPlan } from './floor-plan';
 import { modelService } from '../model';
+import { copyOfModel } from '../model/model-copy.service';
 import { viewpointService } from '../viewpoint.service';
 import { metamodelService } from '../metamodel';
 
@@ -125,6 +127,17 @@ class DiagramService {
     await diagramApiSyncService.createDiagramInAPI(diagram);
     diagramCrudService.getDiagramsRef().push(diagram);
     return this.getDiagramById(diagram.id)!;
+  }
+
+  /** Copies a model with its views, and waits for the server. Rejects when a save fails. */
+  async copyModelWithViews(model: Model, name: string): Promise<Model> {
+    const copy = copyOfModel(model, diagramCrudService.getDiagramsByModelId(model.id), name);
+    const saved = await modelService.importModel(copy.model);
+    for (const view of copy.views) {
+      await diagramApiSyncService.createDiagramInAPI(view);
+      diagramCrudService.getDiagramsRef().push(view);
+    }
+    return saved;
   }
 
   async deleteDiagram(id: string): Promise<boolean> {

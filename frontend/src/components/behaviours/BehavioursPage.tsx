@@ -68,7 +68,7 @@ export const BehavioursPage: React.FC = () => {
             </Tabs>
             {TABS.filter(({ value }) => value === tab || visited.includes(value)).map(({ value, content: Content }) => (
               <div key={`${value}/${metamodel.id}/${model?.id || ''}`} hidden={value !== tab}>
-                <Content projectId={project.id} metamodel={metamodel} model={model}
+                <Content projectId={project.id} metamodel={metamodel} model={model} models={models}
                   canEditLanguage={can('metamodel.update')} canEditModel={can('model.update')}
                   onChanged={refresh} onOpenTab={next => select({ tab: next })} />
               </div>

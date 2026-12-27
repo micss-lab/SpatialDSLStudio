@@ -6,6 +6,8 @@ export interface BehaviourTabProps {
   metamodel: Metamodel;
   /** Not set when the project has no model of the language. */
   model?: Model;
+  /** All models of the language in this project. */
+  models?: Model[];
   /** The user may change the language: `metamodel.update`. */
   canEditLanguage: boolean;
   /** The user may change the model: `model.update`. */

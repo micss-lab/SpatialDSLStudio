@@ -342,10 +342,10 @@ December 9, 2026):
 41. **Physics names in generated scenes, completed December 27, 2026.**
     Generation warns about a physics property that USD does not know, because
     a simulator ignores it without a message.
-42. **Prediction next to simulation.** The Simulation Results page shows the
+42. **Prediction next to simulation, completed December 27, 2026.** The Simulation Results page shows the
     timed run of Studio beside the recorded run: the same steps, the time of
     each one, and the largest differences.
-43. **Compare models.** The Check and run tab checks and runs a number of
+43. **Compare models, completed December 27, 2026.** The Check and run tab checks and runs a number of
     models of one language, and shows them in one table.
 44. **Isaac Sim without a screen, on free or rented GPUs.** One notebook for
     Google Colab and Kaggle, with a guide: upload the generated ZIP, run, and
