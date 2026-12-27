@@ -5,7 +5,7 @@ import warehouseModel from '../../examples/data/smart-warehouse-model.json';
 import { Metamodel, Model } from '../../models/types';
 import { withImports } from '../../services/libraries';
 import {
-  checkCsv, checkReport, coverageReport, csvOf, errorText, namesOf, runCsv, runReport, textOf, timelineCsv,
+  checkCsv, checkReport, comparePrediction, coverageReport, csvOf, errorText, namesOf, runCsv, runReport, textOf, timelineCsv,
 } from '../../services/behaviour-report';
 import { runJob } from '../../services/behaviour-report/analysis-jobs';
 import { intervalAt, marksOf, segmentsOf, ticksOf, timeText } from '../../services/behaviour-report/timeline';
@@ -210,5 +210,24 @@ describe('CSV', () => {
     const check = checkSystemNet(net);
     const csv = checkCsv([{ name: 'First', report: checkReport(net, names, check) }], coverageReport(net, names, check));
     expect(csv).toContain('First,result,,,No owner can get stuck.');
+  });
+});
+
+describe('the prediction next to a recorded run', () => {
+  it('compares the order, the counts and the times of the steps of each owner', () => {
+    const { net, model } = queueNet(true);
+    const run = simulateSystemNet(net, 100);
+    const [value, ...others] = comparePrediction(net, namesOf(net, model), run, [
+      { owner: 'a', steps: [{ t: 2, transition: 'Take' }, { t: 9, transition: 'Finish' }, { t: 12, transition: 'Take' }] },
+      { owner: 'not in the net', steps: [] },
+    ]);
+    expect(others).toEqual([]);
+    expect(value).toEqual({
+      owner: { id: 'a', name: 'Tank (1)' }, recorded: 3, predicted: 2, sameFromStart: 2,
+      steps: [
+        { transition: { name: 'Take' }, recorded: { times: 2, seconds: 2.5 }, predicted: { times: 1, seconds: 0 } },
+        { transition: { name: 'Finish' }, recorded: { times: 1, seconds: 7 }, predicted: { times: 1, seconds: 5 } },
+      ],
+    });
   });
 });

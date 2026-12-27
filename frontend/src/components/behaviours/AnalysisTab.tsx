@@ -8,6 +8,7 @@ import { namesOf } from '../../services/behaviour-report';
 import { systemNetOf } from '../../services/system-net/system-net';
 import { downloadFile } from '../codegeneration/utils/fileDownload';
 import { AnalysisCheck } from './AnalysisCheck';
+import { AnalysisCompare } from './AnalysisCompare';
 import { ElementLinksProvider, ShowElement } from './AnalysisParts';
 import { AnalysisRun, secondsIn } from './AnalysisRun';
 import { BehaviourTab, BehaviourTabProps } from './types';
@@ -37,7 +38,7 @@ const FindingList: React.FC<{ findings: BehaviourFinding[] }> = ({ findings }) =
   </Box>
 );
 
-const Analysis: React.FC<BehaviourTabProps & { model: Model }> = ({ metamodel, model, onOpenTab }) => {
+const Analysis: React.FC<BehaviourTabProps & { model: Model }> = ({ metamodel, model, models = [], onOpenTab }) => {
   const [seconds, setSeconds] = useState('3600');
   const [eventText, setEventText] = useState(String(EVENT_SECONDS));
   const eventSeconds = secondsIn(eventText, 0) ?? EVENT_SECONDS;
@@ -87,6 +88,7 @@ const Analysis: React.FC<BehaviourTabProps & { model: Model }> = ({ metamodel, m
           <AnalysisCheck net={net} names={names} source={source} fileName={fileName} />
           <AnalysisRun net={net} names={names} source={source} fileName={fileName}
             seconds={seconds} onSeconds={setSeconds} eventSeconds={eventText} onEventSeconds={setEventText} />
+          <AnalysisCompare metamodel={metamodel} model={model} models={models} seconds={secondsIn(seconds, 1)} eventSeconds={eventSeconds} />
           <Paper component="section" variant="outlined" sx={{ p: 2 }} aria-label="Petri net">
             <Typography component="h2" variant="h6">Petri net</Typography>
             <Typography variant="body2" color="text.secondary" gutterBottom>

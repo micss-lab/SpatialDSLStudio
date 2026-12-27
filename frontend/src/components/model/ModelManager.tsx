@@ -25,6 +25,7 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 import ShareIcon from '@mui/icons-material/Share';
@@ -32,6 +33,7 @@ import DataObjectIcon from '@mui/icons-material/DataObject';
 import { reportImportError, showError } from '../../services/common/error-notification.service';
 import { Model, Metamodel } from '../../models/types';
 import { modelService, modelXmiExportService, modelXmiImportService } from '../../services/model';
+import { diagramService } from '../../services/diagram';
 import { metamodelService } from '../../services/metamodel';
 import { getParentGroupSurfaceColor, groupByParent } from '../../services/common/grouping.service';
 import VisualModelEditor from './VisualModelEditor';
@@ -57,6 +59,7 @@ const ModelManager: React.FC = () => {
   const [importStatus, setImportStatus] = useState('');
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<Model | null>(null);
+  const [copying, setCopying] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   
   // Form states
@@ -100,6 +103,21 @@ const ModelManager: React.FC = () => {
     }
   };
   
+  const handleCopyModel = async (model: Model) => {
+    const names = models.map(({ name }) => name);
+    let name = `${model.name} (copy)`;
+    for (let number = 2; names.includes(name); number += 1) name = `${model.name} (copy ${number})`;
+    setCopying(true);
+    try {
+      setSelectedModel(await diagramService.copyModelWithViews(model, name));
+    } catch (error) {
+      showError(error instanceof Error ? error.message : 'Studio could not copy the model.');
+    } finally {
+      setModels(modelService.getAllModels());
+      setCopying(false);
+    }
+  };
+
   // Handle deleting a model
   const handleDeleteModel = async (modelId: string) => {
     if (!window.confirm('Are you sure you want to delete this model?')) {
@@ -428,6 +446,15 @@ const ModelManager: React.FC = () => {
                         </IconButton>
                       </Tooltip>
                     )}
+                    {canCreate && (
+                      <Tooltip title="Copy Model">
+                        <span>
+                          <IconButton edge="end" aria-label={`Copy ${model.name}`} disabled={copying} onClick={() => handleCopyModel(model)}>
+                            <ContentCopyIcon />
+                          </IconButton>
+                        </span>
+                      </Tooltip>
+                    )}
                     <Tooltip title="Export Model">
                       <IconButton edge="end" onClick={() => handleExportModel(model)}>
                         <FileDownloadIcon />
@@ -447,7 +474,7 @@ const ModelManager: React.FC = () => {
                     )}
                   </Box>
                 }
-                sx={{ pr: 12 }}
+                sx={{ pr: 16 }}
               >
                 <ListItemButton
                   selected={selectedModel?.id === model.id}

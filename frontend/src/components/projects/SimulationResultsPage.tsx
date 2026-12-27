@@ -7,6 +7,7 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { reportSaveError, showError } from '../../services/common/error-notification.service';
 import { ArReplayDialog } from './ArReplayDialog';
+import { SimulationPrediction } from './SimulationPrediction';
 import { useProject } from '../../contexts/ProjectContext';
 import { Model } from '../../models/types';
 import { diagramService, viewValidationService } from '../../services/diagram';
@@ -154,6 +155,9 @@ function ReportFindings({ report, model, elementIds, projectId }: {
             </Accordion>
           ))}
         </Box>
+      )}
+      {report.behaviour.length > 0 && model && metamodel && (
+        <SimulationPrediction projectId={projectId} report={report} model={model} metamodel={metamodel} elementIds={elementIds} />
       )}
       {report.behaviour.length > 0 && (
         <Box>

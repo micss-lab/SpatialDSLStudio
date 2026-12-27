@@ -9,6 +9,7 @@ import { downloadFile } from '../../components/codegeneration/utils/fileDownload
 import { Diagram, Metamodel, Model } from '../../models/types';
 import { diagramService } from '../../services/diagram';
 import { withImports } from '../../services/libraries';
+import { copyOfModel } from '../../services/model/model-copy.service';
 
 jest.mock('react-router-dom');
 jest.mock('../../components/codegeneration/utils/fileDownload', () => ({ downloadFile: jest.fn() }));
@@ -41,8 +42,8 @@ jest.mock('../../services/behaviour-report/analysis-client', () => ({
 const home = withImports(homeMetamodel as unknown as Metamodel);
 const warehouse = withImports(warehouseMetamodel as unknown as Metamodel);
 const onOpenTab = jest.fn();
-const tab = (metamodel: Metamodel, model?: Model) => (
-  <AnalysisTab projectId="p1" metamodel={metamodel} model={model} canEditLanguage canEditModel onChanged={jest.fn()} onOpenTab={onOpenTab} />
+const tab = (metamodel: Metamodel, model?: Model, models?: Model[]) => (
+  <AnalysisTab projectId="p1" metamodel={metamodel} model={model} models={models} canEditLanguage canEditModel onChanged={jest.fn()} onOpenTab={onOpenTab} />
 );
 const copy = <T,>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
 const check = () => fireEvent.click(screen.getByRole('button', { name: 'Check all behaviours together' }));
@@ -162,4 +163,27 @@ it('sends the user to the tab that repairs a problem', () => {
 
   rerender(tab(home));
   expect(screen.getByText(/There is no model/)).toBeInTheDocument();
+});
+
+it('compares models of one language in one table and gives it as a file', async () => {
+  const model = warehouseModel as unknown as Model;
+  const wide = copyOfModel(wideRobots as unknown as Model, [], 'Wide robots').model;
+  const empty = { ...copyOfModel(model, [], 'Empty').model, elements: [] };
+  render(tab(warehouse, model, [model, wide, empty]));
+  fireEvent.change(screen.getByLabelText('Run for (seconds)'), { target: { value: '600' } });
+  const section = within(screen.getByRole('region', { name: 'Compare models' }));
+  expect(section.getByRole('button', { name: 'Compare' })).toBeDisabled();
+  fireEvent.click(section.getByLabelText('Wide robots'));
+  fireEvent.click(section.getByLabelText('Empty'));
+  fireEvent.click(section.getByRole('button', { name: 'Compare' }));
+
+  const table = await section.findByRole('table', { name: 'Comparison of models' });
+  const cellsOf = (label: string) => within(within(table).getByRole('rowheader', { name: label }).closest('tr')!)
+    .getAllByRole('cell').map(cell => cell.textContent);
+  expect(cellsOf('Check')).toEqual(['OK', 'An owner can get stuck', 'No element of this model follows a behaviour.']);
+  expect(cellsOf('Timed run')).toEqual(['Went on for 10 min', expect.stringMatching(/^Stopped after/), '-']);
+  expect(Number(cellsOf('Times fired, Default robot cycle: Dropped off')[0])).toBeGreaterThan(5);
+
+  fireEvent.click(section.getByRole('button', { name: 'Download comparison (CSV)' }));
+  expect(jest.mocked(downloadFile).mock.calls.at(-1)![0]).toContain('Check,OK,An owner can get stuck,');
 });

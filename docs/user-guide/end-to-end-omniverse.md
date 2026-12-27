@@ -424,6 +424,23 @@ left and entered. Click **Open transition** to open a 2D view of the behaviour
 with the transition selected. The stand-in, the Isaac Sim bridge and the Unity
 simulation write behaviour steps to their logs.
 
+### Compare a run with the estimate
+
+Studio can calculate the behaviour of the robots without a simulator. To see how
+near that estimate is to the simulation:
+
+1. Open the report in **Simulation Results**.
+2. In **Estimate and simulation**, click **Compare with the estimate**.
+
+For each robot, the table shows how often each transition fired and the time
+since the transition before it, in the simulation and in the estimate. The text
+above the table tells how many steps are in the same order.
+
+The estimate uses the model as it is now. If you changed the model after the
+simulation, that is also a cause of differences. The estimate uses straight
+routes through the middle of each border between areas and constant speeds, so
+its times are not the same as the times of a simulator.
+
 ## Troubleshooting
 
 | What you see | Why | Fix |

@@ -483,6 +483,27 @@ The Smart Warehouse Visual Components configuration writes the robot
 behaviours as Java, with a JADE agent that steps one robot. These templates are
 made for mobile robots. See [Robot behaviours in Java](visual-components-code-generation.md#robot-behaviours-in-java).
 
+## Compare models
+
+Compare two or more versions of a model before you simulate one of them, for
+example two warehouse layouts.
+
+1. Open **Models**. Click **Copy Model** next to the model. Studio copies the
+   model and its views.
+2. Rename the copy and change it, for example move a rack or add a robot.
+3. Open **Behaviours**, select one of the models, and select the **Check and
+   run** tab.
+4. Set the times in **Timed run**. The comparison uses the same times.
+5. In **Compare models**, select up to 3 other models and click **Compare**.
+
+The table has one column for each model. It shows the result of the check, how
+the timed run ended, how long owners were blocked, the busiest area or
+resource, and how often each transition fired. Rows with a difference have a
+darker background. **Download comparison (CSV)** saves the table.
+
+The transitions of two models are the same row when the behaviour and the
+transition have the same names.
+
 ## Behaviours in simulation runs
 
 Only the Smart Warehouse has a simulator now. The robot brain follows the
@@ -491,6 +512,9 @@ transition goes into the run log. In **Simulation Results**, **Behaviour
 steps** shows a timeline for each robot, and **Open transition** opens the
 transition in a 2D view. See [Robot behaviour](end-to-end-omniverse.md#robot-behaviour)
 and [Check a Run in Studio](end-to-end-omniverse.md#check-a-run-in-studio).
+
+**Estimate and simulation** calculates a timed run of the same length and shows
+it next to the recorded steps. See [Compare a run with the estimate](end-to-end-omniverse.md#compare-a-run-with-the-estimate).
 
 The robot brain knows a fixed list of words. It does not read the rules of the
 language.
