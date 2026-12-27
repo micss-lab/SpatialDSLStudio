@@ -234,7 +234,7 @@ function checkPlacedRoutes(metamodel: Metamodel, rule: SpatialRule, placed: Plac
   });
   const classes = rule.walkwayClasses!;
   return checkWalkwayReachability({
-    robots: members([rule.sourceClassId]).map(site),
+    robots: members([rule.sourceClassId]).map(area),
     pickups: members([rule.targetClassId]).map(site),
     dropoffs: members(classes.dropoffs).map(site),
     chargers: members(classes.chargers).map(site),

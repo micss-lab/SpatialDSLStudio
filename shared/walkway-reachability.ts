@@ -19,7 +19,7 @@ interface Walkway extends FloorArea {
 }
 
 export interface NavigationLayout {
-  robots: FloorSite[];
+  robots: Array<FloorSite & { length?: number; width?: number }>;
   pickups: FloorSite[];
   dropoffs: FloorSite[];
   chargers: FloorSite[];
@@ -35,12 +35,19 @@ interface ReachabilityFinding {
 }
 
 const CELL = 0.5;
-const ROBOT_RADIUS = 0.7;
+/** For a robot without a size. */
+const DEFAULT_RADIUS = 0.7;
 const MARGIN = 5;
 const MAX_CELLS = 2_000_000;
 const NEIGHBORS = [
   [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1],
 ];
+
+/** The circle around the largest robot, so that each robot has room to turn at any point. */
+function robotRadius(robots: NavigationLayout['robots']): number {
+  if (robots.length === 0) return DEFAULT_RADIUS;
+  return Math.max(...robots.map(({ length, width }) => (length && width ? Math.hypot(length, width) / 2 : DEFAULT_RADIUS)));
+}
 
 function areaGeometry(area: FloorArea) {
   const angle = area.yaw * Math.PI / 180;
@@ -62,6 +69,7 @@ class FloorGrid {
   private readonly noGo = new Set<number>();
   private readonly headings = new Map<number, FloorPoint[]>();
   private readonly walkways: ReturnType<typeof areaGeometry>[];
+  private readonly radius: number;
 
   constructor(layout: NavigationLayout) {
     const points: FloorPoint[] = [...layout.robots, ...layout.pickups, ...layout.dropoffs, ...layout.chargers, ...layout.obstacles];
@@ -80,23 +88,19 @@ class FloorGrid {
     if (this.nx * this.ny > MAX_CELLS) throw new RangeError('The floor area is too large to check routes.');
     this.blocked = new Uint8Array(this.nx * this.ny);
     this.walkways = layout.walkways.map(areaGeometry);
+    this.radius = robotRadius(layout.robots);
 
     if (this.walkways.length) {
-      const inside = this.blocked.map((_, cell) => {
+      // Shrink the union, not each area, so touching walkways stay joined.
+      const edge = Array.from({ length: 16 }, (_, k) => (
+        { x: this.radius * Math.cos(k * Math.PI / 8), y: this.radius * Math.sin(k * Math.PI / 8) }
+      ));
+      this.blocked.forEach((_, cell) => {
         const point = this.center(cell);
-        return Number(this.walkways.some(area => contains(area, point)));
+        const free = this.walkways.some(area => contains(area, point, -this.radius)) || (this.onWalkway(point)
+          && edge.every(({ x, y }) => this.onWalkway({ x: point.x + x, y: point.y + y })));
+        this.blocked[cell] = Number(!free);
       });
-      const inset = Math.ceil(ROBOT_RADIUS / CELL);
-      const offsets: number[][] = [];
-      for (let x = -inset; x <= inset; x += 1) {
-        for (let y = -inset; y <= inset; y += 1) {
-          if (Math.hypot(x, y) * CELL <= ROBOT_RADIUS) offsets.push([x, y]);
-        }
-      }
-      for (let cell = 0; cell < inside.length; cell += 1) {
-        const x = cell % this.nx, y = Math.floor(cell / this.nx);
-        this.blocked[cell] = Number(offsets.some(([dx, dy]) => !inside[this.index(x + dx, y + dy)]));
-      }
     }
 
     layout.obstacles.forEach(area => this.eachCellTouched(area, cell => { this.blocked[cell] = 1; }));
@@ -146,7 +150,7 @@ class FloorGrid {
   /** Visits each cell that the rotated area, grown by the robot radius, touches. */
   private eachCellTouched(floorArea: FloorArea, visit: (cell: number) => void): void {
     const area = areaGeometry(floorArea);
-    const hx = area.hx + ROBOT_RADIUS, hy = area.hy + ROBOT_RADIUS;
+    const hx = area.hx + this.radius, hy = area.hy + this.radius;
     const cosine = Math.abs(area.cosine), sine = Math.abs(area.sine);
     const halfCell = CELL / 2;
     const xLimit = hx * cosine + hy * sine + halfCell;
