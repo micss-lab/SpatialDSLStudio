@@ -9,6 +9,16 @@ over "F1TenthAMR"
 {
     def Scope "Collision"
     {
+        # The wheel envelopes do not roll, so floor friction would brake the robot.
+        def Material "WheelEnvelopeMaterial" (
+            prepend apiSchemas = ["PhysicsMaterialAPI", "PhysxMaterialAPI"]
+        )
+        {
+            float physics:staticFriction = 0
+            float physics:dynamicFriction = 0
+            uniform token physxMaterial:frictionCombineMode = "min"
+        }
+
         def Cube "ChassisProxy" (
             prepend apiSchemas = ["PhysicsCollisionAPI"]
         )
@@ -35,30 +45,32 @@ over "F1TenthAMR"
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
         }
 
-        def Cylinder "FrontWheelProxy" (
-            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        def Capsule "FrontWheelProxy" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
         )
         {
             uniform token axis = "Z"
             uniform token purpose = "guide"
             token visibility = "invisible"
-            double height = 0.32
+            double height = 0.206
             double radius = 0.057
+            rel material:binding:physics = </F1TenthAMR/Collision/WheelEnvelopeMaterial>
             custom string spatialDsl:colliderRole = "front-wheel-envelope"
             float3 xformOp:rotateXYZ = (90, 0, 0)
             double3 xformOp:translate = (0.174, 0, 0.058)
             uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
         }
 
-        def Cylinder "RearWheelProxy" (
-            prepend apiSchemas = ["PhysicsCollisionAPI"]
+        def Capsule "RearWheelProxy" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
         )
         {
             uniform token axis = "Z"
             uniform token purpose = "guide"
             token visibility = "invisible"
-            double height = 0.32
+            double height = 0.206
             double radius = 0.057
+            rel material:binding:physics = </F1TenthAMR/Collision/WheelEnvelopeMaterial>
             custom string spatialDsl:colliderRole = "rear-wheel-envelope"
             float3 xformOp:rotateXYZ = (90, 0, 0)
             double3 xformOp:translate = (-0.174, 0, 0.058)

@@ -17,36 +17,43 @@ over "F1TenthAMR" (
     custom float spatialDsl:wheelRadiusM = 0.057
     custom float spatialDsl:wheelSeparationM = 0.324
 
-    def Xform "Drive"
+    over "Collision"
     {
-        def Cylinder "LeftWheelBody" (
-            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsRigidBodyAPI", "PhysicsMassAPI"]
-        )
+        over "FrontWheelProxy"
         {
-            uniform token axis = "Z"
-            uniform token purpose = "guide"
-            token visibility = "invisible"
-            double height = 0.052
-            double radius = 0.057
-            float physics:mass = 0.12
-            float3 xformOp:rotateXYZ = (90, 0, 0)
-            double3 xformOp:translate = (0, 0.162, 0.058)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            double3 xformOp:translate = (0.174, 0, 0.06)
         }
 
-        def Cylinder "RightWheelBody" (
+        over "RearWheelProxy"
+        {
+            double3 xformOp:translate = (-0.174, 0, 0.06)
+        }
+    }
+
+    def Xform "Drive"
+    {
+        def Sphere "LeftWheelBody" (
             prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsRigidBodyAPI", "PhysicsMassAPI"]
         )
         {
-            uniform token axis = "Z"
             uniform token purpose = "guide"
             token visibility = "invisible"
-            double height = 0.052
             double radius = 0.057
             float physics:mass = 0.12
-            float3 xformOp:rotateXYZ = (90, 0, 0)
+            double3 xformOp:translate = (0, 0.162, 0.058)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+
+        def Sphere "RightWheelBody" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+        )
+        {
+            uniform token purpose = "guide"
+            token visibility = "invisible"
+            double radius = 0.057
+            float physics:mass = 0.12
             double3 xformOp:translate = (0, -0.162, 0.058)
-            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+            uniform token[] xformOpOrder = ["xformOp:translate"]
         }
 
         def PhysicsRevoluteJoint "LeftWheelJoint" (
@@ -60,11 +67,11 @@ over "F1TenthAMR" (
             point3f physics:localPos1 = (0, 0, 0)
             quatf physics:localRot0 = (1, 0, 0, 0)
             quatf physics:localRot1 = (1, 0, 0, 0)
-            uniform token physics:drive:angular:type = "force"
-            float physics:drive:angular:targetVelocity = 0
-            float physics:drive:angular:stiffness = 0
-            float physics:drive:angular:damping = 1.5
-            float physics:drive:angular:maxForce = 18
+            uniform token drive:angular:physics:type = "force"
+            float drive:angular:physics:targetVelocity = 0
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:damping = 1.5
+            float drive:angular:physics:maxForce = 1
         }
 
         def PhysicsRevoluteJoint "RightWheelJoint" (
@@ -78,11 +85,11 @@ over "F1TenthAMR" (
             point3f physics:localPos1 = (0, 0, 0)
             quatf physics:localRot0 = (1, 0, 0, 0)
             quatf physics:localRot1 = (1, 0, 0, 0)
-            uniform token physics:drive:angular:type = "force"
-            float physics:drive:angular:targetVelocity = 0
-            float physics:drive:angular:stiffness = 0
-            float physics:drive:angular:damping = 1.5
-            float physics:drive:angular:maxForce = 18
+            uniform token drive:angular:physics:type = "force"
+            float drive:angular:physics:targetVelocity = 0
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:damping = 1.5
+            float drive:angular:physics:maxForce = 1
         }
     }
 }

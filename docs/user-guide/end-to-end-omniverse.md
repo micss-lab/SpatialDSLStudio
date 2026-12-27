@@ -374,7 +374,8 @@ use the model's layout and robot values.
    ```
 
    This uses kinematic control. The bridge sets each robot's position
-   directly. The warehouse run on Isaac Sim 6.2.0 verified this mode.
+   directly. Add `--control-mode dynamic` or `--articulation` to let the physics
+   engine move the robots. All three modes run on Isaac Sim 6.2.0.
    For a timed run without a viewer, replace `--livestream --realtime` with
    `--headless --max-seconds 60`.
 

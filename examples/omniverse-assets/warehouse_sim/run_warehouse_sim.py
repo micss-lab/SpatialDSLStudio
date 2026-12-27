@@ -199,6 +199,16 @@ def differential_wheel_speeds(linear_m_s, angular_deg_s, radius_m, separation_m)
     )
 
 
+def heading_of(world_matrix):
+    """The direction of a prim's X axis on the floor in degrees, from its row-vector world matrix."""
+    return math.degrees(math.atan2(world_matrix[0][1], world_matrix[0][0]))
+
+
+def forward_speed(commanded_speed, heading_error):
+    """A wheeled robot drives only where it points, so it slows down to turn towards its target."""
+    return commanded_speed * max(0.0, math.cos(math.radians(heading_error)))
+
+
 def main():
     args = parse_args()
     layout = load_layout(args.layout)
@@ -427,6 +437,15 @@ def main():
 
     dt = 1.0 / SIM_HZ
     sim_time = 0.0
+    timeline = None
+    if args.control_mode == "dynamic" or args.articulation:
+        import omni.timeline
+
+        # Physics steps only while the timeline plays, and at the rate of the timeline.
+        timeline = omni.timeline.get_timeline_interface()
+        timeline.set_looping(False)
+        timeline.set_end_time(1e6)
+        timeline.play()
     recorder = None
     if args.observe_out:
         traced = observe.traced_prims(stage)
@@ -445,20 +464,13 @@ def main():
     try:
         while simulation_app.is_running():
             for r in robots:
-                if args.control_mode == "dynamic" or args.articulation:
-                    try:
-                        world_matrix = UsdGeom.Xformable(r["prim"]).ComputeLocalToWorldTransform(
-                            Usd.TimeCode.Default()
-                        )
-                        position = world_matrix.ExtractTranslation()
-                        r["x"], r["y"] = float(position[0]), float(position[1])
-                        r["heading"] = float(
-                            world_matrix.ExtractRotation().Decompose(Gf.Vec3d(0.0, 0.0, 1.0))
-                        )
-                    except Exception:
-                        # Keep the previous reported pose if a runtime has not
-                        # populated the dynamic transform on its first frame.
-                        pass
+                if timeline:
+                    world_matrix = UsdGeom.Xformable(r["prim"]).ComputeLocalToWorldTransform(
+                        Usd.TimeCode.Default()
+                    )
+                    position = world_matrix.ExtractTranslation()
+                    r["x"], r["y"] = float(position[0]), float(position[1])
+                    r["heading"] = heading_of(world_matrix)
                 try:
                     tx, ty, speed = tgt_nodes[r["name"]].read_value()
                 except Exception:
@@ -476,14 +488,14 @@ def main():
                     radius = r["physics"]["wheelRadiusM"]
                     separation = r["physics"]["wheelSeparationM"]
                     left_rad_s, right_rad_s = differential_wheel_speeds(
-                        commanded_speed, angular_deg_s, radius, separation
+                        forward_speed(commanded_speed, heading_error), angular_deg_s, radius, separation
                     )
                     for joint, wheel_speed in (
                         (r["left_joint"], left_rad_s),
                         (r["right_joint"], right_rad_s),
                     ):
                         if joint.IsValid():
-                            joint.GetAttribute("physics:drive:angular:targetVelocity").Set(
+                            joint.GetAttribute("drive:angular:physics:targetVelocity").Set(
                                 math.degrees(wheel_speed)
                             )
                 elif args.control_mode == "dynamic":
@@ -511,7 +523,7 @@ def main():
                 if recorder:
                     recorder.brain_steps(sim_time, r["id"], step_nodes[r["name"]].read_value())
             simulation_app.update()
-            sim_time += dt
+            sim_time = timeline.get_current_time() if timeline else sim_time + dt
             if args.realtime:
                 time.sleep(max(0.0, wall_start + sim_time - time.monotonic()))
             if recorder and sim_time >= next_observation:

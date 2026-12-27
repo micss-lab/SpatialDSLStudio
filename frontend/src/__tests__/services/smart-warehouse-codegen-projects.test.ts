@@ -268,6 +268,10 @@ describe('Smart Warehouse code generation project fixtures', () => {
       'warehouse-kit/inspection_drone.usda'
     );
     expect(outputs['warehouse_physics.usda']).toContain('def PhysicsScene "PhysicsScene"');
+    expect(outputs['warehouse_physics.usda']).toContain(
+      'rel material:binding:physics = </World/PhysicsMaterials/WarehouseDefault>'
+    );
+    expect(outputs['warehouse_physics.usda']).not.toContain('physics:material:binding');
     expect(outputs['warehouse_physics.usda']).toContain('bool physics:kinematicEnabled = true');
     expect(outputs['warehouse_physics.usda'].match(/float physics:mass = 3\.1\n/g)).toHaveLength(2);
     expect(outputs['warehouse_physics.usda'].match(/float physics:mass = 1\.5\n/g)).toHaveLength(2);
@@ -374,6 +378,10 @@ describe('Smart Warehouse code generation project fixtures', () => {
     expect(sourceNotes).toContain('NVIDIA-Omniverse/sample-ackermann-amr');
     expect(sourceNotes).toContain('ccf6b3ee65a3df82160b217a4cd1b523b2f7c351');
     expect(sourceNotes).toContain('MIT');
+
+    const articulation = fs.readFileSync(path.join(assetRoot, 'layers/articulation.usda'), 'utf8');
+    expect(articulation.match(/float drive:angular:physics:maxForce = 1\n/g)).toHaveLength(2);
+    expect(articulation).not.toContain('physics:drive:');
   });
 
   it('includes the project-authored base-normalized inspection drone asset', () => {

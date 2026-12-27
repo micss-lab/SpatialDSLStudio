@@ -160,12 +160,12 @@ and a runnable simulation, from one web tool.
 | Gap | Why it matters | Notes |
 | --- | --- | --- |
 | Broader production USD library | One licensed, normalized AMR is now included; conveyors, stations, racks, and docks still use reviewed placeholders. | Keep provenance and redistribution terms per asset. |
-| Physics runtime fidelity | PhysicsScene, colliders, rigid bodies, mass, dynamic control, and optional articulation are generated; contact tuning and RTX runtime validation remain. | The kinematic mode remains available for deterministic navigation. |
+| Physics runtime fidelity | PhysicsScene, colliders, rigid bodies, mass, dynamic control, and optional articulation are generated, and all three runtime modes drive the warehouse on Isaac Sim 6.2.0; contact tuning remains. | The kinematic mode remains available for deterministic navigation. |
 | Aerial runtime dynamics | Elevated placement and kinematic drone output are implemented, but autonomous flight, pitch/roll, sensors, and 3D planning are not. | Keep these in a later aerial-runtime phase rather than overloading the ground robot contract. |
-| Real robot runtime validation | The production AMR has joint mappings and a differential-drive articulation layer. | Validate its physical behavior in Isaac Sim on supported NVIDIA hardware. |
+| Real robot runtime validation | The production AMR drives with its wheel motors in Isaac Sim 6.2.0, at the commanded speed and turn rate. | Compare it with a real robot. |
 | Isaac Sim QA loop | Verified runs on real hardware/cloud with screenshots, checksums, and version records. | Manual QA the team runs; not automatable here. |
 | Visual Components runtime parity | Generated JADE configuration now consumes Controller/Task/Product entities, shares the OPC UA contract, and applies the walkway rules. Studio also generates the robot behaviours as Java with the step rule of the robot brain, and a JADE agent that steps one robot. | Load it against a supported Visual Components/WarehouseMAS installation, and start the behaviour agents from the WarehouseMAS. |
-| Robot behaviour in every simulator | The brain sends each robot's most recent behaviour steps over OPC UA (`Robot{n}/Steps`), and Isaac Sim and Unity runs record them. A Unity run shows the steps; no Isaac Sim run has recorded them yet. | Checking the Isaac Sim bridge needs a cloud GPU session (item 37). |
+| Robot behaviour in every simulator | The brain sends each robot's most recent behaviour steps over OPC UA (`Robot{n}/Steps`), and Isaac Sim and Unity runs record them. | Checked on Isaac Sim 6.2.0 and Unity. |
 | Task dispatch in Visual Components | The Visual Components script does not dispatch tasks itself. It passes the `DispatchPolicy` and the tasks to the JADE MAS in `Config.java`. | The robot brain dispatches tasks (PR #100). |
 | Tasks in the behaviour models | Tasks are not Petri net tokens, so the behaviour checks before a run do not include them. The `Status` attribute of a `Task` is not used. | |
 
@@ -319,9 +319,10 @@ December 9, 2026):
     Placement setting (None, 2D or 3D) on each metaclass (PR #94), and
     placement stored apart from the diagram layout, with floor-plan views,
     examples and guides (PR #99). The paper wording is not done yet.
-37. **Isaac Sim check of the above.** Run the current `main` on a cloud GPU:
-    walkway rules, textures, the articulation mode (which left the robots
-    still in the first run), and the behaviour steps in the run log.
+37. **Isaac Sim check of the above, partly completed December 27, 2026.** A
+    run without a screen on a cloud GPU checked the driving on the walkways,
+    the behaviour steps in the run log, and the kinematic, dynamic and
+    articulation modes. The textures need a run with a screen.
 38. **Behaviour library for any language, completed December 21, 2026.** A
     step-by-step run of a state machine or Petri net in Studio (PR #105), the
     robot behaviours as Java for Visual Components and JADE (PR #106), a
