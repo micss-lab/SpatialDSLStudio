@@ -24,8 +24,8 @@ const differenceText = (recorded: StepTimes, predicted: StepTimes): string => {
 const orderText = ({ recorded, sameFromStart }: OwnerComparison): string => {
   if (recorded === 0) return 'The simulation has no steps of this element.';
   return sameFromStart === recorded
-    ? `The estimate has all ${recorded} steps of the simulation, in the same order.`
-    : `The first ${sameFromStart} of ${recorded} steps of the simulation are the same in the estimate.`;
+    ? `Same order: the estimate has each step of the simulation (${recorded}).`
+    : `Same order for the first ${sameFromStart} of ${recorded} steps of the simulation. After that, the order is different.`;
 };
 
 const OwnerTable: React.FC<{ value: OwnerComparison }> = ({ value }) => (

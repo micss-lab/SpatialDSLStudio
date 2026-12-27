@@ -474,7 +474,7 @@ const ModelManager: React.FC = () => {
                     )}
                   </Box>
                 }
-                sx={{ pr: 16 }}
+                sx={{ pr: 16, '& > .MuiListItemButton-root': { pr: 1 } }}
               >
                 <ListItemButton
                   selected={selectedModel?.id === model.id}

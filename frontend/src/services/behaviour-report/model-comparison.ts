@@ -28,9 +28,10 @@ const blockedSeconds = ({ behaviours }: RunReport): number => (
   behaviours.flatMap(({ owners }) => owners).reduce((sum, owner) => sum + owner.blockedSeconds, 0)
 );
 
-const busiest = ({ use }: RunReport): string => (
-  use.length > 0 && use[0].use > 0 ? `${use[0].unit.name}, ${Math.round(use[0].use * 100)}%` : NONE
-);
+const busiest = ({ use: [first] }: RunReport): string => {
+  const percent = first ? Math.round(first.use * 100) : 0;
+  return percent > 0 ? `${first.unit.name}, ${percent}%` : NONE;
+};
 
 /** Copies of a model have other element IDs, so a transition is the same one when the names are the same. */
 const firedOf = ({ fired }: RunReport): Map<string, number> => fired.reduce((times, row) => {
