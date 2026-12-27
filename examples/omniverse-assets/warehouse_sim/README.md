@@ -255,9 +255,9 @@ folder. On Brev, accept the license with `export ACCEPT_EULA=Y` in the bridge
 terminal. Set `PRIVACY_CONSENT=Y` only if you choose to share usage data with
 NVIDIA. Stop the static viewer's Isaac Sim process before you start the bridge.
 
-Use the default kinematic mode for the warehouse example on Isaac Sim 6.2.0.
-The articulation run on 6.2.0 left the robots in place. Dynamic mode still
-needs a run on that version.
+All three runtime modes run the warehouse example on Isaac Sim 6.2.0. The
+kinematic mode is the default and the simplest. In the articulation mode the
+robots turn on the spot before they drive off, so they arrive a little later.
 
 1. Generate the code from your model with the Smart Warehouse Omniverse
    configuration and download it. The download carries this folder as
@@ -353,9 +353,9 @@ tools set up, run it with `../../../benchmarks/.venv/bin/python -m unittest test
   messages for a controller or task the brain cannot use, and a robot with a
   higher `priority` number that steps aside, does not arrive while it gives
   way, and then continues.
-- `test_runtime_modes.py`: rigid/articulation control math, manifest-provided
-  joint paths, mass and wheel geometry from the model, and the bundle's asset
-  folder.
+- `test_runtime_modes.py`: rigid/articulation control math, heading from the
+  simulated pose, manifest-provided joint paths, mass and wheel geometry from
+  the model, and the bundle's asset folder.
 - `test_layout.py`: millimetre-to-metre XYZ scaling, exact 4.5 m/0 m drone base
   elevations, and separation from the ground obstacle set.
 - `test_observe.py`: the observation log format, the stand-in (only robots

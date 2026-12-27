@@ -12,6 +12,8 @@ from run_warehouse_sim import (
     default_asset_root,
     differential_wheel_speeds,
     drone_mass_kg,
+    forward_speed,
+    heading_of,
     load_drone_asset_config,
     load_robot_asset_config,
     modeled_prim_path,
@@ -37,6 +39,16 @@ class RuntimeControlModeTests(unittest.TestCase):
     def test_invalid_drive_geometry_is_rejected(self):
         with self.assertRaises(ValueError):
             differential_wheel_speeds(1, 0, 0, 0.324)
+
+    def test_heading_comes_from_the_world_matrix(self):
+        for heading in (0, 40, -170):
+            c, s = math.cos(math.radians(heading)), math.sin(math.radians(heading))
+            self.assertAlmostEqual(heading_of(((c, s, 0, 0), (-s, c, 0, 0))), heading)
+
+    def test_a_wheeled_robot_drives_only_where_it_points(self):
+        self.assertAlmostEqual(forward_speed(1.2, 0), 1.2)
+        self.assertAlmostEqual(forward_speed(1.2, 60), 0.6)
+        self.assertEqual(forward_speed(1.2, 135), 0.0)
 
     def test_heading_error_wraps_at_180_degrees(self):
         self.assertEqual(wrap_degrees(190), -170)
