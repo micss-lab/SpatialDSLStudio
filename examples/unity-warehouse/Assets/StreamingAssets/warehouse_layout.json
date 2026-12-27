@@ -1,8 +1,8 @@
 {
   "units": "m",
   "robots": [
-    {"id": "20000000-0000-4000-8000-000000000002", "name": "Mobile Robot Resource", "x": 4.52732751114, "y": 16.706089196100002, "z": 0, "yaw": 0, "batteryLevel": 100, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324, "maxSpeedMps": 1.2, "safeDistanceM": 1, "behaviour": "20000000-0000-4000-8000-000000000200", "priority": 1, "collisionThresholdM": 2.8, "avoidanceOffsetM": 1.5 },
-    {"id": "20000000-0000-4000-8000-000000000003", "name": "Mobile Robot Resource #2", "x": 3.8048690598399997, "y": -15.8583726788, "z": 0, "yaw": 180, "batteryLevel": 10, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324, "maxSpeedMps": 1.2, "safeDistanceM": 1, "behaviour": "20000000-0000-4000-8000-000000000200", "priority": 2, "collisionThresholdM": 2.8, "avoidanceOffsetM": 1.5 }
+    {"id": "20000000-0000-4000-8000-000000000002", "name": "Mobile Robot Resource", "x": 4.52732751114, "y": 16.706089196100002, "z": 0, "yaw": 0, "length": 0.58, "width": 0.34, "height": 0.31, "batteryLevel": 100, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324, "maxSpeedMps": 1.2, "safeDistanceM": 1, "behaviour": "20000000-0000-4000-8000-000000000200", "priority": 1, "collisionThresholdM": 2.8, "avoidanceOffsetM": 1.5 },
+    {"id": "20000000-0000-4000-8000-000000000003", "name": "Mobile Robot Resource #2", "x": 3.8048690598399997, "y": -15.8583726788, "z": 0, "yaw": 180, "length": 0.58, "width": 0.34, "height": 0.31, "batteryLevel": 10, "lowBattery": 1, "chargeRate": 10, "massKg": 3.1, "wheelRadiusM": 0.057, "wheelSeparationM": 0.324, "maxSpeedMps": 1.2, "safeDistanceM": 1, "behaviour": "20000000-0000-4000-8000-000000000200", "priority": 2, "collisionThresholdM": 2.8, "avoidanceOffsetM": 1.5 }
   ],
   "obstacles": [
     {"id": "20000000-0000-4000-8000-000000000106", "name": "Storage Rack", "asset": "warehouse-kit/storage_rack.usda", "x": 10, "y": 12, "z": 0, "yaw": 0, "length": 2, "width": 1, "height": 2.5 },

@@ -336,6 +336,20 @@ December 9, 2026):
     and the timed run of all behaviours of a model together, and the Python
     behaviour controller. A test builds a third language, a greenhouse, only
     with the functions of this page (PR #113).
+40. **One robot size, completed December 27, 2026.** The check, the robot
+    brain and the simulation use the size in the model. The simulator prints a
+    warning if the robot that it loads has another size.
+41. **Physics names in generated scenes, completed December 27, 2026.**
+    Generation warns about a physics property that USD does not know, because
+    a simulator ignores it without a message.
+42. **Prediction next to simulation.** The Simulation Results page shows the
+    timed run of Studio beside the recorded run: the same steps, the time of
+    each one, and the largest differences.
+43. **Compare models.** The Check and run tab checks and runs a number of
+    models of one language, and shows them in one table.
+44. **Isaac Sim without a screen, on free or rented GPUs.** One notebook for
+    Google Colab and Kaggle, with a guide: upload the generated ZIP, run, and
+    download the recording for the Simulation Results page.
 
 ## Phase plans
 

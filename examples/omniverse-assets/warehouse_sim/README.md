@@ -29,7 +29,9 @@ simulator over OPC UA.
 Racks, docks, conveyors, output locations and charging stations are solid: the
 generated physics layer gives each one a collider, and the Unity sample does
 the same. The brain blocks the floor area of each one, from its `length`,
-`width` and `yaw`, and adds the robot radius (0.7 m). A robot that the brain
+`width` and `yaw`, and adds the robot radius. The radius comes from the `length`
+and `width` of the largest robot, or is 0.7 m if the layout has no robot size.
+A robot that the brain
 sends to a station stops beside it, at the nearest point with free floor all
 round it, so the robot has room to turn and leave. That point must join the
 free floor next to the station. If no such point has that room, the robot
@@ -90,7 +92,8 @@ NVIDIA F1TENTH asset; its manifest entry names the articulation root and the
 left/right joint paths. Robot mass and wheel radius and separation come from the
 model, through `massKg`, `wheelRadiusM`, and `wheelSeparationM` in
 `warehouse_layout.json`; the constants in `run_warehouse_sim.py` are fallbacks
-for older layouts.
+for older layouts. The bridge prints a warning if the robot asset is more than
+20% longer, shorter, wider or narrower than the robot in the model.
 
 The bridge exposes three runtime modes:
 

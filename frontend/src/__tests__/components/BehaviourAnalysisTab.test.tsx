@@ -55,8 +55,15 @@ beforeEach(() => {
   jest.mocked(diagramService.getDiagramsByModelId).mockReturnValue([]);
 });
 
-it('explains the blockage of the warehouse and links its elements to a view', async () => {
-  const model = warehouseModel as unknown as Model;
+/** The warehouse with robots that are too wide to pass each other on a walkway. */
+const wideRobots = {
+  ...warehouseModel,
+  elements: warehouseModel.elements.map(element => (element.modelElementId === '10000000-0000-4000-8000-000000000102'
+    ? { ...element, placement: { ...element.placement, size: { extentXMm: 3000, extentYMm: 3000, extentZMm: 310 } } } : element)),
+};
+
+it('explains the blockage of robots that are too wide and links its elements to a view', async () => {
+  const model = wideRobots as unknown as Model;
   const robot = model.elements.find(element => element.id === '20000000-0000-4000-8000-000000000002')!;
   jest.mocked(diagramService.getDiagramsByModelId).mockReturnValue([{
     id: 'view-1', name: 'V', modelId: model.id, elements: [{ id: 'node', type: 'node', style: { linkedModelElementId: robot.id } }],

@@ -95,16 +95,15 @@ class OccupancyGrid:
                 self.blocked[cell[0]][cell[1]] = True
 
     def _block_outside(self, areas, inset):
-        inside = [[any(in_area(area, *self.cell_to_world(i, j)) for area in areas) for j in range(self.ny)]
-                  for i in range(self.nx)]
         # Shrink the union, not each area, so touching walkways stay joined.
-        reach = int(math.ceil(inset / self.cell))
-        offsets = [(di, dj) for di in range(-reach, reach + 1) for dj in range(-reach, reach + 1)
-                   if math.hypot(di, dj) * self.cell <= inset]
+        edge = [(inset * math.cos(k * math.pi / 8), inset * math.sin(k * math.pi / 8)) for k in range(16)]
+        cores = [(cx, cy, hx - inset, hy - inset, yaw) for cx, cy, hx, hy, yaw in areas]
         for i in range(self.nx):
             for j in range(self.ny):
-                self.blocked[i][j] = not all(
-                    self.in_bounds(i + di, j + dj) and inside[i + di][j + dj] for di, dj in offsets)
+                x, y = self.cell_to_world(i, j)
+                self.blocked[i][j] = not (any(in_area(core, x, y) for core in cores) or (
+                    any(in_area(area, x, y) for area in areas)
+                    and all(any(in_area(area, x + dx, y + dy) for area in areas) for dx, dy in edge)))
 
     def _add_lane(self, lane):
         # Grow the area by half a cell so every cell it touches, not only those centred in it, takes the rule.

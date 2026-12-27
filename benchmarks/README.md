@@ -87,9 +87,11 @@ page makes the same net. See [Behaviour Models](../docs/user-guide/behaviour-mod
 
 Two assumptions decide the results. With the capacity `footprint` in the rules, a two-way
 walkway in which two robots cannot pass each other holds one robot. The size of
-a robot is its 3D size in the model (3 m in the starter). The robot brain does
-not reserve walkways: its robots avoid each other. So a stop in the net is a
-risk of the layout, not a prediction of a brain run. Travel times use the
+a robot is its 3D size in the model. In the starter it is the size of the
+simulated robot, 0.58 x 0.34 m, so two robots pass each other on every
+walkway. The robot brain does not reserve walkways: its robots avoid each
+other. So a stop in the net is a risk of the layout, not a prediction of a
+brain run. Travel times use the
 middle of each border between walkways, which is longer than the route of the
 brain.
 

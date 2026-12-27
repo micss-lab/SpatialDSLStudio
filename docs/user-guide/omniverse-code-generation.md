@@ -208,6 +208,14 @@ Simulator choices are template settings of `warehouse_physics.usda`:
 `robotBodyMode` (`kinematic` or `dynamic`), `staticFriction`,
 `dynamicFriction`, and `restitution`.
 
+### Physics Names
+
+**Generated Files** shows a warning if a generated `.usda` file has a physics
+property that USD does not know, for example `physics:material:binding`. A
+simulator ignores such a property without a message, so the scene loads but the
+robots move in a wrong way. The warning gives the line, and the correct name if
+Studio can find it (here `material:binding:physics`).
+
 ### Self-Contained Download
 
 Generation adds every asset file the scene refers to under `omniverse-assets/`,
