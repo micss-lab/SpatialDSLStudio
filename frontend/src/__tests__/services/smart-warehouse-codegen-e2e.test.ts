@@ -133,7 +133,7 @@ describe('Smart Warehouse codegen end-to-end (import -> generate -> zip)', () =>
     expect(imported!.templates).toHaveLength(11);
   });
 
-  it('imports the Omniverse project with its 6 templates', () => {
+  it('imports the Omniverse project with its 7 templates', () => {
     const projectData = loadProjectJson('smart-warehouse-omniverse-project.json');
     let imported: CodeGenerationProject | undefined;
     expect(() => {
@@ -141,7 +141,7 @@ describe('Smart Warehouse codegen end-to-end (import -> generate -> zip)', () =>
     }).not.toThrow();
 
     expect(imported).toBeDefined();
-    expect(imported!.templates).toHaveLength(6);
+    expect(imported!.templates).toHaveLength(7);
   });
 
   it('generates all 11 Visual Components files with the expected filenames and no leftover mustache tags', () => {
@@ -178,14 +178,14 @@ describe('Smart Warehouse codegen end-to-end (import -> generate -> zip)', () =>
     );
   });
 
-  it('generates the Omniverse script, layout JSON, and four USD layers', () => {
+  it('generates the Omniverse script, layout JSON, four USD layers, and the run notebook', () => {
     const projectData = loadProjectJson('smart-warehouse-omniverse-project.json') as {
       templates: { templateContent: string; outputPattern: string }[];
     };
     const imported = codegenProjectCrudService.importProject(projectData);
     const files = generateAllFiles(imported.templates);
 
-    expect(files).toHaveLength(6);
+    expect(files).toHaveLength(7);
     const filenames = files.map(f => f.filename);
     expect(filenames).toEqual(expect.arrayContaining([
       'generate_warehouse_usd.py',
@@ -194,6 +194,7 @@ describe('Smart Warehouse codegen end-to-end (import -> generate -> zip)', () =>
       'warehouse_assets.usda',
       'warehouse_physics.usda',
       'warehouse_simulation.usda',
+      'isaac_sim_without_screen.ipynb',
     ]));
 
     const scene = files.find(f => f.filename === 'generate_warehouse_usd.py');

@@ -120,6 +120,9 @@ export function normalizePlacement<T extends ElementPlacement | undefined>(place
   return { ...placement, position } as T;
 }
 
+/** A 2D element has no height. The 3D view draws it as a thin plate at z = 0 so that it can be seen and picked. */
+export const FLAT_RENDER_DEPTH_MM = 20;
+
 /** Domain `(x,y,z)` maps to Three.js `(x,z,-y)`, with Three Y vertical. */
 export function domainToRenderPosition(position: Position3D): [number, number, number] {
   return [position.x, position.z, -position.y];

@@ -401,8 +401,13 @@ python3 -m unittest test_nav test_brain test_runtime_modes test_layout test_obse
 
 ## Check a Run in Studio
 
-Add `--observe-out observations.jsonl` when you start the bridge. Download the
-recording and keep the unzipped bundle that Isaac Sim ran. In Studio, export the
+Add `--observe-out observations.jsonl` when you start the bridge, and download the
+recording. In Studio, open **Simulation Results**, click **Import report or
+recording** and choose the file. Studio plays the run in 3D and shows which
+elements moved and which spatial rules the run broke.
+
+The benchmark tools make the same report outside Studio, with the names of the
+generated files and templates in it. For that, keep the unzipped bundle that Isaac Sim ran. In Studio, export the
 model and metamodel used for that generation as JSON.
 
 Set up the [benchmark tools](../../benchmarks/README.md#prerequisites). From
@@ -417,9 +422,7 @@ If your generator uses different file names, use `--scene` and `--layout` to
 give their paths within the bundle. Pass the original generator configuration
 JSON file with `--configuration` to include the names of matching templates.
 
-In Studio, open the project and go to **Simulation Results**. Import
-`results/twin-loop/external/report.json` to see which elements moved and which
-spatial rules the run broke.
+Import `results/twin-loop/external/report.json` in **Simulation Results**.
 
 If the log has behaviour steps, **Behaviour steps** shows a timeline for each
 robot with each transition that the robot brain fired, and the states the robot

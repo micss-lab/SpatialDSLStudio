@@ -41,6 +41,7 @@ import { AuthUser } from '../../services/core';
 import { useProject } from '../../contexts/ProjectContext';
 import { StudioProject } from '../../models/project.types';
 import { projectService } from '../../services/project.service';
+import { NotificationBell } from './NotificationBell';
 
 const EXPANDED_WIDTH = 264;
 const COLLAPSED_WIDTH = 72;
@@ -237,9 +238,9 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isAdmin, onLogout, onRoleReques
 
       <Divider />
 
-      <Box sx={{ px: collapsed ? 1 : 2, py: 1.5 }}>
+      <Box sx={{ px: collapsed ? 1 : 2, py: 1.5, display: 'flex', flexDirection: collapsed ? 'column' : 'row', alignItems: 'center' }}>
         <Tooltip title={user?.email || 'User'} placement="right" disableHoverListener={!collapsed}>
-          <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 40, justifyContent: collapsed ? 'center' : 'flex-start' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, flex: collapsed ? undefined : 1, minHeight: 40, justifyContent: collapsed ? 'center' : 'flex-start' }}>
             <PersonIcon sx={{ color: 'text.secondary', mr: collapsed ? 0 : 1 }} />
             {!collapsed && (
               <Box sx={{ minWidth: 0 }}>
@@ -257,6 +258,7 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isAdmin, onLogout, onRoleReques
             )}
           </Box>
         </Tooltip>
+        <NotificationBell />
       </Box>
 
       <List sx={{ py: 1 }}>

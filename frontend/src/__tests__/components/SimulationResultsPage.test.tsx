@@ -69,7 +69,7 @@ it('imports a warehouse report, displays its sampled poses, and links to the rem
   ) => ({ id: 'saved-report', filename: file.name, metadata: { kind: 'spatialdsl.twin-report', modelId: selectedModel.id } }));
 
   const { container } = render(<SimulationResultsPage />);
-  await screen.findByText('No simulation reports have been imported into this project.');
+  await screen.findByText('This project has no simulation reports. Generate code and run it on Kaggle, or import a report or a recording.');
   const file = new File([JSON.stringify(report)], 'report.json', { type: 'application/json' });
   Object.defineProperty(file, 'text', { value: async () => JSON.stringify(report) });
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
@@ -83,6 +83,32 @@ it('imports a warehouse report, displays its sampled poses, and links to the rem
   expect(list).toHaveBeenCalledWith(projectId);
   expect(store).toHaveBeenCalledWith(projectId, file, report, model, metamodel);
   expect(read).toHaveBeenCalledWith(projectId, 'saved-report');
+});
+
+it('makes a report from a recording file of the model', async () => {
+  const projectId = 'project-1';
+  const [model] = exampleDataService.getSmartWarehouseBundle(projectId).models;
+  jest.mocked(useProject).mockReturnValue({
+    project: { id: projectId } as ReturnType<typeof useProject>['project'], can: () => true, refreshProject: jest.fn(), openProject: jest.fn(),
+  });
+  jest.mocked(modelService.getAllModels).mockReturnValue([{ ...model, id: 'other', elements: [] }, model]);
+  jest.mocked(modelService.getModelById).mockReturnValue(model);
+  jest.spyOn(simulationResultsService, 'list').mockResolvedValue([]);
+  jest.spyOn(simulationResultsService, 'get').mockReturnValue(new Promise(() => undefined));
+  const save = jest.spyOn(simulationResultsService, 'importRecording').mockResolvedValue({
+    id: 'r', filename: 'mine.json', metadata: { kind: 'spatialdsl.twin-report', modelId: model.id },
+  });
+  const recording = JSON.stringify({ t: 0, elementId: model.elements[0].id });
+  const file = new File([recording], 'mine.jsonl');
+  Object.defineProperty(file, 'text', { value: async () => recording });
+
+  const { container } = render(<SimulationResultsPage />);
+  await screen.findByText(/This project has no simulation reports/);
+  fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Save report' }));
+
+  await screen.findByRole('combobox', { name: /Saved report/ });
+  expect(save).toHaveBeenCalledWith(projectId, model.id, 'mine', recording);
 });
 
 it('shows the behaviour steps of each robot on a timeline and opens each transition in its view', async () => {

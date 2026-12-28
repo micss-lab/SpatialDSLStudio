@@ -24,6 +24,7 @@ Use this page to find the right documentation based on your goal.
 - [Omniverse Code Generation](user-guide/omniverse-code-generation.md)
 - [View the Warehouse in AR](user-guide/view-in-ar.md)
 - [End-to-End: Smart Warehouse to Isaac Sim on NVIDIA Brev](user-guide/end-to-end-omniverse.md)
+- [Run Your Own Code](user-guide/run-your-own-code.md)
 - [Isaac Sim on Kaggle or Google Colab](user-guide/isaac-sim-notebook.md)
 - [Run the Simulation in Unity](user-guide/unity-simulation.md)
 - [Project Lifecycle: checkpoints, evolution, and pipelines](user-guide/project-lifecycle.md)
@@ -61,8 +62,9 @@ Recommended reading path for first-time onboarding:
 10. user-guide/visual-components-code-generation.md
 11. user-guide/omniverse-code-generation.md
 12. user-guide/end-to-end-omniverse.md
-13. user-guide/view-in-ar.md
-14. user-guide/project-lifecycle.md
-15. reference/sirius-compatibility.md
-16. reference/sirius-file-compatibility.md
-17. reference/architecture.md
+13. user-guide/run-your-own-code.md
+14. user-guide/view-in-ar.md
+15. user-guide/project-lifecycle.md
+16. reference/sirius-compatibility.md
+17. reference/sirius-file-compatibility.md
+18. reference/architecture.md

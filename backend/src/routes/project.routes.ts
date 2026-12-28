@@ -15,6 +15,7 @@ import interoperabilityRoutes from './interoperability.routes';
 import lifecycleRoutes from './lifecycle.routes';
 import pipelineRoutes from './pipeline.routes';
 import { projectArShareRouter } from './ar-share.routes';
+import cloudRunRoutes from './cloud-run.routes';
 
 const router = Router({ mergeParams: true });
 router.use(authenticate);
@@ -170,5 +171,6 @@ router.use('/:projectId/interoperability', requireProjectAccess, interoperabilit
 router.use('/:projectId/lifecycle', requireProjectAccess, lifecycleRoutes);
 router.use('/:projectId/pipelines', requireProjectAccess, pipelineRoutes);
 router.use('/:projectId/ar-shares', requireProjectAccess, projectArShareRouter);
+router.use('/:projectId/cloud-runs', requireProjectAccess, cloudRunRoutes);
 
 export default router;

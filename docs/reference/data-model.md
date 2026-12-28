@@ -257,6 +257,29 @@ Key fields:
 Making a new link deletes expired links with their files, and scene files left
 behind when a project was deleted.
 
+### CloudAccount
+
+The API token of one user for one cloud service.
+
+- `userId`, `provider` (`kaggle`), `username`
+- `tokenCipher` (AES-256-GCM, with a key made from `JWT_SECRET`; if that secret
+  changes, users paste their token again)
+
+### CloudRun
+
+A run of generated files at a cloud service.
+
+- `projectId`, `createdById`, `provider`, `modelId`, `title`
+- `status`: `PREPARING`, `QUEUED`, `RUNNING`, `SUCCEEDED`, `FAILED`, `CANCELLED`
+- `input` (the notebook and the model at the start; empty after the run)
+- `remoteRef`, `url`, `message`, `reportFileIds` (StoredFile rows)
+
+### Notification
+
+A message for one user in the sidebar of Studio.
+
+- `userId`, `severity`, `title`, `message`, optional `link` in Studio, `readAt`
+
 ## Enums and domain vocabulary
 
 - `UserRole`: ADMIN, DSL_DESIGNER, MODELER, VIEWER (platform-wide)

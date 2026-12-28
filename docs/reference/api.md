@@ -415,6 +415,34 @@ An unknown token answers `404`; an expired one answers `410`. Only a SHA-256
 hash of each token is stored. The phone viewer page is `/ar/:token` in the web
 app.
 
+## Cloud run endpoints
+
+The account of the signed-in user. No answer has the token:
+
+- `GET /api/cloud-accounts/kaggle`: `{ connected, username?, gpuSecondsLeft?, problem? }`
+- `PUT /api/cloud-accounts/kaggle` with `{ "token": "..." }`
+- `DELETE /api/cloud-accounts/kaggle`
+
+The runs of a project:
+
+- `GET /api/projects/:projectId/cloud-runs` (capability `project.read`)
+- `POST /api/projects/:projectId/cloud-runs/kaggle` (capability
+  `codegen.execute`) with `{ modelId, title, files, settings }`. One of the files
+  must be a run notebook. Answers `201` with the run.
+- `POST /api/projects/:projectId/cloud-runs/:runId/stop` (only the user who
+  started the run)
+- `POST /api/projects/:projectId/cloud-runs/recordings` (capability
+  `model.update`) with `{ modelId, title, recording }`. Makes a report from a
+  recording of any machine.
+
+See [Run Your Own Code](../user-guide/run-your-own-code.md) for the notebook and
+the recording format.
+
+## Notification endpoints
+
+- `GET /api/notifications`: `{ items, unread }`
+- `POST /api/notifications/read`: marks all as read
+
 ## File storage endpoints
 
 Base: `/api/files`

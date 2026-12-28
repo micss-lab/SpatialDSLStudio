@@ -15,7 +15,8 @@ export interface ReportElementRef {
 }
 
 interface ReportElement extends ReportElementRef {
-  prim: string;
+  /** Where the element is in the simulated scene. A run of software only has none. */
+  prim?: string;
 }
 
 export interface ReportPose extends Position3D {
@@ -60,6 +61,16 @@ export interface RobotBehaviourSteps {
   steps: BehaviourStep[];
 }
 
+/** Where an element was at each time of the run, in the units of the model. */
+export interface ElementTrack {
+  elementId: string;
+  t: number[];
+  x: number[];
+  y: number[];
+  z: number[];
+  rotationZ: number[];
+}
+
 export interface SimulationReport {
   provenance: {
     modelId: string;
@@ -70,6 +81,8 @@ export interface SimulationReport {
   deviations: Deviation[];
   /** The transitions the robot brain fired, per robot. Empty for reports of runs without behaviour records. */
   behaviour: RobotBehaviourSteps[];
+  /** The elements that were away from their place in the model. Reports from before the player do not have them. */
+  tracks?: ElementTrack[];
 }
 
 interface StoredReport {
@@ -86,13 +99,14 @@ const record = (value: unknown): value is Record<string, unknown> => (
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const count = (value: unknown): value is number => finite(value) && Number.isInteger(value) && value > 0;
+const numbers = (value: unknown): value is number[] => Array.isArray(value) && value.every(finite);
 
 function isElementRef(value: unknown): value is ReportElementRef {
   return record(value) && [value.elementId, value.elementName, value.className].every(text);
 }
 
 function isElement(value: unknown): value is ReportElement {
-  return record(value) && [value.elementId, value.elementName, value.className, value.prim].every(text);
+  return isElementRef(value) && ((value as ReportElement).prim === undefined || text((value as ReportElement).prim));
 }
 
 function isRobotBehaviour(value: unknown): value is RobotBehaviourSteps {
@@ -100,6 +114,12 @@ function isRobotBehaviour(value: unknown): value is RobotBehaviourSteps {
     record(step) && finite(step.t) && step.t >= 0 && isElementRef(step.transition) && isElementRef(step.behaviour)
     && (step.from === undefined || isElementRef(step.from)) && (step.to === undefined || isElementRef(step.to))
   ));
+}
+
+function isTrack(value: unknown): value is ElementTrack {
+  if (!record(value) || !text(value.elementId) || !numbers(value.t) || value.t.length === 0) return false;
+  const { length } = value.t;
+  return [value.x, value.y, value.z, value.rotationZ].every(axis => numbers(axis) && axis.length === length);
 }
 
 function isPose(value: unknown): value is ReportPose {
@@ -133,22 +153,25 @@ export function parseSimulationReport(raw: string): SimulationReport {
   }
 
   if (record(data) && record(data.provenance) && record(data.provenance.observation)) {
-    const { provenance, ruleFindings, deviations, behaviour = [] } = data;
+    const { provenance, ruleFindings, deviations, behaviour = [], tracks } = data;
     const { observation } = data.provenance;
     if (text(provenance.modelId) && text(provenance.modelHash) && text(observation.source)
-      && finite(observation.durationS) && observation.durationS >= 0 && count(observation.samples)
+      && finite(observation.durationS) && observation.durationS >= 0
+      && (count(observation.samples) || (observation.samples === 0 && Array.isArray(behaviour) && behaviour.length > 0))
       && Array.isArray(ruleFindings) && ruleFindings.every(isRuleFinding)
       && Array.isArray(deviations) && deviations.every(isDeviation)
-      && Array.isArray(behaviour) && behaviour.every(isRobotBehaviour)) {
+      && Array.isArray(behaviour) && behaviour.every(isRobotBehaviour)
+      && (tracks === undefined || (Array.isArray(tracks) && tracks.every(isTrack)))) {
       return {
         provenance: {
           modelId: provenance.modelId,
           modelHash: provenance.modelHash,
-          observation: { source: observation.source, durationS: observation.durationS, samples: observation.samples },
+          observation: { source: observation.source, durationS: observation.durationS, samples: observation.samples as number },
         },
         ruleFindings,
         deviations,
         behaviour,
+        ...(tracks ? { tracks } : {}),
       };
     }
   }
@@ -219,7 +242,27 @@ export function recordingMismatch(report: SimulationReport, recording: RunRecord
 
 const filesEndpoint = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/files`;
 
+export const isRecordingFile = (filename: string): boolean => /\.jsonl$/i.test(filename);
+
+/** The models of a project that have an element of the recording. A run of software only names its elements in its steps. */
+export function recordedModels(recording: string, models: Model[]): Model[] {
+  const ids = new Set(recording.split('\n').slice(0, 5000).flatMap(line => {
+    try {
+      const item = JSON.parse(line);
+      return [item.elementId, item.ownerId, item.robotId].filter(text);
+    } catch {
+      // The server tells which line is wrong.
+      return [];
+    }
+  }));
+  return models.filter(model => model.elements.some(element => ids.has(element.id)));
+}
+
 export const simulationResultsService = {
+  importRecording(projectId: string, modelId: string, title: string, recording: string): Promise<StoredReport> {
+    return apiClient.post<StoredReport>(`/projects/${encodeURIComponent(projectId)}/cloud-runs/recordings`, { modelId, title, recording });
+  },
+
   async list(projectId: string): Promise<StoredReport[]> {
     const files = await apiClient.get<StoredReport[]>(`${filesEndpoint(projectId)}?type=other`);
     return files.filter(file => file.metadata?.kind === REPORT_KIND && text(file.metadata.modelId));
@@ -243,12 +286,12 @@ export const simulationResultsService = {
       const traces: ReportElementRef[] = [
         ...report.ruleFindings.flatMap(finding => finding.elements),
         ...report.deviations.map(finding => finding.trace),
-        ...report.behaviour.flatMap(robot => robot.steps.map(step => step.transition)),
+        ...report.behaviour.flatMap(robot => [robot.robot, ...robot.steps.map(step => step.transition)]),
       ];
-      metadata.elementIds = Object.fromEntries(traces.flatMap(trace => {
-        const id = resolveSimulationElementId(report, trace, model, metamodel);
-        return id ? [[trace.elementId, id]] : [];
-      }));
+      metadata.elementIds = Object.fromEntries([
+        ...traces.map(trace => [trace.elementId, resolveSimulationElementId(report, trace, model, metamodel)]),
+        ...(report.tracks ?? []).map(track => [track.elementId, resolveRecordedElementId(report, track.elementId, model, metamodel)]),
+      ].filter(([, id]) => id));
     }
     const saved = await apiClient.post<{ id: string; filename: string }>(`${filesEndpoint(projectId)}/upload-base64`, {
       data, filename: file.name, mimetype: 'application/json', type: 'other', metadata,
