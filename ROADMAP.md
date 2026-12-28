@@ -404,6 +404,12 @@ AR and game-engine track:
 29. [x] [Unity simulation](plans/phase-29-unity-simulation.md)
     (completed December 2, 2026)
 
+Run and replay track:
+
+31. [x] Run generated code on Kaggle from Studio, with a notification, a report
+    and a 3D player, for any language and any code
+    (completed December 27, 2026)
+
 Roadmap phases 1 to 13 and their repository-verifiable checks are complete.
 Unchecked Eclipse Sirius, Isaac Sim, and Visual Components
 runtime checks in completed phase plans are platform release gates, not

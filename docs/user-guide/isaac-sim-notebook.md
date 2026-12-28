@@ -3,8 +3,16 @@
 Run the generated Smart Warehouse scene in NVIDIA Isaac Sim on a GPU of Kaggle
 or Google Colab. You do not install Isaac Sim and you do not rent a machine.
 
+Studio can do all of it: generate the code and click **Run on Kaggle**. Studio
+starts the run, sends you a notification when it is complete, and plays the
+recording in 3D. See [Run Your Own Code](run-your-own-code.md). A configuration
+that you imported before 27 December 2026 does not have the notebook. Import it
+again, or add the notebook in **Run on Kaggle**.
+
+The steps on this page are for a run that you start yourself.
+
 The run has no screen. You get a recording of the robots, not a live picture.
-To watch the robots, use [NVIDIA Brev](end-to-end-omniverse.md).
+To watch the robots while they move, use [NVIDIA Brev](end-to-end-omniverse.md).
 
 ## Which service
 
@@ -38,7 +46,7 @@ The services can change their limits. Look at your account before you start.
 3. Select **File > Upload input > Upload dataset**. Give it the ZIP file, type a
    title, keep **Private**, and click **Create**.
 4. In **Settings > Accelerator**, make sure that **GPU T4 x2** is selected.
-5. In the first cell, set `ACCEPT_NVIDIA_LICENSE` to `True` if you accept the
+5. In the first code cell, set `ACCEPT_NVIDIA_LICENSE` to `True` if you accept the
    license. Set `SIMULATED_SECONDS` and `MODES`.
 6. Click **Save Version**, keep **Save & Run All (Commit)**, and click **Save**.
    Kaggle runs the notebook on its own machine, and you can close the page.
@@ -56,7 +64,7 @@ nothing runs.
 2. Select **Runtime > Change runtime type > T4 GPU**. Isaac Sim does not support
    the A100 and H100 GPUs, because they cannot draw.
 3. Do step 5 of the Kaggle steps.
-4. Select **Runtime > Run all**. The second cell asks for the ZIP file.
+4. Select **Runtime > Run all**. A cell asks for the ZIP file.
 5. Keep the page open. The browser downloads `results.zip` at the end.
 6. Select **Runtime > Disconnect and delete runtime**.
 
@@ -88,10 +96,11 @@ One run of all three modes used 27 minutes on Kaggle.
 | `sim.log` | The messages of the simulator |
 | `brain.log` | The messages of the robot brain |
 
-To see the results in Studio, make a report from `observations.jsonl` as in
-[Check a Run in Studio](end-to-end-omniverse.md#check-a-run-in-studio). Use the
-ZIP file that you gave to the notebook as the bundle. **Simulation Results**
-then shows the rules that the run broke, the behaviour steps, and
+`authored.jsonl` beside the folders has the positions in the scene before the run.
+
+To see the results in Studio, open **Simulation Results**, click **Import report
+or recording** and choose `observations.jsonl`. Studio plays the recording and
+shows the rules that the run broke, the behaviour steps, and
 [the estimate next to the simulation](end-to-end-omniverse.md#compare-a-run-with-the-estimate).
 
 ## Problems

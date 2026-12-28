@@ -6,6 +6,7 @@ import config from './config';
 import prisma from './config/database';
 import routes from './routes';
 import { errorHandler, notFoundHandler } from './middleware';
+import { cloudRunService } from './services';
 
 // Create Express app
 const app = express();
@@ -75,6 +76,7 @@ const startServer = async () => {
 
     // Start the server
     app.listen(config.port, () => {
+      cloudRunService.startPolling();
       console.log(`
 🚀 Server is running!
    

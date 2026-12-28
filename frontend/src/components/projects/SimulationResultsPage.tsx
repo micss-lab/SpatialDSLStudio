@@ -7,6 +7,8 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { reportSaveError, showError } from '../../services/common/error-notification.service';
 import { ArReplayDialog } from './ArReplayDialog';
+import { CloudRuns } from './CloudRuns';
+import { RunPlayer } from './RunPlayer';
 import { SimulationPrediction } from './SimulationPrediction';
 import { useProject } from '../../contexts/ProjectContext';
 import { Model } from '../../models/types';
@@ -15,7 +17,7 @@ import { metamodelService } from '../../services/metamodel';
 import { modelService } from '../../services/model';
 import viewpointService from '../../services/viewpoint.service';
 import {
-  matchingSimulationModels, parseSimulationReport, ReportElementRef, ReportPose, resolveSimulationElementId,
+  isRecordingFile, matchingSimulationModels, parseSimulationReport, recordedModels, ReportElementRef, ReportPose, resolveSimulationElementId,
   SimulationReport, simulationResultsService,
 } from '../../services/simulation-results.service';
 
@@ -60,7 +62,7 @@ function ReportFindings({ report, model, elementIds, projectId }: {
         <Stack direction={{ xs: 'column', sm: 'row' }} gap={1} alignItems={{ sm: 'center' }} justifyContent="space-between">
           <Box>
             <Typography variant="subtitle2">{trace.elementName}</Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{trace.className} · {trace.prim}</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{[trace.className, trace.prim].filter(Boolean).join(' · ')}</Typography>
           </Box>
           {view && elementId ? (
             <Button component={Link} size="small" variant="outlined"
@@ -101,7 +103,10 @@ function ReportFindings({ report, model, elementIds, projectId }: {
           </Stack>
         </Stack>
       </Paper>
-      {report.ruleFindings.length === 0 && report.deviations.length === 0 && (
+      {report.tracks && model && metamodel && (
+        <RunPlayer report={report} model={model} metamodel={metamodel} elementIds={elementIds} />
+      )}
+      {report.provenance.observation.samples > 0 && report.ruleFindings.length === 0 && report.deviations.length === 0 && (
         <Alert severity="success">This run recorded no changes in rule verdicts or unexpected placement.</Alert>
       )}
       {report.ruleFindings.length > 0 && (
@@ -211,7 +216,7 @@ export function SimulationResultsPage() {
   const [params, setParams] = useSearchParams();
   const [saved, setSaved] = useState<SavedReport[] | null>(null);
   const [loaded, setLoaded] = useState<{ id: string; report: SimulationReport } | null>(null);
-  const [pending, setPending] = useState<{ file: File; report: SimulationReport; models: Model[] } | null>(null);
+  const [pending, setPending] = useState<{ file: File; report?: SimulationReport; recording?: string; models: Model[] } | null>(null);
   const [modelId, setModelId] = useState('');
   const [uploading, setUploading] = useState(false);
   const [reading, setReading] = useState(false);
@@ -250,7 +255,15 @@ export function SimulationResultsPage() {
     setReading(true);
     setPending(null);
     try {
-      const report = parseSimulationReport(await file.text());
+      const content = await file.text();
+      if (isRecordingFile(file.name)) {
+        const models = recordedModels(content, modelService.getAllModels());
+        if (models.length === 0) throw new Error('No model of this project has the elements of this recording.');
+        setPending({ file, recording: content, models });
+        setModelId(models.length === 1 ? models[0].id : '');
+        return;
+      }
+      const report = parseSimulationReport(content);
       const models = matchingSimulationModels(report, modelService.getAllModels(), metamodelService.getAllMetamodels());
       if (models.length === 0) throw new Error('The report’s source model is unavailable in this project. Open its project and import the report there.');
       setPending({ file, report, models });
@@ -272,7 +285,9 @@ export function SimulationResultsPage() {
         return;
       }
       const metamodel = metamodelService.getMetamodelById(model.conformsTo || model.metamodelId);
-      const result = await simulationResultsService.store(project.id, pending.file, pending.report, model, metamodel);
+      const result = pending.report
+        ? await simulationResultsService.store(project.id, pending.file, pending.report, model, metamodel)
+        : await simulationResultsService.importRecording(project.id, model.id, pending.file.name.replace(/\.jsonl$/i, ''), pending.recording!);
       setSaved(previous => [result, ...(previous ?? [])]);
       setParams({ report: result.id });
       setPending(null);
@@ -291,9 +306,9 @@ export function SimulationResultsPage() {
           {can('model.update') && (
             <>
               <Button variant="outlined" disabled={reading || uploading || saved === null} onClick={() => fileInput.current?.click()}>
-                {reading ? 'Reading report…' : 'Import report'}
+                {reading ? 'Reading the file…' : 'Import report or recording'}
               </Button>
-              <input ref={fileInput} hidden type="file" accept=".json,application/json" aria-label="Choose a twin-loop report"
+              <input ref={fileInput} hidden type="file" accept=".json,.jsonl,application/json" aria-label="Choose a report or a recording"
                 onChange={event => {
                   const file = event.target.files?.[0];
                   event.target.value = '';
@@ -302,6 +317,7 @@ export function SimulationResultsPage() {
             </>
           )}
         </Stack>
+        <CloudRuns projectId={project.id} canStop={can('codegen.execute')} onFinished={() => setRefresh(value => value + 1)} />
         {pending && (
           <Paper variant="outlined" sx={{ p: 2 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} alignItems={{ sm: 'center' }}>
@@ -319,7 +335,7 @@ export function SimulationResultsPage() {
         )}
         {listError && <Alert severity="error" action={<Button onClick={() => { setListError(''); setRefresh(value => value + 1); }}>Retry</Button>}>{listError}</Alert>}
         {saved === null && !listError && <CircularProgress size={24} aria-label="Loading simulation reports" />}
-        {saved?.length === 0 && <Typography color="text.secondary">No simulation reports have been imported into this project.</Typography>}
+        {saved?.length === 0 && <Typography color="text.secondary">This project has no simulation reports. Generate code and run it on Kaggle, or import a report or a recording.</Typography>}
         {saved && saved.length > 0 && (
           <Stack direction={{ xs: 'column', sm: 'row' }} gap={2} alignItems={{ sm: 'center' }}>
             <TextField select size="small" label="Saved report" value={selection?.id || ''}

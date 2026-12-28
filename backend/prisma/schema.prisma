@@ -90,11 +90,14 @@ model User {
   testCases           TestCase[]
   storedFiles         StoredFile[]
   arShares            ArShare[]
+  cloudAccounts       CloudAccount[]
+  cloudRuns           CloudRun[]
+  notifications       Notification[]
   viewpoints          Viewpoint[]
 
   // Project ownership and membership. Resource userId fields remain as
   // creator attribution during the project-scope migration.
-  ownedProjects       StudioProject[]      @relation("ProjectOwner")
+  ownedProjects       StudioProject[]           @relation("ProjectOwner")
   projectMemberships  ProjectMembership[]
   projectCheckpoints  ProjectCheckpoint[]
   checkpointBranches  ProjectCheckpointBranch[]
@@ -141,6 +144,7 @@ model StudioProject {
   testCases           TestCase[]
   storedFiles         StoredFile[]
   arShares            ArShare[]
+  cloudRuns           CloudRun[]
   checkpoints         ProjectCheckpoint[]
   checkpointBranches  ProjectCheckpointBranch[]
   workspace           ProjectWorkspace?
@@ -221,19 +225,19 @@ model ProjectWorkspace {
 }
 
 model ProjectCheckpointBranch {
-  id               String @id @default(uuid())
+  id               String            @id @default(uuid())
   projectId        String
-  project          StudioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project          StudioProject     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   name             String
   baseCheckpointId String
   baseCheckpoint   ProjectCheckpoint @relation("CheckpointBranchBase", fields: [projectId, baseCheckpointId], references: [projectId, id], onDelete: Cascade)
   headCheckpointId String
   headCheckpoint   ProjectCheckpoint @relation("CheckpointBranchHead", fields: [projectId, headCheckpointId], references: [projectId, id], onDelete: Cascade)
-  revision         Int @default(1)
+  revision         Int               @default(1)
   createdById      String
-  createdBy        User @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdBy        User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   @@unique([projectId, name])
   @@index([projectId, baseCheckpointId])
@@ -705,6 +709,72 @@ model ArShare {
 
   @@index([expiresAt])
   @@map("ar_shares")
+}
+
+// An account of a user at a service that runs generated code, such as Kaggle.
+model CloudAccount {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider    String
+  username    String
+  // Encrypted with a key derived from JWT_SECRET.
+  tokenCipher String   @map("token_cipher")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, provider])
+  @@map("cloud_accounts")
+}
+
+enum CloudRunStatus {
+  PREPARING
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+// One run of generated code at a cloud service. The model and the metamodel
+// are the ones that the code was generated from, for the report at the end.
+model CloudRun {
+  id            String         @id @default(uuid())
+  projectId     String         @map("project_id")
+  project       StudioProject  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdById   String         @map("created_by_id")
+  createdBy     User           @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  provider      String
+  status        CloudRunStatus @default(PREPARING)
+  modelId       String         @map("model_id")
+  title         String
+  // Set while the run is active, then cleared.
+  input         Json?
+  remoteRef     String         @map("remote_ref")
+  url           String?
+  message       String?
+  reportFileIds String[]       @map("report_file_ids")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  finishedAt    DateTime?      @map("finished_at")
+
+  @@index([projectId, createdAt])
+  @@index([status])
+  @@map("cloud_runs")
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  severity  String    @default("info")
+  title     String
+  message   String
+  // A path in Studio to open, such as /projects/{id}/simulation-results.
+  link      String?
+  createdAt DateTime  @default(now()) @map("created_at")
+  readAt    DateTime? @map("read_at")
+
+  @@index([userId, readAt])
+  @@map("notifications")
 }
 
 enum FileType {

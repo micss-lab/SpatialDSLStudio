@@ -180,6 +180,13 @@ generation:
 - otherwise the first model of the target metamodel that a template names
 - otherwise the first model of the target metamodel
 
+## Run the generated code
+
+In **Generated Files**, click **Run on Kaggle**. Studio runs the files in your
+Kaggle account and plays the result in the 3D scene of the model. You can run
+code in any language, with one command or with your own notebook. See
+[Run Your Own Code](run-your-own-code.md).
+
 ## Template syntax and helpers
 
 Templates support Handlebars-style expressions and helpers.

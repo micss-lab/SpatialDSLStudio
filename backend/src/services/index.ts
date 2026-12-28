@@ -17,3 +17,5 @@ export { metamodelEvolutionService } from './lifecycle/metamodel-evolution.servi
 export { headlessPipelineService } from './pipeline/headless-pipeline.service';
 export { modelLibraryService } from './model-library.service';
 export { arShareService } from './ar-share.service';
+export { cloudRunService } from './cloud-run/cloud-run.service';
+export { notificationService } from './notification.service';

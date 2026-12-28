@@ -6,6 +6,7 @@ import { showError } from '../../services/common/error-notification.service';
 import { CodeGenerationTemplate, CodeGenerationResult, Metamodel, CodeGenerationProject, Model } from '../../models/types';
 import { TemplateGenerationError } from '../../services/codegeneration/codegen-model-generation.service';
 import { codeGenerationService } from '../../services/codegeneration';
+import { notebookTemplate } from '../../services/cloud-run/notebook-template';
 import { SceneAssetChoice } from '../../services/codegeneration/packaging/scene-assets';
 import { metamodelService } from '../../services/metamodel';
 import { modelService } from '../../services/model';
@@ -22,6 +23,7 @@ import { ExampleTemplatesTab } from './components/ExampleTemplatesTab';
 import { GeneratedFilesTab } from './components/GeneratedFilesTab';
 import { TemplateOutputOptions } from './components/TemplateOutputOptions';
 import { ViewOnPhoneDialog } from './components/ViewOnPhoneDialog';
+import { RunDialog } from './components/RunDialog';
 import { ConfigurationTemplatesTab } from './components/ConfigurationTemplatesTab';
 import { pickInputModel } from './utils/inputModel';
 import { parseProjectAssets, useProjectManagement } from './hooks/useProjectManagement';
@@ -53,7 +55,9 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
   const [selectedFileIndex, setSelectedFileIndex] = useState<number | null>(null);
   const [generating, setGenerating] = useState(false);
   const [phoneDialogOpen, setPhoneDialogOpen] = useState(false);
+  const [runDialogOpen, setRunDialogOpen] = useState(false);
   const [generatedModelName, setGeneratedModelName] = useState('');
+  const [generatedFrom, setGeneratedFrom] = useState({ modelId: '', configurationId: '', configurationName: '' });
   const phoneFiles = useMemo(() => {
     const scenes = generatedCode.filter(file => file.kind === 'packed' && /\.(glb|usdz)$/.test(file.filename));
     const first = scenes[0];
@@ -186,6 +190,9 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
       setGenerationWarnings(warnings);
       setGenerationAssets(assets);
       setGeneratedModelName(selectedModel.name);
+      setGeneratedFrom({
+        modelId: selectedModel.id, configurationId: selectedConfiguration.id, configurationName: selectedConfiguration.name,
+      });
       setSelectedFileIndex(results.length > 0 ? 0 : null);
       setActiveTab(TABS.generated);
     } catch (error) {
@@ -196,6 +203,18 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleAddNotebook = (filename: string, content: string) => {
+    const template = notebookTemplate(filename, content);
+    const { configurationId } = generatedFrom;
+    if (!codeGenerationService.addTemplateToProject(
+      configurationId, template.name, template.language, template.templateContent, template.outputPattern
+    )) throw new Error('The configuration of these files is not in this project any more.');
+    const updated = codeGenerationService.getAllProjects();
+    projectManagement.setExampleProjects(updated.filter(project => project.isExample));
+    projectManagement.setProjects(updated.filter(project => !project.isExample));
+    setGeneratedCode(files => [...files, { filename: template.outputPattern, content }]);
   };
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
@@ -343,6 +362,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
             onSelectFile={setSelectedFileIndex}
             onDownloadFile={downloadGeneratedFile}
             onDownloadAll={downloadAllFilesAsZip}
+            onRun={canGenerate ? () => setRunDialogOpen(true) : undefined}
             onViewOnPhone={canGenerate && phoneFiles.length > 0 ? () => setPhoneDialogOpen(true) : undefined}
           />
         </TabPanel>
@@ -581,6 +601,11 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {runDialogOpen && (
+        <RunDialog projectId={studioProject.id} modelId={generatedFrom.modelId} title={`${generatedFrom.configurationName}, ${generatedModelName}`}
+          files={generatedCode} canAddNotebook={canCreate} onAddNotebook={handleAddNotebook} onClose={() => setRunDialogOpen(false)} />
+      )}
 
       {phoneDialogOpen && (
         <ViewOnPhoneDialog projectId={studioProject.id} title={generatedModelName} files={phoneFiles}

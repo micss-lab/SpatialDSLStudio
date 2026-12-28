@@ -17,6 +17,8 @@ import interoperabilityRoutes from './interoperability.routes';
 import projectRoutes from './project.routes';
 import modelLibraryRoutes from './model-library.routes';
 import arShareRoutes from './ar-share.routes';
+import { cloudAccountRouter } from './cloud-run.routes';
+import notificationRoutes from './notification.routes';
 
 const router = Router();
 
@@ -50,6 +52,8 @@ router.use('/admin', authenticate, adminRoutes);
 router.use('/role-requests', authenticate, roleRequestRoutes);
 router.use('/interoperability', authenticate, interoperabilityRoutes);
 router.use('/model-library', authenticate, modelLibraryRoutes);
+router.use('/cloud-accounts', authenticate, cloudAccountRouter);
+router.use('/notifications', authenticate, notificationRoutes);
 router.use('/projects', projectRoutes);
 
 export default router;

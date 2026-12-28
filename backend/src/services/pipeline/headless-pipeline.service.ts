@@ -104,7 +104,7 @@ export class HeadlessPipelineService {
     });
   }
 
-  private async loadModelContext(projectId: string, modelId: string): Promise<{
+  async loadModelContext(projectId: string, modelId: string): Promise<{
     model: Model;
     metamodel: Metamodel;
   }> {

@@ -56,7 +56,7 @@ beforeEach(() => {
 });
 
 describe('Template previews of the Smart Warehouse Omniverse USD configuration', () => {
-  it('shows each of the six files exactly as Generate Code writes them', async () => {
+  it('shows each file exactly as Generate Code writes them', async () => {
     const previews = project.templates.map(template => (
       codegenModelGenerationService.previewTemplate(smartWarehouseModel.id, template, project.assets)
     ));
@@ -64,9 +64,9 @@ describe('Template previews of the Smart Warehouse Omniverse USD configuration',
       smartWarehouseModel.id, project.id, readLibrary, async () => undefined
     );
 
-    expect(previews.map(preview => preview.error)).toEqual(Array(6).fill(undefined));
+    expect(previews.map(preview => preview.error)).toEqual(previews.map(() => undefined));
     expect(previews.map(preview => [preview.filename, preview.content])).toEqual(
-      files.slice(0, 6).map(file => [file.filename, file.content])
+      files.slice(0, previews.length).map(file => [file.filename, file.content])
     );
     expect(previews.map(preview => preview.filename)).toEqual([
       'generate_warehouse_usd.py',
@@ -75,6 +75,7 @@ describe('Template previews of the Smart Warehouse Omniverse USD configuration',
       'warehouse_assets.usda',
       'warehouse_physics.usda',
       'warehouse_simulation.usda',
+      'isaac_sim_without_screen.ipynb',
     ]);
   });
 

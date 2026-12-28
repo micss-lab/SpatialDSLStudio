@@ -16,12 +16,9 @@ import { useViewValidation } from './shared/hooks/useViewValidation';
 import { modelInheritanceUtilsService, modelService } from '../../services/model';
 import Node3D, { Element3D, elementPosition3D } from './Node3D';
 import { useElementSelection } from './shared/hooks';
-import { StatusOverlay3D, GridControls } from './3d/components';
+import { StatusOverlay3D, GridControls, WebGLErrorBoundary } from './3d/components';
 import { useProject } from '../../contexts/ProjectContext';
-import { domainToRenderPosition, isPlaced, placementLookup, renderToDomainPosition, sizeFromNotation } from '../../services/spatial';
-
-// A 2D element has no height. It is drawn as a thin plate at z = 0 so that it can be seen and picked.
-const FLAT_RENDER_DEPTH_MM = 20;
+import { domainToRenderPosition, FLAT_RENDER_DEPTH_MM, isPlaced, placementLookup, renderToDomainPosition, sizeFromNotation } from '../../services/spatial';
 
 interface Diagram3DEditorProps {
   diagramId: string;
@@ -331,34 +328,6 @@ const useElementMovement = (diagramId: string, element: Element3D | null, onTran
     setCanvasRef
   };
 };
-
-// Error boundary for WebGL errors
-class WebGLErrorBoundary extends React.Component<
-  { children: React.ReactNode, onError: (error: Error) => void },
-  { hasError: boolean }
-> {
-  constructor(props: { children: React.ReactNode, onError: (error: Error) => void }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  static getDerivedStateFromError(_: Error) {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error: Error) {
-    console.error("WebGL Error:", error);
-    this.props.onError(error);
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return null;
-    }
-
-    return this.props.children;
-  }
-}
 
 // Main 3D diagram editor
 const Diagram3DEditor: React.FC<Diagram3DEditorProps> = ({ diagramId, focusElementId, canApplyQuickFix = false }) => {
