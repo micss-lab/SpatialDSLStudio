@@ -356,11 +356,13 @@ describe('Smart Warehouse example rules', () => {
     second.placement!.rotationZ = 90;
 
     const issues = evaluateSpatialRules(metamodel, moved);
-    expect(issues).toHaveLength(1);
+    // The second conveyor also closes the floor beside the first one, so no robot can drive there.
+    expect(issues).toHaveLength(2);
     expect(issues[0]).toMatchObject({
       severity: 'error',
       elementId: first.id,
       relatedElementIds: [second.id],
     });
+    expect(issues[1]).toMatchObject({ elementId: first.id, message: expect.stringContaining('No robot can reach Conveyor.') });
   });
 });

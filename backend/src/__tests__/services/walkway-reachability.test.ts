@@ -109,6 +109,24 @@ it('groups trips to and from an unreachable charger in one issue with model link
   expect(issues[0].message).toContain('No route from Charger to Pickup.');
 });
 
+it('agrees with the brain that the size of the robots decides if they can pass a gap', () => {
+  const layout: TestLayout = {
+    robots: [{ name: 'Robot A', x: -6.5, y: 0, length: 0.58, width: 0.34 }],
+    pickups: [{ name: 'Pickup', x: -5, y: 0, length: 0.5, width: 0.5 }],
+    dropoffs: [{ name: 'Output', x: 5, y: 0, length: 0.5, width: 0.5 }],
+    chargers: [],
+    obstacles: [],
+    walkways: [{ name: 'Main walkway', x: 0, y: 0, length: 16, width: 5 }],
+    noGoAreas: [{ name: 'Closed Area', x: 0, y: 0, length: 1, width: 1.5 }],
+  };
+  expect(brainVerdict(layout)).toBe('');
+  expect(evaluateSpatialRules(routeMetamodel, modelFor(layout))).toEqual([]);
+
+  Object.assign(layout.robots![0], { length: 2, width: 1.5 });
+  expect(brainVerdict(layout)).toMatch(/Pickup to Output/);
+  expect(evaluateSpatialRules(routeMetamodel, modelFor(layout)).map(issue => issue.message).join(' ')).toContain('No route from Pickup to Output.');
+});
+
 it('agrees with the brain that a station turned across a walkway blocks it', () => {
   const layout: TestLayout = {
     robots: [{ name: 'Robot A', x: -6.5, y: 0 }],
