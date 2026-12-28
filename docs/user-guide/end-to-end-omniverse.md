@@ -20,6 +20,9 @@ them over OPC UA.
   bills the GPU time, so check the current price before you start an instance.
 - A Chromium-based browser, for the Isaac Sim live stream.
 
+If you do not need to watch the robots, you can run the scene without a screen
+and free of charge. See [Isaac Sim on Kaggle or Google Colab](isaac-sim-notebook.md).
+
 ## Step 1: Load the Smart Warehouse Sample
 
 **Why:** the sample gives you a ready warehouse language (the metamodel) and a
