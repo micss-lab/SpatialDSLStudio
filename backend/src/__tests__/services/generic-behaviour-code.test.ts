@@ -9,6 +9,7 @@ const GENERIC = [
   'shared/behaviour',
   'shared/system-net',
   'shared/libraries/behaviour-v1.json',
+  'shared/model-data.ts',
   'frontend/src/services/behaviour-setup',
   'frontend/src/services/behaviour-report',
   'frontend/src/components/behaviours',
@@ -21,10 +22,12 @@ const GENERIC = [
 const STARTER_WORDS = [
   'warehouse', 'robot', 'conveyor', 'charger', 'charging', 'pickup', 'drop-?off', 'pallet', 'pathway', 'walkway', 'storage ?rack',
   'thermostat', 'smart ?(?:home|plug)', 'heating', 'motion ?(?:sensor|detected)',
+  'smart ?farm', 'farm(?:er|ing)?\\b', '\\bvalve', '\\bpump', 'soil', 'moisture', '\\bcrop', 'inspection ?job',
 ];
 
 /** Starter words that may stay, each with the reason. */
 const ACCEPTED: Array<{ text: RegExp; reason: string }> = [
+  { text: /for example a pump/g, reason: 'an example in the description of a class of the Behaviour library' },
   { text: /\brobotStart\b/g, reason: 'the field name in the layout file that the brain of the Smart Warehouse already reads' },
   { text: /'(?:Robot|RobotBehaviourAgent|RobotBehaviours)'/g, reason: 'names of the Java classes of the Visual Components templates, which a generated name must not repeat' },
 ];

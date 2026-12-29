@@ -32,6 +32,7 @@ import {
 import { utf8Decode } from '../../../../shared/packaging/bytes';
 import { behaviourElements, behaviourLanguage, ownerBehaviours } from '../../../../shared/behaviour/behaviour-net';
 import { behaviourCode } from '../../../../shared/behaviour/behaviour-code';
+import { modelData } from '../../../../shared/model-data';
 import { SystemNetResult, systemNetOf } from '../../../../shared/system-net/system-net';
 import { PlacementReadTracker } from '../../../../shared/packaging/placement-reads';
 import { usdNameWarnings } from '../../../../shared/packaging/usd-names';
@@ -256,6 +257,7 @@ export class CodeGenerationEngine {
       elementsByClassName: byClassName,
       placedElementsByClassName: placedByClassName,
       assetManifest: plan.manifest,
+      modelElements: modelData(model.elements, metamodel),
       behaviourNets: behaviours.nets,
       behaviourCode: behaviourCode(behaviours.nets, behaviourInputs, language, metamodel),
       countByClassId,

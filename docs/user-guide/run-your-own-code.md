@@ -197,6 +197,10 @@ JSON object. The first line names the format and your program:
 {"schema": "spatialdsl.observations/1", "source": "my program"}
 ```
 
+If your program moves elements, also give `controlledElementIds`, a list of their
+IDs. Studio then expects that they move, and does not report it as a placement
+finding.
+
 Then write one line for each fact, in the order of time. Use the IDs of the
 model: templates have them as `{{id}}`.
 

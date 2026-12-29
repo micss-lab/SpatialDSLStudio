@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Stage, Layer, Rect, Text, Group, Line, Circle, Ellipse, Image, Label, Tag, Arrow } from 'react-konva';
+import { Stage, Layer, Rect, Text, Group, Line, Circle, Ellipse, Image, Label, Tag } from 'react-konva';
 import { 
   Box, 
   Typography, 
@@ -39,6 +39,7 @@ import {
   getElementCenter,
   getFillColor,
   getNearestAttachmentOnBoundary,
+  getArrowhead,
   getPolylineMidpoint,
   getSelfReferencePath,
   getShapeBoundaryPoint,
@@ -1589,6 +1590,7 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
     };
     const labelText = formatLabel(appearance.labelFormat, element.style?.name, element.referenceAttributes);
     const labelPoint = getPolylineMidpoint(points);
+    const arrowhead = getArrowhead(points[points.length - 2], points[points.length - 1], appearance.arrowHead);
     
     return (
       <Group
@@ -1603,20 +1605,15 @@ const DiagramEditor: React.FC<DiagramEditorProps> = ({ diagramId, canApplyQuickF
           dash={appearance.lineDash}
         />
         
-        {/* Arrow head at the target end */}
-        <Arrow
-          points={[
-            points[points.length - 2].x,
-            points[points.length - 2].y,
-            points[points.length - 1].x,
-            points[points.length - 1].y
-          ]}
-          pointerLength={10}
-          pointerWidth={10}
-          fill={lineColor}
-          stroke={lineColor}
-          strokeWidth={lineWidth}
-        />
+        {arrowhead && (
+          <Line
+            points={arrowhead.points.flatMap(point => [point.x, point.y])}
+            closed={arrowhead.closed}
+            fill={arrowhead.closed ? lineColor : undefined}
+            stroke={lineColor}
+            strokeWidth={lineWidth}
+          />
+        )}
 
         {validationSeverity && (
           <Group name={`validation-marker-${element.id}`} listening={false}>

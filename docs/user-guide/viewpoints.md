@@ -278,7 +278,9 @@ The UML Activity example includes a `UML Activity` viewpoint with an executable 
 
 The Smart Home example includes a `Home Layout` viewpoint with a `Floor Plan` diagram (rooms, devices, and dashed links to the hub; **Positions** is **Floor plan**), a `Device Placement 3D` diagram in which rooms are grounded floor slabs and devices have adjustable mounting heights, and an editable `Device Inventory` table. Its `State Machine` and `Petri Net` diagrams show the behaviours of the devices, in the views `Plug Logic` and `Heating Budget`. See [Behaviour Models](behaviour-models.md).
 
-New projects can start from any of these examples: the project dialog offers "Include Smart Warehouse starter", "Include Smart Home starter", and "Include UML Activity starter".
+The Smart Farm example includes a `Farm Plan` viewpoint with a `Farm Map` diagram (fields, paths, valves, and dashed links to the shared pump; **Positions** is **Floor plan**) and a `Farm 3D` diagram. Its `State Machine` and `Petri Net` diagrams show the behaviours of the valves and the robots, in the views `Garden Watering`, `Valves`, `Field Inspection` and `Shared Pump`.
+
+New projects can start from any of these examples: the project dialog offers "Include Smart Warehouse starter", "Include Smart Home starter", "Include Smart Farm starter", and "Include UML Activity starter".
 
 ## Compatibility
 

@@ -1,0 +1,849 @@
+{
+  "id": "fa100000-0000-4000-8000-000000000100",
+  "name": "Smart Farm",
+  "eClass": "e7d0d970-9abd-4218-9ef9-9789e7b8862c",
+  "description": "A farm with fields, soil sensors, valves, a pump and field robots on paths. The valves share the pump, and the free robots choose their inspection jobs. The behaviours come from the Behaviour library.",
+  "uri": "http://www.spatialdsl.studio/examples/smart-farm",
+  "prefix": "smartfarm",
+  "conformsTo": "8b8a9170-bd78-4e15-80dd-e018f295e8cc",
+  "classes": [
+    {
+      "id": "fa100000-0000-4000-8000-000000000101",
+      "name": "Farm",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "fa100000-0000-4000-8000-000000001001",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "required": true,
+          "many": false,
+          "defaultValue": ""
+        }
+      ],
+      "references": [
+        {
+          "id": "fa100000-0000-4000-8000-000000003001",
+          "name": "fields",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000102",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "isMultiValued": true
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000003002",
+          "name": "sensors",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000103",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "isMultiValued": true
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000003003",
+          "name": "valves",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000104",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "isMultiValued": true
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000003004",
+          "name": "pumps",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000105",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "isMultiValued": true
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000003005",
+          "name": "tanks",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000106",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "isMultiValued": true
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000003006",
+          "name": "robots",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000107",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "isMultiValued": true
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000003007",
+          "name": "paths",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000108",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "isMultiValued": true
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000003008",
+          "name": "stations",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000109",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "isMultiValued": true
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000003009",
+          "name": "jobs",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-00000000010a",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "isMultiValued": true
+        },
+        {
+          "id": "fa100000-0000-4000-8000-00000000300a",
+          "name": "stateMachines",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "b0000000-0000-4000-8000-000000000003",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "isMultiValued": true
+        },
+        {
+          "id": "fa100000-0000-4000-8000-00000000300b",
+          "name": "petriNets",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "b0000000-0000-4000-8000-000000000006",
+          "containment": true,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": "*"
+          },
+          "allowSelfReference": false,
+          "isMultiValued": true
+        }
+      ],
+      "position": {
+        "x": 560,
+        "y": 40
+      }
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000102",
+      "name": "Field",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "placement": "3d",
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "fa100000-0000-4000-8000-000000001003",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "required": true,
+          "many": false,
+          "defaultValue": ""
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000001002",
+          "name": "Crop",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "required": false,
+          "many": false,
+          "defaultValue": ""
+        }
+      ],
+      "references": [],
+      "position": {
+        "x": 40,
+        "y": 300
+      },
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "box",
+          "defaultSizeMm": {
+            "widthMm": 16000,
+            "heightMm": 12000,
+            "depthMm": 10
+          }
+        }
+      }
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000103",
+      "name": "SoilSensor",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "placement": "3d",
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "fa100000-0000-4000-8000-000000001004",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "required": true,
+          "many": false,
+          "defaultValue": ""
+        }
+      ],
+      "references": [
+        {
+          "id": "fa100000-0000-4000-8000-00000000300c",
+          "name": "field",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000102",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "isMultiValued": false
+        }
+      ],
+      "position": {
+        "x": 280,
+        "y": 300
+      },
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "cylinder",
+          "defaultSizeMm": {
+            "widthMm": 200,
+            "heightMm": 200,
+            "depthMm": 500
+          }
+        }
+      },
+      "description": "Measures how much water is in the soil of its field."
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000104",
+      "name": "Valve",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "placement": "3d",
+      "superTypes": [
+        "b0000000-0000-4000-8000-000000000001"
+      ],
+      "attributes": [
+        {
+          "id": "fa100000-0000-4000-8000-000000001007",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "required": true,
+          "many": false,
+          "defaultValue": ""
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000001005",
+          "name": "DryBelow",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "number",
+          "required": false,
+          "many": false,
+          "defaultValue": 25
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000001006",
+          "name": "WetFrom",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "number",
+          "required": false,
+          "many": false,
+          "defaultValue": 40
+        }
+      ],
+      "references": [
+        {
+          "id": "fa100000-0000-4000-8000-00000000300d",
+          "name": "field",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000102",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "isMultiValued": false
+        },
+        {
+          "id": "fa100000-0000-4000-8000-00000000300e",
+          "name": "sensor",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000103",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "isMultiValued": false
+        },
+        {
+          "id": "fa100000-0000-4000-8000-00000000300f",
+          "name": "pump",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000105",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "isMultiValued": false
+        }
+      ],
+      "position": {
+        "x": 520,
+        "y": 300
+      },
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "box",
+          "defaultSizeMm": {
+            "widthMm": 400,
+            "heightMm": 400,
+            "depthMm": 600
+          }
+        }
+      },
+      "description": "Waters its field. DryBelow and WetFrom are percentages of water in the soil. A valve without a pump gets its water from the tank by itself."
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000105",
+      "name": "Pump",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "placement": "3d",
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "fa100000-0000-4000-8000-000000001009",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "required": true,
+          "many": false,
+          "defaultValue": ""
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000001008",
+          "name": "LitresPerSecond",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "number",
+          "required": false,
+          "many": false,
+          "defaultValue": 4
+        }
+      ],
+      "references": [
+        {
+          "id": "fa100000-0000-4000-8000-000000003010",
+          "name": "tank",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000106",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "isMultiValued": false
+        }
+      ],
+      "position": {
+        "x": 760,
+        "y": 300
+      },
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "box",
+          "defaultSizeMm": {
+            "widthMm": 1200,
+            "heightMm": 800,
+            "depthMm": 1000
+          }
+        }
+      }
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000106",
+      "name": "WaterTank",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "placement": "3d",
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "fa100000-0000-4000-8000-00000000100b",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "required": true,
+          "many": false,
+          "defaultValue": ""
+        },
+        {
+          "id": "fa100000-0000-4000-8000-00000000100a",
+          "name": "CapacityLitres",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "number",
+          "required": false,
+          "many": false,
+          "defaultValue": 20000
+        }
+      ],
+      "references": [],
+      "position": {
+        "x": 1000,
+        "y": 300
+      },
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "cylinder",
+          "defaultSizeMm": {
+            "widthMm": 5000,
+            "heightMm": 5000,
+            "depthMm": 4000
+          }
+        }
+      }
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000107",
+      "name": "FieldRobot",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "placement": "3d",
+      "superTypes": [
+        "b0000000-0000-4000-8000-000000000001"
+      ],
+      "attributes": [
+        {
+          "id": "fa100000-0000-4000-8000-00000000100f",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "required": true,
+          "many": false,
+          "defaultValue": ""
+        },
+        {
+          "id": "fa100000-0000-4000-8000-00000000100c",
+          "name": "BatteryLevel",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "number",
+          "required": false,
+          "many": false,
+          "defaultValue": 100
+        },
+        {
+          "id": "fa100000-0000-4000-8000-00000000100d",
+          "name": "LowBattery",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "number",
+          "required": false,
+          "many": false,
+          "defaultValue": 30
+        },
+        {
+          "id": "fa100000-0000-4000-8000-00000000100e",
+          "name": "MaxSpeed",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "number",
+          "required": false,
+          "many": false,
+          "defaultValue": 1000
+        }
+      ],
+      "references": [
+        {
+          "id": "fa100000-0000-4000-8000-000000003011",
+          "name": "station",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000109",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "isMultiValued": false
+        }
+      ],
+      "position": {
+        "x": 40,
+        "y": 560
+      },
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "box",
+          "defaultSizeMm": {
+            "widthMm": 1200,
+            "heightMm": 800,
+            "depthMm": 900
+          }
+        }
+      },
+      "description": "Drives over the paths and takes photos of the crop. MaxSpeed is in mm per second, and the battery values are percentages."
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000108",
+      "name": "Path",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "placement": "3d",
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "fa100000-0000-4000-8000-000000001010",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "required": true,
+          "many": false,
+          "defaultValue": ""
+        }
+      ],
+      "references": [],
+      "position": {
+        "x": 280,
+        "y": 560
+      },
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "box",
+          "defaultSizeMm": {
+            "widthMm": 3000,
+            "heightMm": 20000,
+            "depthMm": 20
+          }
+        }
+      },
+      "description": "A strip that the robots drive on. A path can go through a field."
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000109",
+      "name": "ChargingStation",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "placement": "3d",
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "fa100000-0000-4000-8000-000000001011",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "required": true,
+          "many": false,
+          "defaultValue": ""
+        }
+      ],
+      "references": [],
+      "position": {
+        "x": 520,
+        "y": 560
+      },
+      "concreteSyntax": {
+        "three_d": {
+          "fallbackShape": "box",
+          "defaultSizeMm": {
+            "widthMm": 1400,
+            "heightMm": 1400,
+            "depthMm": 120
+          }
+        }
+      }
+    },
+    {
+      "id": "fa100000-0000-4000-8000-00000000010a",
+      "name": "InspectionJob",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [],
+      "attributes": [
+        {
+          "id": "fa100000-0000-4000-8000-000000001012",
+          "name": "name",
+          "eClass": "3fb0f71e-0335-4f2f-9973-2fc29f9e9570",
+          "type": "string",
+          "required": true,
+          "many": false,
+          "defaultValue": ""
+        }
+      ],
+      "references": [
+        {
+          "id": "fa100000-0000-4000-8000-000000003012",
+          "name": "field",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000102",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "isMultiValued": false
+        },
+        {
+          "id": "fa100000-0000-4000-8000-000000003013",
+          "name": "robot",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000107",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "isMultiValued": false
+        }
+      ],
+      "position": {
+        "x": 760,
+        "y": 560
+      },
+      "description": "Look at the crop of a field. Leave the robot empty, so that each free robot can do the job."
+    },
+    {
+      "id": "fa100000-0000-4000-8000-00000000010b",
+      "name": "PumpPlace",
+      "eClass": "53878be3-9d42-44c7-96cd-fec1b366e70b",
+      "abstract": false,
+      "superTypes": [
+        "b0000000-0000-4000-8000-000000000007"
+      ],
+      "attributes": [],
+      "references": [
+        {
+          "id": "fa100000-0000-4000-8000-000000003014",
+          "name": "pump",
+          "eClass": "f18712c7-fb6e-411b-89e6-050e8dfb653c",
+          "target": "fa100000-0000-4000-8000-000000000105",
+          "containment": false,
+          "cardinality": {
+            "lowerBound": 0,
+            "upperBound": 1
+          },
+          "allowSelfReference": false,
+          "isMultiValued": false
+        }
+      ],
+      "position": {
+        "x": 1000,
+        "y": 560
+      },
+      "concreteSyntax": {
+        "two_d": {
+          "shape": "circle",
+          "fillColor": "#ffffff",
+          "strokeColor": "#2e7d32",
+          "strokeWidth": 2,
+          "labelPosition": "below",
+          "labelFormat": "{name} ({InitialTokens})",
+          "defaultSize": {
+            "width": 60,
+            "height": 60
+          }
+        },
+        "three_d": {
+          "fallbackShape": "none"
+        }
+      },
+      "description": "A place of a Petri net whose tokens stand for a pump."
+    }
+  ],
+  "constraints": [],
+  "spatialRules": [
+    {
+      "id": "fa100000-0000-4000-8000-000000000301",
+      "name": "Fields do not overlap",
+      "kind": "noOverlap",
+      "sourceClassId": "fa100000-0000-4000-8000-000000000102",
+      "targetClassId": "fa100000-0000-4000-8000-000000000102",
+      "mode": "plan",
+      "severity": "error"
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000302",
+      "name": "Soil sensor in a field",
+      "kind": "within",
+      "sourceClassId": "fa100000-0000-4000-8000-000000000103",
+      "targetClassId": "fa100000-0000-4000-8000-000000000102",
+      "distanceMm": 300,
+      "mode": "plan",
+      "severity": "error"
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000303",
+      "name": "Soil sensor away from the paths",
+      "kind": "minClearance",
+      "sourceClassId": "fa100000-0000-4000-8000-000000000103",
+      "targetClassId": "fa100000-0000-4000-8000-000000000108",
+      "distanceMm": 500,
+      "mode": "plan",
+      "severity": "error",
+      "message": "{source} is less than {distance} mm from {target}, so a robot can hit it."
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000304",
+      "name": "Valve next to a field",
+      "kind": "adjacentTo",
+      "sourceClassId": "fa100000-0000-4000-8000-000000000104",
+      "targetClassId": "fa100000-0000-4000-8000-000000000102",
+      "distanceMm": 500,
+      "mode": "plan",
+      "severity": "error"
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000305",
+      "name": "Robots reach each field and station",
+      "kind": "walkwayReachability",
+      "sourceClassId": "fa100000-0000-4000-8000-000000000107",
+      "targetClassId": "fa100000-0000-4000-8000-000000000102",
+      "severity": "error",
+      "walkwayClasses": {
+        "walkways": [
+          "fa100000-0000-4000-8000-000000000108"
+        ],
+        "dropoffs": [],
+        "chargers": [
+          "fa100000-0000-4000-8000-000000000109"
+        ],
+        "obstacles": [
+          "fa100000-0000-4000-8000-000000000105",
+          "fa100000-0000-4000-8000-000000000106",
+          "fa100000-0000-4000-8000-000000000104"
+        ],
+        "noGoAreas": []
+      }
+    }
+  ],
+  "enums": [
+    {
+      "id": "fa100000-0000-4000-8000-000000000401",
+      "name": "FarmGuards",
+      "eClass": "EEnum",
+      "description": "The guard words of the farm. TooDry and WetEnough: the soil of the field is below DryBelow, or has reached WetFrom. Arrived: the robot is at its goal. BatteryLow and BatteryFull: the battery of the robot. An empty guard is always true.",
+      "literals": [
+        {
+          "name": "TooDry",
+          "value": 0
+        },
+        {
+          "name": "WetEnough",
+          "value": 1
+        },
+        {
+          "name": "Arrived",
+          "value": 2
+        },
+        {
+          "name": "BatteryLow",
+          "value": 3
+        },
+        {
+          "name": "BatteryFull",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "fa100000-0000-4000-8000-000000000402",
+      "name": "FarmActions",
+      "eClass": "EEnum",
+      "description": "The action words of the farm. OpenValve and CloseValve: the valve starts or stops the water. GoToField: the robot goes to the field of its job. Inspect: it takes photos of the crop, and its job is done. GoToStation and Charge: it goes to its charging station and charges.",
+      "literals": [
+        {
+          "name": "OpenValve",
+          "value": 0
+        },
+        {
+          "name": "CloseValve",
+          "value": 1
+        },
+        {
+          "name": "GoToField",
+          "value": 2
+        },
+        {
+          "name": "Inspect",
+          "value": 3
+        },
+        {
+          "name": "GoToStation",
+          "value": 4
+        },
+        {
+          "name": "Charge",
+          "value": 5
+        }
+      ]
+    }
+  ],
+  "imports": [
+    {
+      "library": "spatialdsl.behaviour",
+      "version": 1,
+      "settings": {
+        "guardWords": "fa100000-0000-4000-8000-000000000401",
+        "actionWords": "fa100000-0000-4000-8000-000000000402",
+        "rules": "{\"variables\":[{\"name\":\"moisture\",\"default\":30,\"source\":\"sensor\"},{\"name\":\"dryBelow\",\"attribute\":\"DryBelow\",\"default\":25},{\"name\":\"wetFrom\",\"attribute\":\"WetFrom\",\"default\":40},{\"name\":\"battery\",\"attribute\":\"BatteryLevel\",\"default\":100,\"source\":\"estimate\"},{\"name\":\"lowBattery\",\"attribute\":\"LowBattery\",\"default\":30},{\"name\":\"speed\",\"attribute\":\"MaxSpeed\",\"default\":1000}],\"guards\":{\"TooDry\":{\"condition\":\"moisture < dryBelow\",\"expected\":\"900\"},\"WetEnough\":{\"condition\":\"moisture >= wetFrom\",\"expected\":\"200\"},\"Arrived\":{\"condition\":\"arrived\"},\"BatteryLow\":{\"condition\":\"battery <= lowBattery\"},\"BatteryFull\":{\"condition\":\"battery >= 95\"}},\"actions\":{\"OpenValve\":{},\"CloseValve\":{},\"GoToField\":{\"goTo\":{\"link\":\"field\",\"classes\":[\"Field\"]}},\"Inspect\":{\"seconds\":\"60\"},\"GoToStation\":{\"goTo\":{\"link\":\"station\",\"classes\":[\"ChargingStation\"]}},\"Charge\":{\"set\":{\"battery\":\"max(battery, 95)\"},\"seconds\":\"max(0, 95 - battery) * 4\"}},\"movement\":{\"areas\":[{\"class\":\"Path\",\"capacity\":\"footprint\"}],\"sites\":[{\"class\":\"Field\",\"capacity\":\"footprint\"},{\"class\":\"ChargingStation\",\"capacity\":\"footprint\"}],\"start\":\"GoToField\",\"speed\":\"speed\",\"onMove\":{\"battery\":\"max(0, battery - metres * 0.3)\"}},\"jobs\":{\"class\":\"InspectionJob\",\"owner\":\"robot\",\"done\":\"Inspect\",\"policy\":\"fifo\"}}"
+      }
+    }
+  ]
+}

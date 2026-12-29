@@ -323,6 +323,7 @@ export interface StuckSituation {
 }
 
 export interface SystemCheck {
+  /** The situations of the whole system, or those that the check looked at when it is not complete. */
   situations: number;
   /** False when the check stopped at the limit. A stuck owner that it found is still stuck in the net. */
   complete: boolean;
@@ -344,7 +345,7 @@ export interface SystemCheck {
 }
 
 export interface CheckOptions {
-  /** The most situations to look at. */
+  /** The most situations to look at, for each part of the net that shares nothing with the other parts. */
   limit?: number;
   /**
    * False: an owner does not count on an outside event or a measured value to
@@ -365,12 +366,57 @@ interface CheckedOption extends Option {
   target?: number;
 }
 
+/** The parts of a net that have no place in common. Owners of different parts never wait for each other. */
+function independentParts(net: SystemNet): SystemNet[] {
+  const partOf = new Map(net.places.map((place, part) => [place.id, part]));
+  const placesOf = ({ from, to, takes, gives, choose }: SystemTransition): string[] => (
+    [from, to, ...[...takes, ...gives].map(arc => arc.place), ...(choose ? [choose.place] : [])]
+  );
+  net.transitions.forEach(transition => {
+    const joined = new Set(placesOf(transition).map(place => partOf.get(place)!));
+    const [first] = Array.from(joined);
+    partOf.forEach((part, place) => { if (joined.has(part)) partOf.set(place, first); });
+  });
+  return Array.from(new Set(partOf.values())).map(part => ({
+    ...net,
+    places: net.places.filter(place => partOf.get(place.id) === part),
+    transitions: net.transitions.filter(({ from }) => partOf.get(from) === part),
+  }));
+}
+
 /**
- * Follows every order of firings, without time. Measured fields leave the
- * tokens, so a battery level does not make the number of situations grow, and
- * a guard part that reads one can be true.
+ * Follows every order of firings, without time. It looks at each independent
+ * part alone and then combines the results, so parts that do not influence
+ * each other do not multiply the situations to look at.
  */
 export function checkSystemNet(net: SystemNet, options: CheckOptions = {}): SystemCheck {
+  const parts = independentParts(net).map(part => checkPart(part, options));
+  const product = (of: (part: PartCheck) => number): number => parts.reduce((total, part) => total * of(part), 1);
+  const complete = parts.every(part => part.complete);
+  const neverFired = new Set(parts.flatMap(part => part.neverFired));
+  const stuck = parts.filter(part => part.firstStuck).sort((a, b) => a.firstStuck!.path.length - b.firstStuck!.path.length);
+  return {
+    situations: complete ? product(part => part.situations) : parts.reduce((total, part) => total + part.situations, 0),
+    complete,
+    deadlocks: product(part => part.deadlocks + part.finished) - product(part => part.finished),
+    stuckSituations: product(part => part.situations) - product(part => part.situations - part.stuckSituations),
+    ...(stuck.length > 0 && { firstStuck: stuck[0].firstStuck }),
+    assumed: Array.from(new Set(parts.flatMap(part => part.assumed))),
+    mostOwners: Object.assign({}, ...parts.map(part => part.mostOwners)),
+    neverFired: complete ? net.transitions.map(transition => transition.id).filter(id => neverFired.has(id)) : [],
+  };
+}
+
+interface PartCheck extends SystemCheck {
+  /** Situations in which no owner can move and none of them is stuck. */
+  finished: number;
+}
+
+/**
+ * Measured fields leave the tokens, so a battery level does not make the
+ * number of situations grow, and a guard part that reads one can be true.
+ */
+function checkPart(net: SystemNet, options: CheckOptions): PartCheck {
   const limit = options.limit ?? SITUATION_LIMIT;
   const trustOutside = options.trustOutside ?? true;
   const unknown = dependentFields(net.transitions.map(transition => transition.set), net.measured || []);
@@ -415,6 +461,7 @@ export function checkSystemNet(net: SystemNet, options: CheckOptions = {}): Syst
   const open = new Set<number>();
   let complete = true;
   let deadlocks = 0;
+  let finished = 0;
   const mostOwners: Record<string, number> = {};
   const fired = new Set<string>();
   const othersIn = (marking: number[], owner: number, place: string): number => {
@@ -463,7 +510,9 @@ export function checkSystemNet(net: SystemNet, options: CheckOptions = {}): Syst
         }
       }
     }
-    if (moves === 0 && start.some((_, owner) => !stepper.isFinished(states[marking[owner]]))) deadlocks += 1;
+    if (moves > 0) continue;
+    if (start.every((_, owner) => stepper.isFinished(states[marking[owner]]))) finished += 1;
+    else deadlocks += 1;
   }
 
   // The edges into each situation, as ranges in one list.
@@ -504,8 +553,8 @@ export function checkSystemNet(net: SystemNet, options: CheckOptions = {}): Syst
     stuckSituations += 1;
     if (nearest < 0) nearest = situation;
   });
-  const result: SystemCheck = {
-    situations: markings.length, complete, deadlocks, stuckSituations, mostOwners, assumed: Array.from(unknown),
+  const result: PartCheck = {
+    situations: markings.length, complete, deadlocks, finished, stuckSituations, mostOwners, assumed: Array.from(unknown),
     neverFired: complete ? net.transitions.map(transition => transition.id).filter(id => !fired.has(id)) : [],
   };
   if (nearest < 0) return result;

@@ -9,9 +9,11 @@ import { BehaviourRules, rulesText } from '../../../../shared/behaviour/rules';
 import { OwnFile } from '../../../../shared/own-files';
 import { compileTemplate } from '../../../../shared/raw-blocks';
 import { getLibrary, withImports } from '../../../../shared/libraries';
+import { modelData } from '../../../../shared/model-data';
 import { systemNetOf } from '../../../../shared/system-net/system-net';
 import { simulateSystemNet } from '../../../../shared/system-net/timed-net';
 import { CodeGenerationTemplate, Metamodel, Model } from '../../../../shared/types';
+import { parseObservationLog } from '../../services/cloud-run/run-report';
 import { codeGenerationEngine } from '../../services/pipeline/code-generation.engine';
 
 // Example files are read at run time: the backend image has no frontend/ folder.
@@ -67,7 +69,7 @@ const oddRules: BehaviourRules = {
 const oddLanguage = (rules: BehaviourRules | string = oddRules): Metamodel => withImports({
   id: 'odd', name: 'Odd "language" \\', eClass: 'EPackage', uri: 'odd', prefix: 'odd',
   classes: [
-    { id: 'thing', name: '1st thing', superTypes: [libraryClass('BehaviourOwner')], attributes: [{ id: 'a1', name: 'Start level', type: 'number' }], references: [reference('part', 'part')] },
+    { id: 'thing', name: '1st thing', placement: '3d', superTypes: [libraryClass('BehaviourOwner')], attributes: [{ id: 'a1', name: 'Start level', type: 'number' }], references: [reference('part', 'part')] },
     { id: 'part', name: 'lambda', superTypes: [], attributes: [{ id: 'a2', name: 'size', type: 'number' }, { id: 'a3', name: 'hold', type: 'number' }], references: [] },
     { id: 'tool-place', name: 'ToolPlace', superTypes: [libraryClass('Place')], attributes: [], references: [reference('tool', 'part')] },
     { id: 'step', name: 'Step', superTypes: [libraryClass('NetTransition')], attributes: [], references: [{ ...reference('part', 'part'), id: 'r-step-part' }] },
@@ -142,7 +144,7 @@ describe('behaviour controller project', () => {
   it('has no words of an example language, and uses only helpers that both engines have', () => {
     // `robotStart` is the name of a field that user templates already read.
     const text = JSON.stringify(project).replace(/robotStart/g, '');
-    expect(text).not.toMatch(/warehouse|robot|charger|pickup|thermostat|heating|lamp/i);
+    expect(text).not.toMatch(/warehouse|robot|charger|pickup|thermostat|heating|lamp|farm|valve|pump|soil|crop/i);
     expect(Array.from(text.matchAll(/\{\{#?(?:if \()?(\w+) [^}]/g), match => match[1]).filter((name, index, all) => all.indexOf(name) === index).sort())
       .toEqual(['each', 'else', 'eq', 'if', 'json']);
   });
@@ -154,7 +156,9 @@ describe('behaviour controller project', () => {
       const handlebars = Handlebars.create();
       handlebars.registerHelper('json', value => JSON.stringify(value === undefined ? null : value));
       handlebars.registerHelper('eq', (a, b) => a === b);
-      const context = { model, behaviourCode: behaviourCode(ownerBehaviours(elements).nets, elements, language, metamodel) };
+      const context = {
+        model, modelElements: modelData(model.elements, metamodel), behaviourCode: behaviourCode(ownerBehaviours(elements).nets, elements, language, metamodel),
+      };
       const expected = templates.map(template => compileTemplate(handlebars, template.templateContent)(context));
       const net = { ...templates[0], outputPattern: 'net.json', templateContent: '{{json systemNet}}' };
 
@@ -282,6 +286,68 @@ print(json.dumps([before, seen]))
     expect(seen[seen.length - 1]).toBe('stop');
   }, 30000);
 
+  withPython('heats one room at a time in the pretend home of the Smart Home starter', async () => {
+    const [model, metamodel] = starter('smart-home');
+    const folder = await generate(model, metamodel, readJson('smart-home-brain-project.json').files);
+    const run = python(folder, ['main.py', '--simulate', '3600', '--devices', '--json']);
+    const name = (id: string) => model.elements.find(element => element.id === id)!.style.name;
+    const seen: Array<[number, string, string]> = run.stdout.trim().split('\n').map(line => JSON.parse(line)).map(({ t, owner, transition }) => [t, name(owner), name(transition)]);
+
+    const heating = seen.filter(([, owner]) => owner.startsWith('TH-'));
+    expect(heating.length).toBeGreaterThan(10);
+    heating.forEach(([, owner, step], index) => {
+      expect(step).toBe(index % 2 === 0 ? 'Start heating' : 'Stop heating');
+      if (index % 2 === 1) expect(owner).toBe(heating[index - 1][1]);
+    });
+    expect(new Set(heating.map(([, owner]) => owner)).size).toBe(2);
+    // The person is in the hallway from 240 s to 255 s, and the plugs wait 120 s after that.
+    const plug = seen.filter(([, owner]) => owner === 'PLUG-KIT').slice(0, 2);
+    expect(plug.map(([, , step]) => step)).toEqual(['Motion seen', 'No motion']);
+    expect(plug[0][0]).toBeCloseTo(240, 0);
+    expect(plug[1][0]).toBeCloseTo(375, 0);
+    expect(run.stderr).toMatch(/Bedroom: 2\d\.\d degrees at the end, heated for \d+ s/);
+  });
+
+  withPython('runs the pretend farm of the Smart Farm starter: one valve at the pump, no robots that meet, and equal turns for the jobs', async () => {
+    const [model, metamodel] = starter('smart-farm');
+    const folder = await generate(model, metamodel, readJson('smart-farm-brain-project.json').files);
+    const run = python(folder, ['main.py', '--simulate', '3600', '--devices', '--json', '--record', 'run.jsonl']);
+    const name = (id: string) => model.elements.find(element => element.id === id)!.style.name as string;
+    const seen: Array<[number, string, string]> = run.stdout.trim().split('\n').map(line => JSON.parse(line)).map(({ t, owner, transition }) => [t, name(owner), name(transition)]);
+
+    const atPump = seen.filter(([, owner, step]) => owner !== 'Valve garden' && /watering$/.test(step));
+    expect(atPump.length).toBeGreaterThan(6);
+    atPump.forEach(([, owner, step], index) => {
+      expect(step).toBe(index % 2 === 0 ? 'Start watering' : 'Stop watering');
+      if (index % 2 === 1) expect(owner).toBe(atPump[index - 1][1]);
+    });
+    // The garden does not need the pump, so it waters while a valve at the pump is open.
+    expect(seen.filter(([, owner, step]) => owner === 'Valve garden' && step === 'Soil is dry').length).toBeGreaterThan(1);
+
+    const jobs = Array.from(run.stderr.matchAll(/takes the job: (.*)/g), match => match[1]);
+    const turns = Array.from(new Set(jobs)).map(job => jobs.filter(other => other === job).length);
+    expect(turns).toHaveLength(4);
+    expect(Math.max(...turns) - Math.min(...turns)).toBeLessThanOrEqual(1);
+    ['Robot 1', 'Robot 2'].forEach(robot => expect(seen.filter(([, owner, step]) => owner === robot && step === 'Charged').length).toBeGreaterThan(1));
+
+    const samples = parseObservationLog(fs.readFileSync(path.join(folder, 'run.jsonl'), 'utf8'), 'run.jsonl').samples.map(sample => Array.from(sample.poses.values()));
+    expect(samples.length).toBeGreaterThan(3500);
+    const paths = modelData(model.elements, metamodel).filter(element => element.class === 'Path');
+    let nearest = Infinity;
+    let offThePaths = 0;
+    let fastest = 0;
+    samples.forEach((robots, index) => {
+      nearest = Math.min(nearest, Math.hypot(robots[0].x - robots[1].x, robots[0].y - robots[1].y));
+      robots.forEach((robot, i) => {
+        if (!paths.some(({ position, size }) => [robot.x, robot.y].every((value, axis) => Math.abs(value - position![axis]) <= size![axis] / 2 - 0.4))) offThePaths += 1;
+        if (index > 0) fastest = Math.max(fastest, Math.hypot(robot.x - samples[index - 1][i].x, robot.y - samples[index - 1][i].y));
+      });
+    });
+    expect(nearest).toBeGreaterThan(1.5);
+    expect(offThePaths).toBe(0);
+    expect(fastest).toBeLessThan(1.15);
+  });
+
   withPython('runs the devices of the user with a simulated clock, in two languages', async () => {
     const devices = (methods: string): OwnFile[] => [
       { path: 'pretend.py', content: 'def temperature(now):\n    return 15 if now < 100 else 25\n' },
@@ -301,6 +367,32 @@ print(json.dumps([before, seen]))
     expect(thermostat.length).toBeGreaterThan(0);
     expect(Math.min(...thermostat.map(step => step.t))).toBe(100);
   }, 30000);
+
+  withPython('gives the code of the user the elements of the model, and records the positions that it reports', async () => {
+    const model = oddModel();
+    model.elements.find(({ id }) => id === 'maker')!.placement = { position: { x: 1500, y: -250, z: 0 } } as any;
+    const folder = await generate(model, oddLanguage(), [{ path: 'my_devices.py', content: `import json
+from device_hooks import DeviceHooks
+from model_elements import ELEMENTS, of_class
+
+
+class MyDevices(DeviceHooks):
+    def start(self):
+        print(json.dumps([[thing["id"], thing["attributes"].get("Start level"), ELEMENTS[thing["links"]["part"]]["attributes"]["size"], thing["position"]]
+                          for thing in of_class("BehaviourOwner")]))
+
+    def update(self):
+        if self.now in (0, 1):
+            self.record_positions({"maker": (self.now, 2, 0, 90)})
+` }]);
+
+    const { stdout } = python(folder, ['main.py', '--simulate', '2', '--devices', '--record', 'run.jsonl']);
+
+    expect(JSON.parse(stdout.split('\n')[0])).toEqual([['maker', 1, 1, [1.5, -0.25, 0]], ['user 1', null, 1, null], ['user 0', 3, 2.5, null]]);
+    const [header, ...lines] = fs.readFileSync(path.join(folder, 'run.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+    expect(header).toEqual({ schema: 'spatialdsl.observations/1', source: 'simulated', controlledElementIds: ['maker', 'user 0', 'user 1'] });
+    expect(lines.filter(line => !line.kind)).toEqual([0, 1].map(t => ({ t, elementId: 'maker', x: t, y: 2, z: 0, yaw: 90 })));
+  });
 
   describe('in real time', () => {
     const rules: BehaviourRules = {

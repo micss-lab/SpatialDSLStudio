@@ -34,10 +34,10 @@ const assignedWarehouse = () => {
 const element = (model: any, elementId: string) => model.elements.find((e: any) => e.id === elementId);
 
 /** Owners that each take resources one by one, in their own order, and then give them all back. */
-const takers = (orders: Record<string, string[]>): SystemNet => {
+const takers = (orders: Record<string, string[]>, poolId = 'pool'): SystemNet => {
   const net: SystemNet = { id: 'n', name: 'n', places: [], transitions: [], tables: {}, trace: [] };
   const units = [...new Set(Object.values(orders).flat())];
-  const pool = sharedResourcePool(net, 'pool', 'Pool', units.map(unit => ({ id: unit, sources: [unit], tokens: 1, capacity: 1 })));
+  const pool = sharedResourcePool(net, poolId, 'Pool', units.map(unit => ({ id: unit, sources: [unit], tokens: 1, capacity: 1 })));
   Object.entries(orders).forEach(([owner, order]) => {
     for (let i = 0; i <= order.length; i += 1) {
       net.places.push({ id: `${owner}${i}`, name: '', tokenType: ['owner'], capacity: null, tokens: i === 0 ? [{ owner }] : [] });
@@ -71,6 +71,21 @@ describe('system net analysis', () => {
     expect(check.deadlocks).toBe(0);
     expect(check.stuckSituations).toBe(2);
     expect(check.firstStuck!.waits.map(wait => wait.owner)).toEqual(['a', 'b']);
+  });
+
+  it('looks at parts that share nothing one by one, and gives the numbers of the whole net', () => {
+    const join = (a: SystemNet, b: SystemNet): SystemNet => ({ ...a, places: [...a.places, ...b.places], transitions: [...a.transitions, ...b.transitions] });
+    const blocked = { a: ['x', 'y'], b: ['y', 'x'] };
+    const more: Array<Record<string, string[]>> = [{ c: ['z'] }, { c: ['z', 'w'], d: ['w', 'z'] }];
+    more.forEach(others => {
+      // In one pool, the same owners are one part.
+      const { firstStuck, ...whole } = checkSystemNet(takers({ ...blocked, ...others }));
+      const { firstStuck: nearest, ...parts } = checkSystemNet(join(takers(blocked), takers(others, 'other pool')));
+      expect({ ...parts, mostOwners: { ...parts.mostOwners, pool: 0 } }).toEqual({ ...whole, mostOwners: { ...whole.mostOwners, pool: 0 } });
+      expect(nearest!.path).toEqual(firstStuck!.path);
+    });
+    const limited = join(takers(blocked), takers({ c: ['z', 'w'], d: ['w', 'z'] }, 'other pool'));
+    expect(checkSystemNet(limited, { limit: 10 })).toMatchObject({ complete: true, situations: checkSystemNet(limited).situations });
   });
 
   it('does not call an owner stuck when the check stopped at its limit', () => {
@@ -264,8 +279,33 @@ describe('system net of the Smart Warehouse', () => {
       expect(() => generate(source)).toThrow('Task "Task 1" needs an element in dropoff, because owners choose their jobs.');
       const wrong = starter('smart-warehouse');
       element(wrong.model, id('102')).references.assignedTo = id('004');
-      expect(() => generate(wrong)).toThrow('Task "Task 1" names an element without a behaviour in assignedTo.');
+      expect(() => generate(wrong)).toThrow('Task "Task 1" names an element in assignedTo that has no behaviour or does not move.');
     });
+  });
+
+  it('keeps an owner that stands still out of the space, the jobs and the runs of the others', () => {
+    const without = generate(starter('smart-warehouse'));
+    const source = starter('smart-warehouse');
+    const lib = (n: string) => `b0000000-0000-4000-8000-00000000000${n}`;
+    const add = (elementId: string, modelElementId: string, style = {}, references = {}) => source.model.elements.push({ id: elementId, modelElementId, style: { name: elementId, ...style }, references });
+    source.metamodel.classes.push({ id: 'gate', name: 'Gate', superTypes: [lib('1')], attributes: [], references: [] } as any);
+    source.binding.actions.Swing = { set: {}, delay: 5 };
+    add('gate 1', 'gate', {}, { behaviour: 'gate logic' });
+    add('gate logic', lib('3'), {}, { states: ['closed', 'open'], transitions: ['opens', 'closes'] });
+    add('closed', lib('4'), { Initial: true });
+    add('open', lib('4'));
+    add('opens', lib('5'), { Guard: '', Action: 'Swing' }, { source: 'closed', target: 'open' });
+    add('closes', lib('5'), { Guard: '', Action: 'Swing' }, { source: 'open', target: 'closed' });
+
+    const net = generate(source);
+
+    const { firings } = simulateSystemNet(net, 300);
+    expect(firings.filter(({ owner }) => owner !== 'gate 1')).toEqual(simulateSystemNet(without, 300).firings);
+    expect(firings.filter(({ owner }) => owner === 'gate 1').slice(0, 3).map(({ t, transition }) => [t, transition])).toEqual([[0, 'opens'], [5, 'closes'], [10, 'opens']]);
+    const check = checkSystemNet(net);
+    expect(check).toMatchObject({ complete: true, stuckSituations: 0, situations: 2 * checkSystemNet(without).situations });
+    element(source.model, id('102')).references.assignedTo = 'gate 1';
+    expect(() => generate(source)).toThrow('has no behaviour or does not move');
   });
 
   it('uses the shared charger of a Petri net behaviour as a resource', () => {

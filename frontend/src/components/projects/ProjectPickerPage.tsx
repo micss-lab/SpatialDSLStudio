@@ -24,6 +24,7 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
+import { STARTERS, StarterKey } from '../../examples/starters';
 import { ProjectArtifactCounts, StudioProject } from '../../models/project.types';
 import { projectService } from '../../services/project.service';
 import { LAST_PROJECT_KEY } from '../../contexts/ProjectContext';
@@ -95,9 +96,7 @@ export const ProjectPickerPage: React.FC = () => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [creating, setCreating] = useState(false);
-  const [includeSmartWarehouse, setIncludeSmartWarehouse] = useState(false);
-  const [includeSmartHome, setIncludeSmartHome] = useState(false);
-  const [includeActivity, setIncludeActivity] = useState(false);
+  const [starters, setStarters] = useState<StarterKey[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -123,13 +122,9 @@ export const ProjectPickerPage: React.FC = () => {
       setError(null);
       const project = await projectService.create({ name: name.trim(), description: description.trim() || undefined });
       projectCreated = true;
-      if (includeSmartWarehouse || includeSmartHome || includeActivity) {
-        const { smartWarehouseProjectImportService } = await import(
-          '../../services/smart-warehouse-project-import.service'
-        );
-        if (includeSmartWarehouse) await smartWarehouseProjectImportService.importInto(project.id);
-        if (includeSmartHome) await smartWarehouseProjectImportService.importSmartHomeInto(project.id);
-        if (includeActivity) await smartWarehouseProjectImportService.importActivityInto(project.id);
+      if (starters.length > 0) {
+        const { starterImportService } = await import('../../services/starter-import.service');
+        for (const starter of starters) await starterImportService.importInto(project.id, starter);
       }
       setDialogOpen(false);
       openProject(project.id);
@@ -254,42 +249,22 @@ export const ProjectPickerPage: React.FC = () => {
             value={description}
             onChange={event => setDescription(event.target.value)}
           />
-          <FormControlLabel
-            control={(
-              <Switch
-                checked={includeSmartWarehouse}
-                onChange={event => setIncludeSmartWarehouse(event.target.checked)}
+          {STARTERS.map(starter => (
+            <Box key={starter.key}>
+              <FormControlLabel
+                control={(
+                  <Switch
+                    checked={starters.includes(starter.key)}
+                    onChange={event => setStarters(event.target.checked ? [...starters, starter.key] : starters.filter(key => key !== starter.key))}
+                  />
+                )}
+                label={`Include ${starter.name} starter`}
               />
-            )}
-            label="Include Smart Warehouse starter"
-          />
-          <Typography variant="caption" color="text.secondary" display="block">
-            Imports the metamodel, model, viewpoints, saved views, and both Visual Components and Omniverse generator configurations into this project.
-          </Typography>
-          <FormControlLabel
-            control={(
-              <Switch
-                checked={includeSmartHome}
-                onChange={event => setIncludeSmartHome(event.target.checked)}
-              />
-            )}
-            label="Include Smart Home starter"
-          />
-          <Typography variant="caption" color="text.secondary" display="block">
-            Imports a smart home language with spatial rules and behaviours, a five-room home with 13 devices, floor-plan, 3D and behaviour views, and a device configuration generator.
-          </Typography>
-          <FormControlLabel
-            control={(
-              <Switch
-                checked={includeActivity}
-                onChange={event => setIncludeActivity(event.target.checked)}
-              />
-            )}
-            label="Include UML Activity starter"
-          />
-          <Typography variant="caption" color="text.secondary" display="block">
-            Imports the UML activity-diagram language, an order-processing model, and its two saved activity views.
-          </Typography>
+              <Typography variant="caption" color="text.secondary" display="block">
+                {starter.description}
+              </Typography>
+            </Box>
+          ))}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialogOpen(false)} disabled={creating}>Cancel</Button>

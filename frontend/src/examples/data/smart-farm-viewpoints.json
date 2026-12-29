@@ -1,0 +1,845 @@
+[
+  {
+    "id": "fa400000-0000-4000-8000-000000000001",
+    "name": "Farm Plan",
+    "description": "The map and the 3D scene of the farm, its devices and jobs, and the behaviours.",
+    "metamodelId": "fa100000-0000-4000-8000-000000000100",
+    "isDefault": true,
+    "sharedConcreteSyntaxByMetaClassId": {},
+    "representationDescriptions": [
+      {
+        "id": "fa400000-0000-4000-8000-000000000101",
+        "name": "Farm Map",
+        "description": "Plan view of the fields, the paths, the water and the robots.",
+        "viewpointId": "fa400000-0000-4000-8000-000000000001",
+        "kind": "diagram",
+        "visibleMetaClassIds": [
+          "fa100000-0000-4000-8000-000000000102",
+          "fa100000-0000-4000-8000-000000000108",
+          "fa100000-0000-4000-8000-000000000103",
+          "fa100000-0000-4000-8000-000000000104",
+          "fa100000-0000-4000-8000-000000000105",
+          "fa100000-0000-4000-8000-000000000106",
+          "fa100000-0000-4000-8000-000000000109",
+          "fa100000-0000-4000-8000-000000000107"
+        ],
+        "creatableMetaClassIds": [
+          "fa100000-0000-4000-8000-000000000102",
+          "fa100000-0000-4000-8000-000000000108",
+          "fa100000-0000-4000-8000-000000000103",
+          "fa100000-0000-4000-8000-000000000104",
+          "fa100000-0000-4000-8000-000000000105",
+          "fa100000-0000-4000-8000-000000000106",
+          "fa100000-0000-4000-8000-000000000109",
+          "fa100000-0000-4000-8000-000000000107"
+        ],
+        "positions": "floorPlan",
+        "concreteSyntaxByMetaClassId": {
+          "fa100000-0000-4000-8000-000000000102": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#86A95B",
+              "strokeColor": "#4D7C0F",
+              "strokeWidth": 2,
+              "fontSize": 14,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#86A95B",
+              "defaultSizeMm": {
+                "widthMm": 16000,
+                "heightMm": 12000,
+                "depthMm": 10
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000108": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#C8A878",
+              "strokeColor": "#92703F",
+              "strokeWidth": 2,
+              "fontSize": 11,
+              "labelPosition": "inside"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#C8A878",
+              "defaultSizeMm": {
+                "widthMm": 3000,
+                "heightMm": 20000,
+                "depthMm": 20
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000103": {
+            "two_d": {
+              "shape": "circle",
+              "fillColor": "#F59E0B",
+              "strokeColor": "#B45309",
+              "strokeWidth": 2,
+              "fontSize": 10,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "cylinder",
+              "fallbackColor": "#F59E0B",
+              "defaultSizeMm": {
+                "widthMm": 200,
+                "heightMm": 200,
+                "depthMm": 500
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000104": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#2563EB",
+              "strokeColor": "#1E3A8A",
+              "strokeWidth": 2,
+              "fontSize": 10,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#2563EB",
+              "defaultSizeMm": {
+                "widthMm": 400,
+                "heightMm": 400,
+                "depthMm": 600
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000105": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#0EA5E9",
+              "strokeColor": "#0369A1",
+              "strokeWidth": 2,
+              "fontSize": 10,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#0EA5E9",
+              "defaultSizeMm": {
+                "widthMm": 1200,
+                "heightMm": 800,
+                "depthMm": 1000
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000106": {
+            "two_d": {
+              "shape": "circle",
+              "fillColor": "#7DD3FC",
+              "strokeColor": "#0369A1",
+              "strokeWidth": 2,
+              "fontSize": 11,
+              "labelPosition": "inside"
+            },
+            "three_d": {
+              "fallbackShape": "cylinder",
+              "fallbackColor": "#7DD3FC",
+              "defaultSizeMm": {
+                "widthMm": 5000,
+                "heightMm": 5000,
+                "depthMm": 4000
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000109": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#FDE047",
+              "strokeColor": "#A16207",
+              "strokeWidth": 2,
+              "fontSize": 10,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#FDE047",
+              "defaultSizeMm": {
+                "widthMm": 1400,
+                "heightMm": 1400,
+                "depthMm": 120
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000107": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#DC2626",
+              "strokeColor": "#7F1D1D",
+              "strokeWidth": 2,
+              "fontSize": 10,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#DC2626",
+              "defaultSizeMm": {
+                "widthMm": 1200,
+                "heightMm": 800,
+                "depthMm": 900
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          }
+        },
+        "edgeMappings": [
+          {
+            "id": "fa400000-0000-4000-8000-000000000201",
+            "referenceId": "fa100000-0000-4000-8000-00000000300f",
+            "referenceName": "pump",
+            "concreteSyntax": {
+              "lineColor": "#0EA5E9",
+              "lineWidth": 2,
+              "lineDash": [
+                6,
+                4
+              ],
+              "labelFormat": ""
+            }
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000202",
+            "referenceId": "fa100000-0000-4000-8000-000000003010",
+            "referenceName": "tank",
+            "concreteSyntax": {
+              "lineColor": "#0EA5E9",
+              "lineWidth": 3,
+              "labelFormat": ""
+            }
+          }
+        ],
+        "toolDefinitions": [
+          {
+            "id": "fa400000-0000-4000-8000-000000000301",
+            "name": "Field",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000102"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000302",
+            "name": "Path",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000108"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000303",
+            "name": "Soil sensor",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000103"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000304",
+            "name": "Valve",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000104"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000305",
+            "name": "Pump",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000105"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000306",
+            "name": "Water tank",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000106"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000307",
+            "name": "Charging station",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000109"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000308",
+            "name": "Field robot",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000107"
+          }
+        ],
+        "isDefault": true
+      },
+      {
+        "id": "fa400000-0000-4000-8000-000000000102",
+        "name": "Farm 3D",
+        "description": "The farm in 3D, with simple shapes.",
+        "viewpointId": "fa400000-0000-4000-8000-000000000001",
+        "kind": "diagram",
+        "visibleMetaClassIds": [
+          "fa100000-0000-4000-8000-000000000102",
+          "fa100000-0000-4000-8000-000000000108",
+          "fa100000-0000-4000-8000-000000000103",
+          "fa100000-0000-4000-8000-000000000104",
+          "fa100000-0000-4000-8000-000000000105",
+          "fa100000-0000-4000-8000-000000000106",
+          "fa100000-0000-4000-8000-000000000109",
+          "fa100000-0000-4000-8000-000000000107"
+        ],
+        "creatableMetaClassIds": [
+          "fa100000-0000-4000-8000-000000000102",
+          "fa100000-0000-4000-8000-000000000108",
+          "fa100000-0000-4000-8000-000000000103",
+          "fa100000-0000-4000-8000-000000000104",
+          "fa100000-0000-4000-8000-000000000105",
+          "fa100000-0000-4000-8000-000000000106",
+          "fa100000-0000-4000-8000-000000000109",
+          "fa100000-0000-4000-8000-000000000107"
+        ],
+        "concreteSyntaxByMetaClassId": {
+          "fa100000-0000-4000-8000-000000000102": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#86A95B",
+              "strokeColor": "#4D7C0F",
+              "strokeWidth": 2,
+              "fontSize": 14,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#86A95B",
+              "defaultSizeMm": {
+                "widthMm": 16000,
+                "heightMm": 12000,
+                "depthMm": 10
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000108": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#C8A878",
+              "strokeColor": "#92703F",
+              "strokeWidth": 2,
+              "fontSize": 11,
+              "labelPosition": "inside"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#C8A878",
+              "defaultSizeMm": {
+                "widthMm": 3000,
+                "heightMm": 20000,
+                "depthMm": 20
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000103": {
+            "two_d": {
+              "shape": "circle",
+              "fillColor": "#F59E0B",
+              "strokeColor": "#B45309",
+              "strokeWidth": 2,
+              "fontSize": 10,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "cylinder",
+              "fallbackColor": "#F59E0B",
+              "defaultSizeMm": {
+                "widthMm": 200,
+                "heightMm": 200,
+                "depthMm": 500
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000104": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#2563EB",
+              "strokeColor": "#1E3A8A",
+              "strokeWidth": 2,
+              "fontSize": 10,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#2563EB",
+              "defaultSizeMm": {
+                "widthMm": 400,
+                "heightMm": 400,
+                "depthMm": 600
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000105": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#0EA5E9",
+              "strokeColor": "#0369A1",
+              "strokeWidth": 2,
+              "fontSize": 10,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#0EA5E9",
+              "defaultSizeMm": {
+                "widthMm": 1200,
+                "heightMm": 800,
+                "depthMm": 1000
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000106": {
+            "two_d": {
+              "shape": "circle",
+              "fillColor": "#7DD3FC",
+              "strokeColor": "#0369A1",
+              "strokeWidth": 2,
+              "fontSize": 11,
+              "labelPosition": "inside"
+            },
+            "three_d": {
+              "fallbackShape": "cylinder",
+              "fallbackColor": "#7DD3FC",
+              "defaultSizeMm": {
+                "widthMm": 5000,
+                "heightMm": 5000,
+                "depthMm": 4000
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000109": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#FDE047",
+              "strokeColor": "#A16207",
+              "strokeWidth": 2,
+              "fontSize": 10,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#FDE047",
+              "defaultSizeMm": {
+                "widthMm": 1400,
+                "heightMm": 1400,
+                "depthMm": 120
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-000000000107": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#DC2626",
+              "strokeColor": "#7F1D1D",
+              "strokeWidth": 2,
+              "fontSize": 10,
+              "labelPosition": "below"
+            },
+            "three_d": {
+              "fallbackShape": "box",
+              "fallbackColor": "#DC2626",
+              "defaultSizeMm": {
+                "widthMm": 1200,
+                "heightMm": 800,
+                "depthMm": 900
+              },
+              "verticalPlacement": {
+                "mode": "grounded"
+              }
+            }
+          }
+        },
+        "edgeMappings": [],
+        "toolDefinitions": [
+          {
+            "id": "fa400000-0000-4000-8000-000000000309",
+            "name": "Field",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000102"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-00000000030a",
+            "name": "Path",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000108"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-00000000030b",
+            "name": "Soil sensor",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000103"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-00000000030c",
+            "name": "Valve",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000104"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-00000000030d",
+            "name": "Pump",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000105"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-00000000030e",
+            "name": "Water tank",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000106"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-00000000030f",
+            "name": "Charging station",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000109"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000310",
+            "name": "Field robot",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-000000000107"
+          }
+        ],
+        "isDefault": false
+      },
+      {
+        "id": "fa400000-0000-4000-8000-000000000103",
+        "name": "Valves",
+        "description": "The limits of each valve.",
+        "viewpointId": "fa400000-0000-4000-8000-000000000001",
+        "kind": "table",
+        "visibleMetaClassIds": [
+          "fa100000-0000-4000-8000-000000000104"
+        ],
+        "creatableMetaClassIds": [],
+        "tableColumns": [
+          "name",
+          "DryBelow",
+          "WetFrom"
+        ]
+      },
+      {
+        "id": "fa400000-0000-4000-8000-000000000104",
+        "name": "State Machine",
+        "description": "States as rounded boxes. Each transition is a bar with its guard and actions; the arrow points to the next state.",
+        "viewpointId": "fa400000-0000-4000-8000-000000000001",
+        "kind": "diagram",
+        "visibleMetaClassIds": [
+          "b0000000-0000-4000-8000-000000000004",
+          "b0000000-0000-4000-8000-000000000005"
+        ],
+        "creatableMetaClassIds": [
+          "b0000000-0000-4000-8000-000000000004",
+          "b0000000-0000-4000-8000-000000000005"
+        ],
+        "concreteSyntaxByMetaClassId": {
+          "b0000000-0000-4000-8000-000000000004": {
+            "two_d": {
+              "shape": "rounded-rectangle",
+              "fillColor": "#e3f2fd",
+              "strokeColor": "#1565c0",
+              "strokeWidth": 2,
+              "labelPosition": "inside",
+              "fontColor": "#0d47a1",
+              "defaultSize": {
+                "width": 130,
+                "height": 50
+              }
+            }
+          },
+          "b0000000-0000-4000-8000-000000000005": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#263238",
+              "strokeColor": "#263238",
+              "strokeWidth": 1,
+              "labelPosition": "below",
+              "labelFormat": "[{Guard}] {Action}",
+              "fontSize": 11,
+              "defaultSize": {
+                "width": 10,
+                "height": 40
+              }
+            }
+          }
+        },
+        "concreteSyntaxByReferenceId": {
+          "b0000000-0000-4000-8000-000000000504": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "labelFormat": "",
+            "arrowHead": "none"
+          },
+          "b0000000-0000-4000-8000-000000000505": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "labelFormat": "",
+            "arrowHead": "filled"
+          }
+        },
+        "edgeMappings": [
+          {
+            "id": "fa400000-0000-4000-8000-000000000203",
+            "referenceId": "b0000000-0000-4000-8000-000000000504",
+            "referenceName": "source",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "labelFormat": "",
+              "arrowHead": "none"
+            }
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000204",
+            "referenceId": "b0000000-0000-4000-8000-000000000505",
+            "referenceName": "target",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "labelFormat": "",
+              "arrowHead": "filled"
+            }
+          }
+        ],
+        "toolDefinitions": [
+          {
+            "id": "fa400000-0000-4000-8000-000000000311",
+            "name": "State",
+            "type": "create-node",
+            "metaClassId": "b0000000-0000-4000-8000-000000000004"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000312",
+            "name": "Transition",
+            "type": "create-node",
+            "metaClassId": "b0000000-0000-4000-8000-000000000005"
+          }
+        ],
+        "isDefault": false
+      },
+      {
+        "id": "fa400000-0000-4000-8000-000000000105",
+        "name": "Petri Net",
+        "description": "Places as circles with their token count, transitions as bars, and arcs as arrows with their weight.",
+        "viewpointId": "fa400000-0000-4000-8000-000000000001",
+        "kind": "diagram",
+        "visibleMetaClassIds": [
+          "b0000000-0000-4000-8000-000000000007",
+          "fa100000-0000-4000-8000-00000000010b",
+          "b0000000-0000-4000-8000-000000000008",
+          "b0000000-0000-4000-8000-000000000009"
+        ],
+        "creatableMetaClassIds": [
+          "b0000000-0000-4000-8000-000000000007",
+          "fa100000-0000-4000-8000-00000000010b",
+          "b0000000-0000-4000-8000-000000000008",
+          "b0000000-0000-4000-8000-000000000009"
+        ],
+        "concreteSyntaxByMetaClassId": {
+          "b0000000-0000-4000-8000-000000000007": {
+            "two_d": {
+              "shape": "circle",
+              "fillColor": "#ffffff",
+              "strokeColor": "#2e7d32",
+              "strokeWidth": 2,
+              "labelPosition": "below",
+              "labelFormat": "{name} ({InitialTokens})",
+              "defaultSize": {
+                "width": 60,
+                "height": 60
+              }
+            }
+          },
+          "fa100000-0000-4000-8000-00000000010b": {
+            "two_d": {
+              "shape": "circle",
+              "fillColor": "#E0F2FE",
+              "strokeColor": "#0369A1",
+              "strokeWidth": 2,
+              "labelPosition": "below",
+              "labelFormat": "{name} ({InitialTokens})",
+              "defaultSize": {
+                "width": 60,
+                "height": 60
+              }
+            }
+          },
+          "b0000000-0000-4000-8000-000000000008": {
+            "two_d": {
+              "shape": "rectangle",
+              "fillColor": "#263238",
+              "strokeColor": "#263238",
+              "strokeWidth": 1,
+              "labelPosition": "below",
+              "labelFormat": "[{Guard}] {Action}",
+              "fontSize": 11,
+              "defaultSize": {
+                "width": 12,
+                "height": 50
+              }
+            }
+          },
+          "b0000000-0000-4000-8000-000000000009": {
+            "two_d": {
+              "shape": "circle",
+              "fillColor": "#37474f",
+              "strokeColor": "#37474f",
+              "strokeWidth": 1,
+              "labelPosition": "below",
+              "labelFormat": "{Weight}",
+              "fontSize": 10,
+              "defaultSize": {
+                "width": 10,
+                "height": 10
+              }
+            }
+          }
+        },
+        "concreteSyntaxByReferenceId": {
+          "b0000000-0000-4000-8000-000000000903": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "labelFormat": "",
+            "arrowHead": "none"
+          },
+          "b0000000-0000-4000-8000-000000000904": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "labelFormat": "",
+            "arrowHead": "filled"
+          },
+          "b0000000-0000-4000-8000-000000000905": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "labelFormat": "",
+            "arrowHead": "none"
+          },
+          "b0000000-0000-4000-8000-000000000906": {
+            "lineColor": "#37474f",
+            "lineWidth": 2,
+            "labelFormat": "",
+            "arrowHead": "filled"
+          }
+        },
+        "edgeMappings": [
+          {
+            "id": "fa400000-0000-4000-8000-000000000205",
+            "referenceId": "b0000000-0000-4000-8000-000000000903",
+            "referenceName": "fromPlace",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "labelFormat": "",
+              "arrowHead": "none"
+            }
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000206",
+            "referenceId": "b0000000-0000-4000-8000-000000000904",
+            "referenceName": "toTransition",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "labelFormat": "",
+              "arrowHead": "filled"
+            }
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000207",
+            "referenceId": "b0000000-0000-4000-8000-000000000905",
+            "referenceName": "fromTransition",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "labelFormat": "",
+              "arrowHead": "none"
+            }
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000208",
+            "referenceId": "b0000000-0000-4000-8000-000000000906",
+            "referenceName": "toPlace",
+            "concreteSyntax": {
+              "lineColor": "#37474f",
+              "lineWidth": 2,
+              "labelFormat": "",
+              "arrowHead": "filled"
+            }
+          }
+        ],
+        "toolDefinitions": [
+          {
+            "id": "fa400000-0000-4000-8000-000000000313",
+            "name": "Place",
+            "type": "create-node",
+            "metaClassId": "b0000000-0000-4000-8000-000000000007"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000314",
+            "name": "Pump place",
+            "type": "create-node",
+            "metaClassId": "fa100000-0000-4000-8000-00000000010b"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000315",
+            "name": "Transition",
+            "type": "create-node",
+            "metaClassId": "b0000000-0000-4000-8000-000000000008"
+          },
+          {
+            "id": "fa400000-0000-4000-8000-000000000316",
+            "name": "Arc",
+            "type": "create-node",
+            "metaClassId": "b0000000-0000-4000-8000-000000000009"
+          }
+        ],
+        "isDefault": false
+      }
+    ]
+  }
+]

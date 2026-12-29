@@ -1,4 +1,4 @@
-import { DiagramElement, Model } from '../../../../models/types';
+import { ConcreteSyntaxEdge, DiagramElement, Model } from '../../../../models/types';
 import { concreteSyntaxResolver, defaultResolvedAppearance2D } from '../../../../services/diagram/concrete-syntax.resolver';
 import { metamodelService } from '../../../../services/metamodel';
 
@@ -338,6 +338,22 @@ export const formatLabel = (
   });
   if (placeholders > 0 && resolved === 0) return undefined;
   return text.trim() || undefined;
+};
+
+/** The outline of the arrowhead at the end of a line from `from` to `tip`. */
+export const getArrowhead = (
+  from: Point2D, tip: Point2D, kind: ConcreteSyntaxEdge['arrowHead'] = 'filled'
+): { points: Point2D[]; closed: boolean } | undefined => {
+  const length = Math.hypot(tip.x - from.x, tip.y - from.y);
+  if (kind === 'none' || length === 0) return undefined;
+  const along = { x: (tip.x - from.x) / length, y: (tip.y - from.y) / length };
+  const at = (back: number, side: number): Point2D => ({
+    x: tip.x - along.x * back - along.y * side,
+    y: tip.y - along.y * back + along.x * side,
+  });
+  return kind === 'diamond'
+    ? { points: [tip, at(8, 5), at(16, 0), at(8, -5)], closed: true }
+    : { points: [at(10, 5), tip, at(10, -5)], closed: kind === 'filled' };
 };
 
 /** Midpoint along a polyline, measured by length. */

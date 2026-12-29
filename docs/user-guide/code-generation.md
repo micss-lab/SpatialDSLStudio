@@ -274,6 +274,13 @@ cannot do. `systemNet.net` holds the Petri net of all behaviours together, and
 `systemNet.problems` says why there is no net. See
 [Behaviours in generated code](behaviour-models.md#behaviours-in-generated-code).
 
+`modelElements` lists the elements of the model as plain data, for code that
+reads the whole model. Each entry has `id`, `name`, `class`, `superClasses`,
+`attributes`, `links` (IDs by reference name), `position` and `size` in metres,
+and `yaw` in degrees. Only values that the model stores are in `attributes`. For
+example, `{{#each modelElements}}{{{json this}}}{{/each}}` writes each element as
+JSON.
+
 ## Placement fields
 
 Elements of classes with placement 2D or 3D get these template fields:

@@ -3,12 +3,12 @@ import { takeRawBlocks } from '../../../../shared/raw-blocks';
 
 /** Finds the names of a language that a template uses. The text that it copies into the file does not count. */
 
-/** What the names in a block belong to: the whole context, the behaviours as code, or an element. */
-type Scope = 'root' | 'behaviours' | 'element';
+/** What the names in a block belong to: the whole context, the behaviours or the model as data, or an element. */
+type Scope = 'root' | 'data' | 'element';
 
-const BEHAVIOUR_VALUES = ['behaviourCode', 'behaviourNets', 'systemNet'];
-/** The fields of the behaviours whose keys are names of the language, such as params.pickup. */
-const FIELDS_BY_NAME = ['params', 'links', 'values', 'linkValues', 'parameters', 'start'];
+const DATA_VALUES = ['behaviourCode', 'behaviourNets', 'systemNet', 'modelElements'];
+/** The fields of that data whose keys are names of the language, such as params.pickup. */
+const FIELDS_BY_NAME = ['params', 'attributes', 'links', 'values', 'linkValues', 'parameters', 'start'];
 /** The lists of the context, whose own names are fixed. */
 const LISTS = ['elements', 'elementsByClassId', 'elementsByClassName', 'placedElementsByClassName', 'countByClassId', 'countByClassName'];
 /** Values that hold no names of the language. */
@@ -36,9 +36,9 @@ function templateNames(template: string): { names: Set<string>; texts: string[] 
     const parts = path.data ? path.parts.slice(1) : path.parts;
     const from = path.data ? 'root' : scopes[Math.max(0, scopes.length - 1 - path.depth)];
     if (parts.length === 0) return from;
-    if (from === 'behaviours' || (from === 'root' && BEHAVIOUR_VALUES.includes(parts[0]))) {
+    if (from === 'data' || (from === 'root' && DATA_VALUES.includes(parts[0]))) {
       parts.forEach((part, index) => { if (FIELDS_BY_NAME.includes(parts[index - 1])) names.add(part); });
-      return 'behaviours';
+      return 'data';
     }
     if (from === 'root' && OTHER_VALUES.includes(parts[0])) return 'element';
     const fixed = from !== 'root' ? 0 : LISTS.includes(parts[0]) ? 1 : parts.length > 1 && FIXED_VALUES.includes(parts[0]) ? 2 : 0;
