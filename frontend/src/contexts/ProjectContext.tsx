@@ -34,6 +34,8 @@ export const ProjectProvider: React.FC<React.PropsWithChildren<{ projectId: stri
 
   useEffect(() => {
     let active = true;
+    // React runs an effect two times in development, and the cleanup below clears the project.
+    apiClient.setProjectId(projectId);
     projectService.get(projectId)
       .then(async loaded => {
         if (!active) return;
