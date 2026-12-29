@@ -25,6 +25,12 @@ const roomFor = (binding: SystemNetBinding, capacity: number): SystemNetBinding 
 });
 const id = (n: string) => `20000000-0000-4000-8000-000000000${n}`;
 const homeId = (n: string) => `c2200000-0000-4000-8000-000000000${n}`;
+/** The Smart Warehouse with a fixed robot for each task. */
+const assignedWarehouse = () => {
+  const source = starter('smart-warehouse');
+  [['102', '002'], ['103', '003']].forEach(([task, robot]) => { element(source.model, id(task)).references.assignedTo = id(robot); });
+  return source;
+};
 const element = (model: any, elementId: string) => model.elements.find((e: any) => e.id === elementId);
 
 /** Owners that each take resources one by one, in their own order, and then give them all back. */
@@ -158,7 +164,7 @@ describe('system net of the Smart Warehouse', () => {
   });
 
   it('keeps the same places and transitions with more robots and chargers', () => {
-    const source = starter('smart-warehouse');
+    const source = assignedWarehouse();
     const before = generate(source);
     const robot = { ...element(source.model, id('002')), id: 'robot-3', placement: { ...element(source.model, id('002')).placement, position: { x: 12000, y: 13300, z: 0 } } };
     const task = element(source.model, id('102'));
@@ -170,7 +176,7 @@ describe('system net of the Smart Warehouse', () => {
   });
 
   it('follows the layout: a slower walkway makes the run slower', () => {
-    const source = starter('smart-warehouse');
+    const source = assignedWarehouse();
     const firstPick = () => simulateSystemNet(generate({ ...source, binding: roomFor(source.binding, 2) }), 200)
       .firings.find(firing => firing.transition === id('211') && firing.owner === id('002'))!.t;
     const before = firstPick();
@@ -190,7 +196,7 @@ describe('system net of the Smart Warehouse', () => {
   });
 
   it('sends each owner to its own link, also when another owner has no link', () => {
-    const source = starter('smart-warehouse');
+    const source = assignedWarehouse();
     const rules = source.binding.actions;
     const word = Object.keys(rules).find(name => rules[name].goTo?.link === 'dropoff')!;
     const tasks = source.model.elements.filter((candidate: any) => candidate.references?.dropoff && candidate.references?.assignedTo);
@@ -203,10 +209,63 @@ describe('system net of the Smart Warehouse', () => {
     });
   });
 
-  it('names a task without a robot', () => {
-    const source = starter('smart-warehouse');
-    delete element(source.model, id('102')).references.assignedTo;
-    expect(() => generate(source)).toThrow('Task "Task 1" needs an owner in assignedTo.');
+  describe('with tasks that name no robot', () => {
+    const robots = [id('002'), id('003')];
+    const picks = (net: SystemNet) => simulateSystemNet(net, 600).firings.filter(firing => firing.transition === id('211'));
+    const firstJobs = (net: SystemNet) => net.places.flatMap(place => place.tokens).map(token => [token.owner, token.job]);
+
+    it('sends each robot to the nearest conveyor, so the first picks are sooner', () => {
+      const net = generate(starter('smart-warehouse'));
+      expect(firstJobs(net)).toEqual([[id('002'), id('103')], [id('003'), id('102')]]);
+      const before = picks(generate(assignedWarehouse()));
+      robots.forEach(robot => {
+        const first = (firings: typeof before) => firings.find(firing => firing.owner === robot)!.t;
+        expect(first(picks(net))).toBeLessThan(first(before) - 5);
+      });
+    });
+
+    it('lets robots share one task, and a robot without a task waits', () => {
+      const source = starter('smart-warehouse');
+      source.model.elements = source.model.elements.filter((candidate: any) => candidate.id !== id('102'));
+      const net = generate({ ...source, binding: roomFor(source.binding, 2) });
+      const run = picks(net);
+      expect(run.slice(0, 4).map(firing => firing.owner)).toEqual([id('002'), id('003'), id('002'), id('003')]);
+      expect(checkSystemNet(net)).toMatchObject({ complete: true, deadlocks: 0, stuckSituations: 0 });
+    });
+
+    it('follows the policy of the controller in the model', () => {
+      const source = starter('smart-warehouse');
+      const controller = element(source.model, id('101'));
+      // One robot and two tasks: the policy alone decides.
+      source.model.elements = source.model.elements.filter((candidate: any) => candidate.id !== id('003'));
+      const first = () => firstJobs(generate(source))[0][1];
+      expect(first()).toBe(id('103'));
+      controller.style.DispatchPolicy = 'priority-first';
+      expect(first()).toBe(id('102'));
+      element(source.model, id('102')).style.Priority = 9;
+      expect(first()).toBe(id('103'));
+      controller.style.DispatchPolicy = 'fifo';
+      expect(first()).toBe(id('102'));
+      const jobs = simulateSystemNet(generate(source), 600).firings.filter(firing => firing.transition === id('212'));
+      expect(jobs.length).toBeGreaterThan(2);
+      controller.style.DispatchPolicy = 'cheapest';
+      expect(() => generate(source)).toThrow('"Main Controller" has the DispatchPolicy "cheapest". Use nearest-first, priority-first, fifo.');
+    });
+
+    it('gives a task only to the robot that it names, also when another robot waits', () => {
+      const source = starter('smart-warehouse');
+      element(source.model, id('102')).references.assignedTo = id('002');
+      expect(firstJobs(generate(source))).toEqual([[id('002'), id('103')], [id('003'), '']]);
+    });
+
+    it('names the element that it cannot use', () => {
+      const source = starter('smart-warehouse');
+      delete element(source.model, id('102')).references.dropoff;
+      expect(() => generate(source)).toThrow('Task "Task 1" needs an element in dropoff, because owners choose their jobs.');
+      const wrong = starter('smart-warehouse');
+      element(wrong.model, id('102')).references.assignedTo = id('004');
+      expect(() => generate(wrong)).toThrow('Task "Task 1" names an element without a behaviour in assignedTo.');
+    });
   });
 
   it('uses the shared charger of a Petri net behaviour as a resource', () => {
@@ -370,5 +429,79 @@ describe('system net of a language without a layout', () => {
     expect(systemNetOf(model, metamodel).problems).toEqual(['The behaviour rules are not valid JSON.']);
     expect(systemNetOf({ ...model, elements: [] }, queueLanguage().metamodel).problems).toEqual(['No element of this model follows a behaviour.']);
     expect(systemNetOf(model, { classes: [] }).problems).toEqual(['The language has no behaviours yet.']);
+  });
+});
+
+/** Drones that water the beds along one path. A visit names only a bed, and no class or word is one of a starter. */
+const farm = (jobs: Partial<BehaviourRules['jobs'] & object> = {}) => {
+  const lib = (n: string) => `b0000000-0000-4000-8000-00000000000${n}`;
+  const metaClass = (name: string, superTypes: string[] = [], attributes: any[] = [], references: any[] = []) => ({ id: name, name, superTypes, attributes, references });
+  const rules: BehaviourRules = {
+    variables: [{ name: 'pace', default: 1000 }],
+    guards: { There: { condition: 'arrived' } },
+    actions: { FlyToBed: { goTo: { link: 'bed', classes: ['Bed'] } }, Water: { seconds: '20' } },
+    movement: { areas: [{ class: 'Path', capacity: 9 }], sites: [{ class: 'Bed', capacity: 1 }], start: 'FlyToBed', speed: 'pace' },
+    jobs: { class: 'Visit', owner: 'drone', done: 'Water', ...jobs },
+  };
+  const metamodel = withImports({
+    id: 'farm', name: 'Farm', enums: [], imports: [{ library: 'spatialdsl.behaviour', version: 1, settings: { rules: rulesText(rules) } }],
+    classes: [
+      metaClass('Drone', [lib('1')]), metaClass('Path'), metaClass('Bed'),
+      metaClass('Visit', [], [{ id: 'urgency', name: 'Urgency', eClass: 'EAttribute', type: 'number', many: false, required: false }],
+        [{ id: 'bed', name: 'bed', target: 'Bed' }, { id: 'drone', name: 'drone', target: 'Drone' }]),
+    ],
+  } as any) as any;
+  const el = (elementId: string, modelElementId: string, style: any = {}, references: any = {}, at?: [number, number, number, number]) => ({
+    id: elementId, modelElementId, style: { name: elementId, ...style }, references,
+    ...(at && { placement: { position: { x: at[0] * 1000, y: at[1] * 1000, z: 0 }, size: { extentXMm: at[2] * 1000, extentYMm: at[3] * 1000, extentZMm: 100 }, rotationZ: 0 } }),
+  });
+  const model = {
+    id: 'm', name: 'Farm', elements: [
+      el('path', 'Path', {}, {}, [0, 0, 40, 4]),
+      ...[['west', -15], ['middle', 2], ['east', 15]].map(([name, x]) => el(`bed-${name}`, 'Bed', {}, {}, [x as number, 4, 4, 4])),
+      ...['east', 'middle', 'west'].map((name, i) => el(`visit-${name}`, 'Visit', { Urgency: 3 - i }, { bed: `bed-${name}` })),
+      el('drone-a', 'Drone', {}, { behaviour: 'round' }, [-10, 0, 1, 1]), el('drone-b', 'Drone', {}, { behaviour: 'round' }, [12, 0, 1, 1]),
+      el('round', lib('6'), {}, { places: ['flying', 'watering'], transitions: ['reach', 'leave'], arcs: ['a1', 'a2', 'a3', 'a4'] }),
+      el('flying', lib('7'), { Initial: true }), el('watering', lib('7')),
+      el('reach', lib('8'), { Guard: 'There', Action: 'Water' }), el('leave', lib('8'), { Guard: '', Action: 'FlyToBed' }),
+      el('a1', lib('9'), {}, { fromPlace: 'flying', toTransition: 'reach' }), el('a2', lib('9'), {}, { fromTransition: 'reach', toPlace: 'watering' }),
+      el('a3', lib('9'), {}, { fromPlace: 'watering', toTransition: 'leave' }), el('a4', lib('9'), {}, { fromTransition: 'leave', toPlace: 'flying' }),
+    ],
+  };
+  return { metamodel, model };
+};
+
+describe('jobs that any owner can do, in a language of a farm', () => {
+  const netFor = (jobs: Parameters<typeof farm>[0] = {}) => {
+    const { metamodel, model } = farm(jobs);
+    const { net, problems } = systemNetOf(model as any, metamodel);
+    expect(problems).toEqual([]);
+    return net!;
+  };
+  const firstJobs = (net: SystemNet) => net.places.flatMap(place => place.tokens).map(token => [token.owner, token.job]);
+
+  /** The beds that a drone used in a run. */
+  const wateredBeds = (net: SystemNet) => {
+    const run = simulateSystemNet(net, 600);
+    expect(run.stopped).toBeUndefined();
+    return ['bed-west', 'bed-middle', 'bed-east'].filter(bed => run.taken['system/space'][bed] > 0);
+  };
+
+  it('gives each drone the nearest bed, also when that is the bed it just left', () => {
+    const net = netFor();
+    expect(firstJobs(net)).toEqual([['drone-a', 'visit-west'], ['drone-b', 'visit-east']]);
+    expect(checkSystemNet(net)).toMatchObject({ complete: true, deadlocks: 0, stuckSituations: 0 });
+    expect(wateredBeds(net)).toEqual(['bed-west', 'bed-east']);
+  });
+
+  it('serves every bed in turn with fifo', () => {
+    const net = netFor({ policy: 'fifo' });
+    expect(checkSystemNet(net)).toMatchObject({ complete: true, deadlocks: 0, stuckSituations: 0 });
+    expect(wateredBeds(net)).toEqual(['bed-west', 'bed-middle', 'bed-east']);
+  });
+
+  it('follows the policy of the rules', () => {
+    expect(firstJobs(netFor({ policy: 'priority-first', priority: 'Urgency' })).map(([, job]) => job).sort()).toEqual(['visit-middle', 'visit-west']);
+    expect(firstJobs(netFor({ policy: 'fifo' })).map(([, job]) => job).sort()).toEqual(['visit-east', 'visit-middle']);
   });
 });

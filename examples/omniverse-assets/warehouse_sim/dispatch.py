@@ -3,20 +3,19 @@
 The "Generate Warehouse Layout" template writes the model's Task elements in
 `tasks`, in generation order (the order of `TASKS` in the Visual Components
 `Config.java`), and the WarehouseController elements in `controllers`. The
-controller's `dispatchPolicy` chooses the task for a robot that asks for one:
+controller's `dispatchPolicy` chooses the next pair of a free robot and a
+waiting task:
 
-- `nearest-first`: the waiting task with the pickup nearest to the robot.
+- `nearest-first`: the pair with the shortest way from the robot to the pickup.
 - `priority-first`: the waiting task with the lowest `priority` number.
 - `fifo`: the waiting task that has waited longest.
 
-Ties go to the task that has waited longest. A task with a `robot` goes only to
-that robot. A task without one goes to a robot that the controller controls,
-or to any robot if the controller lists none. A robot keeps its task until it
-drops the product. Then the task waits again at the end of the queue, because
-the pickups keep producing.
+Ties go to the task that has waited longest, then to the nearest robot. A task
+with a `robot` goes only to that robot. A task without one goes to a robot that
+the controller controls, or to any robot if the controller lists none. A robot
+keeps its task until it drops the product. Then the task waits again at the end
+of the queue, because the pickups keep producing.
 """
-
-import math
 
 POLICIES = ("nearest-first", "priority-first", "fifo")
 DEFAULT_POLICY = "nearest-first"
@@ -76,25 +75,29 @@ class Dispatcher:
     def task_of(self, robot):
         return self.held.get(robot)
 
-    def take(self, robot, x, y, t=0.0):
-        """The robot's task: the one it holds, else a waiting task chosen by the policy, else None."""
-        if robot in self.held:
-            return self.held[robot]
-        waiting = [(index, task) for index, task in enumerate(self.queue)
-                   if task["robot"] == robot or (task["robot"] is None and robot in self.controlled)]
-        if not waiting:
-            return None
-        if self.policy == "priority-first":
-            key = lambda entry: (entry[1]["priority"], entry[0])
-        elif self.policy == "nearest-first":
-            key = lambda entry: (math.hypot(x - entry[1]["pickup"][0], y - entry[1]["pickup"][1]), entry[0])
-        else:
-            key = lambda entry: entry[0]
-        index, task = min(waiting, key=key)
-        del self.queue[index]
-        self.held[robot] = task
-        self.dispatched.append({"t": t, "robot": robot, "task": task["id"]})
-        return task
+    def assign(self, robots, metres, t=0.0):
+        """Give waiting tasks to the robots that hold none, until no pair is left.
+
+        `metres(robot, point)` is the length of the way from the robot to a pickup.
+        """
+        def order(robot_index, robot, task_index, task):
+            way = metres(robot, task["pickup"])
+            if self.policy == "nearest-first":
+                return (way, task_index, robot_index)
+            return (task["priority"] if self.policy == "priority-first" else 0, task_index, way, robot_index)
+
+        pairs = sorted((order(i, robot, j, task), robot, j)
+                       for i, robot in enumerate(robots) if robot not in self.held
+                       for j, task in enumerate(self.queue)
+                       if task["robot"] == robot or (task["robot"] is None and robot in self.controlled))
+        taken = set()
+        for _, robot, index in pairs:
+            if robot in self.held or index in taken:
+                continue
+            taken.add(index)
+            self.held[robot] = self.queue[index]
+            self.dispatched.append({"t": t, "robot": robot, "task": self.queue[index]["id"]})
+        self.queue = [task for index, task in enumerate(self.queue) if index not in taken]
 
     def finish(self, robot):
         task = self.held.pop(robot, None)

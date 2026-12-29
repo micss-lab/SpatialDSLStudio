@@ -210,11 +210,11 @@ Each task has a `pickup`, a `dropoff`, a `priority` and an optional `robot`
 dispatcher in `dispatch.py` gives a robot a task when its `GoToPickup` action
 runs and it has no task:
 
-| `dispatchPolicy` | The robot takes |
+| `dispatchPolicy` | What happens first |
 | --- | --- |
-| `nearest-first` (the default) | the waiting task with the pickup nearest to the robot |
-| `priority-first` | the waiting task with the lowest `priority` number |
-| `fifo` | the task that has waited longest |
+| `nearest-first` (the default) | the free robot and the waiting task with the shortest way between them |
+| `priority-first` | the waiting task with the lowest `priority` number, for the nearest free robot |
+| `fifo` | the task that has waited longest, for the nearest free robot |
 
 Ties go to the task that has waited longest. A task with a `robot` goes only to
 that robot; a task without one goes to a robot that the controller controls,

@@ -65,6 +65,19 @@ describe('behaviour rules', () => {
     ]);
   });
 
+  it('checks how a free owner gets a job', () => {
+    const metamodel = metamodelOf('smart-warehouse');
+    const rules = rulesOf(metamodel);
+    const pathsWith = (changes: object) => ruleFindings(metamodel, { ...rules, jobs: { ...rules.jobs!, ...changes } }).map(finding => finding.path);
+    expect(pathsWith({})).toEqual([]);
+    expect(pathsWith({ policyClass: 'Nobody' })).toEqual(['jobs.policyClass', 'jobs.policyAttribute']);
+    expect(pathsWith({ policyAttribute: undefined })).toEqual(['jobs.policyAttribute']);
+    expect(pathsWith({ priority: 'Urgency' })).toEqual(['jobs.priority']);
+    expect(pathsWith({ policyClass: undefined, policyAttribute: undefined, policy: 'priority-first', priority: undefined })).toEqual(['jobs.priority']);
+    expect(pathsWith({ policyClass: undefined, policyAttribute: undefined, policy: 'fifo', priority: undefined })).toEqual([]);
+    expect(() => parseRules(rulesText({ ...rules, jobs: { ...rules.jobs!, policy: 'cheapest' as 'fifo' } }))).toThrow('cannot read');
+  });
+
   it('checks the attribute behind a link, and its type', () => {
     const metamodel = metamodelOf('smart-home');
     const owner = metamodel.classes.find((metaClass: any) => metaClass.name === 'Light' || metaClass.name === 'Thermostat');

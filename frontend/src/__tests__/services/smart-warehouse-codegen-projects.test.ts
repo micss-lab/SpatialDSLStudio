@@ -139,7 +139,7 @@ describe('Smart Warehouse code generation project fixtures', () => {
     expect(outputs['Config.java']).toContain('new String[] { "Robot1", "Robot2" }');
     expect(outputs['Config.java']).toContain('new String[] { "Conveyor1", "Conveyor2" }');
     expect(outputs['Config.java']).toContain(
-      '"Task1",\n            "Task 1",\n            "Pending",\n            1,\n            "Robot1",\n            "Conveyor",\n            "Output Location"'
+      '"Task1",\n            "Task 1",\n            "Pending",\n            1,\n            "",\n            "Conveyor",\n            "Output Location"'
     );
     expect(outputs['Config.java']).toContain('"SKU-0001"');
     expect(outputs['Config.java']).toContain('public static final String NODE_STATE = "State"');
@@ -237,8 +237,8 @@ describe('Smart Warehouse code generation project fixtures', () => {
       robots: [idOf('Mobile Robot Resource'), idOf('Mobile Robot Resource #2')],
     }]);
     expect(generatedLayout.tasks.map((task: any) => [task.name, task.priority, task.robot, task.pickup, task.dropoff])).toEqual([
-      ['Task 1', 1, idOf('Mobile Robot Resource'), idOf('Conveyor'), idOf('Output Location')],
-      ['Task 2', 2, idOf('Mobile Robot Resource #2'), idOf('Conveyor #2'), idOf('Output Location')],
+      ['Task 1', 1, null, idOf('Conveyor'), idOf('Output Location')],
+      ['Task 2', 2, null, idOf('Conveyor #2'), idOf('Output Location')],
     ]);
     expect(outputs['generate_warehouse_usd.py']).toContain('Usd.Stage.CreateNew');
     expect(outputs['generate_warehouse_usd.py']).not.toContain('ASSET_MAP');

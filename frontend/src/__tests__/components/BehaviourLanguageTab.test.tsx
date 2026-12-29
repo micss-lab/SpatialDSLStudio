@@ -215,6 +215,19 @@ describe('the rules', () => {
     expect(helpOf('Reference to who does the job')).toHaveTextContent('Meter has no reference "nobody"');
   });
 
+  it('show the choice of a job, and forget the attribute when its class changes', () => {
+    show(ready({
+      variables: [], guards: {}, actions: { Go: {} },
+      jobs: { class: 'Meter', owner: 'nobody', done: 'Go', policy: 'priority-first', policyClass: 'Pump', policyAttribute: 'mode' },
+    }, [], ['Go']));
+    fireEvent.click(screen.getByRole('button', { name: /^Jobs \(optional\): on/ }));
+    expect(screen.getByLabelText('A free element takes')).toHaveTextContent('The job with the lowest priority number');
+    expect(screen.getByLabelText('Attribute with the choice')).toHaveTextContent('mode');
+    fireEvent.mouseDown(screen.getByLabelText('Class with the choice'));
+    fireEvent.click(screen.getByRole('option', { name: 'The choice is here' }));
+    expect(screen.queryByLabelText('Attribute with the choice')).not.toBeInTheDocument();
+  });
+
   it('can only be read without the right to change the language', () => {
     show(ready({ ...emptyRules(), variables: [{ name: 'height', default: 1 }] }, ['TooHigh']), { canEdit: false });
     expect(screen.getByLabelText('Name')).toBeDisabled();

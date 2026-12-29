@@ -26,43 +26,58 @@ def dispatch_layout(policy=None, robots=None):
     return layout
 
 
+def straight(**robots):
+    return lambda robot, point: math.hypot(robots[robot][0] - point[0], robots[robot][1] - point[1])
+
+
+def assign(dispatcher, **robots):
+    """Ask for the robots with these positions. Returns {robot: task ID}."""
+    dispatcher.assign(list(robots), straight(**robots))
+    return {robot: (dispatcher.task_of(robot) or {}).get("id") for robot in robots}
+
+
 class DispatchPolicyTests(unittest.TestCase):
-    def test_nearest_first_gives_the_task_with_the_nearest_pickup(self):
-        dispatcher = Dispatcher(dispatch_layout("nearest-first"))
-        self.assertEqual(dispatcher.take("Robot 1", 0.0, 0.0)["id"], "t2")
-        self.assertEqual(dispatcher.take("Robot 2", 10.0, 0.0)["id"], "t1")
+    def dispatcher(self, policy, **changes):
+        layout = dispatch_layout(policy, **changes)
+        for robot, name in zip(layout["robots"], ("one", "two")):
+            robot["name"] = name
+        return Dispatcher(layout)
 
-    def test_priority_first_gives_the_task_with_the_lowest_priority_number(self):
-        dispatcher = Dispatcher(dispatch_layout("priority-first"))
-        self.assertEqual([dispatcher.take(name, 0.0, 0.0)["id"] for name in ("Robot 1", "Robot 2")], ["t3", "t2"])
+    def test_nearest_first_gives_the_nearest_pair_first(self):
+        self.assertEqual(assign(self.dispatcher("nearest-first"), one=(0, 0), two=(10, 0)), {"one": "t2", "two": "t1"})
+        # Both are nearest to t2. The robot that is nearer to it gets it, also when the other one is first in the list.
+        self.assertEqual(assign(self.dispatcher("nearest-first"), one=(2.9, 0), two=(1, 0)), {"one": "t3", "two": "t2"})
 
-    def test_fifo_gives_the_task_that_waited_longest(self):
-        dispatcher = Dispatcher(dispatch_layout("fifo"))
-        self.assertEqual(dispatcher.take("Robot 1", 0.0, 0.0)["id"], "t1")
-        dispatcher.finish("Robot 1")
-        self.assertEqual([task["id"] for task in dispatcher.queue], ["t2", "t3", "t1"])
-        self.assertEqual(dispatcher.take("Robot 1", 0.0, 0.0)["id"], "t2")
+    def test_priority_first_gives_the_lowest_priority_number_to_the_nearest_robot(self):
+        self.assertEqual(assign(self.dispatcher("priority-first"), one=(0, 0), two=(5, 0)), {"one": "t2", "two": "t3"})
+
+    def test_fifo_gives_the_task_that_waited_longest_to_the_nearest_robot(self):
+        dispatcher = self.dispatcher("fifo")
+        self.assertEqual(assign(dispatcher, one=(0, 0), two=(9, 0)), {"one": "t2", "two": "t1"})
+        dispatcher.finish("two")
+        self.assertEqual([task["id"] for task in dispatcher.queue], ["t3", "t1"])
+        self.assertEqual(assign(dispatcher, two=(9, 0)), {"two": "t3"})
 
     def test_the_default_policy_is_nearest_first(self):
-        self.assertEqual(Dispatcher(dispatch_layout(None)).policy, "nearest-first")
+        self.assertEqual(self.dispatcher(None).policy, "nearest-first")
 
     def test_a_robot_keeps_its_task_until_it_drops_the_product(self):
-        dispatcher = Dispatcher(dispatch_layout("fifo"))
-        task = dispatcher.take("Robot 1", 0.0, 0.0)
-        self.assertIs(dispatcher.take("Robot 1", 9.0, 0.0), task)
-        self.assertEqual(dispatcher.dispatched, [{"t": 0.0, "robot": "Robot 1", "task": "t1"}])
+        dispatcher = self.dispatcher("fifo")
+        self.assertEqual(assign(dispatcher, one=(0, 0)), {"one": "t1"})
+        self.assertEqual(assign(dispatcher, one=(1, 0)), {"one": "t1"})
+        self.assertEqual(dispatcher.dispatched, [{"t": 0.0, "robot": "one", "task": "t1"}])
 
     def test_an_assigned_task_goes_only_to_its_robot(self):
         layout = dispatch_layout("fifo")
         layout["tasks"][0]["robot"] = "r2"
         dispatcher = Dispatcher(layout)
-        self.assertEqual(dispatcher.take("Robot 1", 0.0, 0.0)["id"], "t2")
-        self.assertEqual(dispatcher.take("Robot 2", 0.0, 0.0)["id"], "t1")
+        metres = lambda robot, point: 0.0
+        dispatcher.assign(["Robot 1"], metres)
+        dispatcher.assign(["Robot 2"], metres)
+        self.assertEqual([record["task"] for record in dispatcher.dispatched], ["t2", "t1"])
 
     def test_unassigned_tasks_go_only_to_the_robots_the_controller_controls(self):
-        dispatcher = Dispatcher(dispatch_layout("fifo", robots=["r2"]))
-        self.assertIsNone(dispatcher.take("Robot 1", 0.0, 0.0))
-        self.assertEqual(dispatcher.take("Robot 2", 0.0, 0.0)["id"], "t1")
+        self.assertEqual(assign(self.dispatcher("fifo", robots=["r2"]), one=(0, 0), two=(0, 0)), {"one": None, "two": "t1"})
 
     def test_the_dispatcher_names_the_element_it_cannot_use(self):
         with self.assertRaisesRegex(ValueError, "Main Controller.*'cheapest'.*nearest-first, priority-first, fifo"):
@@ -82,20 +97,41 @@ class BrainDispatchTests(unittest.TestCase):
         layout = dispatch_layout("nearest-first")
         layout["tasks"] = layout["tasks"][:1]
         mas = WarehouseMAS(layout)
-        self.assertEqual(mas.dispatch.dispatched, [{"t": 0.0, "robot": "Robot 1", "task": "t1"}])
-        robot2 = mas.robots[1]
-        self.assertIsNone(robot2.goal)
+        self.assertEqual(mas.dispatch.dispatched, [{"t": 0.0, "robot": "Robot 2", "task": "t1"}])
+        robot1 = mas.robots[0]
+        self.assertIsNone(robot1.goal)
         poses = {r.name: (r.x, r.y, 0.0) for r in mas.robots}
         for _ in range(600):
             outputs = mas.update(poses)
             if len(mas.dispatch.dispatched) == 1:
-                self.assertEqual(outputs["Robot 2"]["target"][2], 0.0)
+                self.assertEqual(outputs["Robot 1"]["target"][2], 0.0)
             poses = bridge_step(mas, poses, outputs, 0.1)
             if len(mas.dispatch.dispatched) == 2:
                 break
-        self.assertEqual([record["robot"] for record in mas.dispatch.dispatched], ["Robot 1", "Robot 2"])
-        self.assertFalse(mas.state["Robot 1"]["has_product"])
-        self.assertEqual(robot2.goal, (9.0, 0.0))
+        self.assertEqual([record["robot"] for record in mas.dispatch.dispatched], ["Robot 2", "Robot 1"])
+        self.assertFalse(mas.state["Robot 2"]["has_product"])
+        self.assertEqual(robot1.goal, (9.0, 0.0))
+
+
+    def test_a_waiting_robot_can_still_go_to_the_charger(self):
+        layout = dispatch_layout("nearest-first")
+        layout["tasks"] = layout["tasks"][:1]
+        layout["chargers"] = [{"id": "c", "name": "Charger", "x": 10.0, "y": 8.0}]
+        mas = WarehouseMAS(layout)
+        mas.batt["Robot 1"] = 0.0
+        for _ in range(3):
+            mas.update({"Robot 1": (0.0, 0.0, 0.0), "Robot 2": (10.0, 2.0, 0.0)})
+        self.assertEqual(mas.robots[0].goal, (10.0, 8.0))
+
+    def test_the_nearest_robot_is_the_one_with_the_shortest_way_not_the_shortest_line(self):
+        layout = dispatch_layout("nearest-first")
+        layout["pickups"], layout["tasks"] = layout["pickups"][:1], layout["tasks"][:1]
+        layout["robots"][0].update(x=9.0, y=5.0)
+        layout["robots"][1].update(x=3.0, y=0.0)
+        layout["obstacles"] = [{"name": "Wall", "x": 9.0, "y": 2.5, "length": 14.0, "width": 0.5}]
+        layout["dropoffs"][0].update(x=5.0, y=-5.0)
+        mas = WarehouseMAS(layout)
+        self.assertEqual([record["robot"] for record in mas.dispatch.dispatched], ["Robot 2"])
 
 
 class GiveWayTests(unittest.TestCase):

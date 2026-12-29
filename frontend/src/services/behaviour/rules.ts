@@ -77,13 +77,23 @@ export interface MovementRules {
   onMove?: Record<string, string>;
 }
 
+/** How an owner that is free gets a job: the one with the shortest way, the lowest priority number, or the longest wait. */
+export const JOB_POLICIES = ['nearest-first', 'priority-first', 'fifo'] as const;
+export type JobPolicy = typeof JOB_POLICIES[number];
+
 /** Elements that give an owner its goals in turn. */
 export interface JobRules {
   class: string;
-  /** The reference from a job to its owner. */
+  /** The reference from a job to its owner. A job without an owner is for each owner that is free. */
   owner: string;
   /** The action word that ends a job. */
   done: string;
+  policy?: JobPolicy;
+  /** The number attribute of a job for `priority-first`. */
+  priority?: string;
+  /** The class and its attribute that hold the policy, when the model gives it. */
+  policyClass?: string;
+  policyAttribute?: string;
 }
 
 export interface BehaviourRules {
@@ -146,7 +156,11 @@ const isRules = (value: unknown): value is BehaviourRules => (
     && isOptional(rule.goTo, goTo => isRecord(goTo) && isText(goTo.link) && isListOf(goTo.classes, isText))
   ))
   && isOptional(value.movement, isMovement)
-  && isOptional(value.jobs, jobs => isRecord(jobs) && isText(jobs.class) && isText(jobs.owner) && isText(jobs.done))
+  && isOptional(value.jobs, jobs => (
+    isRecord(jobs) && isText(jobs.class) && isText(jobs.owner) && isText(jobs.done)
+    && isOptional(jobs.policy, policy => (JOB_POLICIES as readonly unknown[]).indexOf(policy) >= 0)
+    && [jobs.priority, jobs.policyClass, jobs.policyAttribute].every(text => isOptional(text, isText))
+  ))
 );
 
 /** Reads the text of the setting. Throws when it is not a set of rules. */
@@ -382,6 +396,18 @@ export function ruleFindings(metamodel: RulesMetamodel, rules: BehaviourRules): 
     if (!jobReferences.some(reference => reference.name === jobs.owner)) {
       add('jobs.owner', `${jobs.class} has no reference "${jobs.owner}".`);
     }
+    if (filled(jobs.policyClass)) checkClass('jobs.policyClass', jobs.policyClass);
+    [['priority', jobs.class, jobs.priority] as const, ['policyAttribute', jobs.policyClass, jobs.policyAttribute] as const]
+      .forEach(([key, className, attribute]) => {
+        if (filled(attribute) && attributesWhere(id => language.classNames[id] === className).indexOf(attribute) < 0) {
+          add(`jobs.${key}`, `${className || 'No class'} has no attribute "${attribute}".`);
+        }
+      });
+    if (filled(jobs.policyClass) !== filled(jobs.policyAttribute)) {
+      add('jobs.policyAttribute', 'Set both the class and the attribute that hold the policy, or none.');
+    }
+    const byPriority = jobs.policy === 'priority-first' || filled(jobs.policyAttribute);
+    if (byPriority && !filled(jobs.priority)) add('jobs.priority', 'The priority number of a job needs an attribute.');
   }
   return findings;
 }

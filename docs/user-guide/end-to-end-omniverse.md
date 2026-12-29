@@ -141,11 +141,13 @@ A `Task` names a `pickup` (a conveyor), a `dropoff` (an output location), a
 `DispatchPolicy` of the `WarehouseController` chooses the task for each robot
 that needs one:
 
-| `DispatchPolicy` | The robot takes |
+| `DispatchPolicy` | What happens first |
 | --- | --- |
-| `nearest-first` (the default) | the waiting task with the pickup nearest to the robot |
-| `priority-first` | the waiting task with the lowest `Priority` number |
-| `fifo` | the task that has waited longest |
+| `nearest-first` (the default) | the free robot and the waiting task with the shortest way between them |
+| `priority-first` | the waiting task with the lowest `Priority` number, for the nearest free robot |
+| `fifo` | the task that has waited longest, for the nearest free robot |
+
+The way is the length of the route on the walkways, not a straight line.
 
 Validation in Studio reports an error for any other `DispatchPolicy` value,
 because the brain does not start with it.
@@ -156,10 +158,11 @@ the product. Then the task waits for a robot again, because the conveyors keep
 producing. A robot without a task stops until a task is free. The brain runs
 one controller and stops before the run if the model has more.
 
-The starter has one controller with `nearest-first` and two tasks, one for
-each robot. `Mobile Robot Resource` takes `Task 1` and `Mobile Robot Resource
-#2` takes `Task 2`, in the order of the tasks in the Visual Components
-`Config.java`.
+The starter has one controller with `nearest-first` and two tasks that name no
+robot, so the brain sends each robot to its nearest conveyor. The timed run on
+the **Behaviours** page follows the same policy. To keep a task for one robot,
+set `assignedTo`. The Visual Components `Config.java` has an empty robot name for
+a task without `assignedTo`.
 
 Robots also give way by priority, as in the Visual Components robot script.
 If a robot with a lower `Priority` number comes nearer than the robot's

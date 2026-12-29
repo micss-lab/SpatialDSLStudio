@@ -25,7 +25,7 @@ export interface NetNames {
   /** One unit or area of a resource place. */
   unit: (placeId: string, unit: string) => Named;
   behaviourOf: (id: string) => Named;
-  /** The transition only moves an owner to the next area. */
+  /** The transition only moves an owner to the next area, or gives it a job. It is not a step of a behaviour. */
   isMove: (transitionId: string) => boolean;
   /** The resource place holds the free room of areas. */
   isSpace: (placeId: string) => boolean;
@@ -66,7 +66,7 @@ export function namesOf(net: SystemNet, model: SystemModel): NetNames {
     state: id => partOfNet(id, places.get(id)?.name),
     transition: id => {
       const transition = transitions.get(id);
-      if (transition && isMove(id)) return { name: `Move on, in ${partOfNet(transition.from, places.get(transition.from)?.name).name}` };
+      if (transition && isMove(id)) return { name: `${transition.choose ? 'Take a job' : 'Move on'}, in ${partOfNet(transition.from, places.get(transition.from)?.name).name}` };
       return partOfNet(id, transition?.name);
     },
     unit: (placeId, unit) => {

@@ -8,7 +8,7 @@ import { codeGenerationEngine } from '../../services/pipeline/code-generation.en
 const root = path.resolve(__dirname, '../../../..');
 const read = <T>(filename: string): T => JSON.parse(fs.readFileSync(path.join(root, filename), 'utf8'));
 
-it('gives the starter tasks to the robot brain in the order of the Visual Components Config.java', async () => {
+it('lets the robot brain choose the nearest robot for the starter tasks, which name no robot', async () => {
   const model = read<Model>('frontend/src/examples/data/smart-warehouse-model.json');
   const metamodel = read<Metamodel>('frontend/src/examples/data/smart-warehouse-metamodel.json');
   const generate = async (filename: string) => {
@@ -22,8 +22,8 @@ it('gives the starter tasks to the robot brain in the order of the Visual Compon
   const tasks = [...config.matchAll(/new TaskSpec\(\s*("[^"]*"),\s*("[^"]*"),\s*"[^"]*",\s*\d+,\s*("[^"]*"),\s*("[^"]*"),\s*("[^"]*")/g)]
     .map(([, , name, robot, pickup, dropoff]) => [name, robot, pickup, dropoff].map(value => JSON.parse(value)));
   expect(tasks).toEqual([
-    ['Task 1', 'Robot1', 'Conveyor', 'Output Location'],
-    ['Task 2', 'Robot2', 'Conveyor #2', 'Output Location'],
+    ['Task 1', '', 'Conveyor', 'Output Location'],
+    ['Task 2', '', 'Conveyor #2', 'Output Location'],
   ]);
   expect(config).toContain('"nearest-first"');
   expect(JSON.parse(layout).controllers).toEqual([expect.objectContaining({ dispatchPolicy: 'nearest-first' })]);
@@ -48,7 +48,10 @@ print(json.dumps([[tasks[record["task"]]["name"], opc[record["robot"]], names[ta
       cwd: path.join(root, 'examples/omniverse-assets/warehouse_sim'),
       encoding: 'utf8',
     }));
-    expect(brainOrder).toEqual(tasks);
+    expect(brainOrder.sort()).toEqual([
+      ['Task 1', 'Robot2', 'Conveyor', 'Output Location'],
+      ['Task 2', 'Robot1', 'Conveyor #2', 'Output Location'],
+    ]);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

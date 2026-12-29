@@ -59,7 +59,8 @@ export function unfinishedFindings(rules: BehaviourRules): RuleFinding[] {
 const PARTS: Record<string, string> = {
   set: '', name: 'name', attribute: 'attribute', default: 'start value', condition: 'condition', after: 'time to wait', expected: 'expected time',
   seconds: 'seconds', goTo: 'go to', link: 'link', classes: 'class', class: 'class', leave: 'leave', capacity: 'capacity', direction: 'direction',
-  speedLimit: 'speed limit', start: 'start action', speed: 'speed', onMove: 'change in a move', done: 'last action', owner: 'owner',
+  speedLimit: 'speed limit', start: 'start action', speed: 'speed', onMove: 'change in a move', done: 'last action', owner: 'owner', priority: 'priority attribute',
+  policyClass: 'class with the choice', policyAttribute: 'attribute with the choice',
 };
 
 /** Where a finding is, in the words of the form. */

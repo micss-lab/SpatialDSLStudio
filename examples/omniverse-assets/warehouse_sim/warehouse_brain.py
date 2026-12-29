@@ -202,10 +202,10 @@ class WarehouseMAS:
             self.threshold[robot.name] = spec.get("collisionThresholdM") or DEFAULT_COLLISION_THRESHOLD
             self.offset[robot.name] = spec.get("avoidanceOffsetM") or DEFAULT_AVOIDANCE_OFFSET
             self.yielding[robot.name] = None
-            if self.dispatch.tasks:
-                self._go_to_task(robot)
-            else:
+            if not self.dispatch.tasks:
                 self.controller.set_goal(robot, self.pickups[index % len(self.pickups)])
+        if self.dispatch.tasks:
+            self._go_to_tasks(self.robots)
 
     def opc_names(self):
         """Robot{n} identifiers, matching the WarehouseMAS 1-indexed scheme."""
@@ -229,29 +229,40 @@ class WarehouseMAS:
         return True
 
     def _go(self, robot, goal):
-        self.state[robot.name]["activity"] = "moving"
+        self.state[robot.name].update(activity="moving", awaiting_task=False)
         if self.yielding[robot.name]:
             self.yielding[robot.name]["goal"] = goal
         else:
             self.controller.set_goal(robot, goal)
 
-    def _go_to_task(self, robot):
-        task = self.dispatch.take(robot.name, robot.x, robot.y, round(self.steps * self.control_dt, 6))
-        self.state[robot.name]["awaiting_task"] = task is None
-        if task is None:
-            self._go(robot, None)
-            self.state[robot.name]["activity"] = "waiting"
-        else:
-            self._go(robot, task["pickup"])
+    def _go_to_tasks(self, robots):
+        """Send the robots to their tasks. The ones without a task get one together, so that each task finds its best robot."""
+        by_name = {robot.name: robot for robot in robots}
+        lengths = {}
+
+        def metres(name, point):
+            if name not in lengths:
+                lengths[name] = nav.way_lengths(self.grid, (by_name[name].x, by_name[name].y))
+            return lengths[name].get(self.grid.world_to_cell(*self.grid.approach_point(point)), float("inf"))
+
+        self.dispatch.assign(list(by_name), metres, round(self.steps * self.control_dt, 6))
+        for robot in robots:
+            task = self.dispatch.task_of(robot.name)
+            if task is None:
+                self._go(robot, None)
+                self.state[robot.name].update(activity="waiting", awaiting_task=True)
+            else:
+                self._go(robot, task["pickup"])
+
+    def _waiting_robots(self):
+        return [robot for robot in self.robots if self.state[robot.name].get("awaiting_task")]
 
     def _finish_task(self, robot):
-        """Release the robot's task. Robots that already wait for a task ask before this robot asks again."""
+        """Release the robot's task. Robots that already wait for a task get one before this robot asks again."""
         if self.dispatch.task_of(robot.name) is None:
             return
         self.dispatch.finish(robot.name)
-        for other in self.robots:
-            if self.state[other.name].get("awaiting_task"):
-                self._go_to_task(other)
+        self._go_to_tasks(self._waiting_robots())
 
     def _nearer_ranked(self, robot):
         """The robots with a lower Priority number than this robot that are nearer than its CollisionThreshold."""
@@ -289,7 +300,7 @@ class WarehouseMAS:
                 if param(transition, "pickup"):
                     self._go(robot, self.pickup_by_id[param(transition, "pickup")])
                 elif self.dispatch.tasks:
-                    self._go_to_task(robot)
+                    self._go_to_tasks([robot])
                 else:
                     self._go(robot, self.pickups[st["pickup"]])
             elif action == "GoToDropoff":
@@ -337,12 +348,11 @@ class WarehouseMAS:
             if self.state[robot.name]["activity"] != "charging":
                 self.batt[robot.name] = max(0.0, self.batt[robot.name] - moved * self.drain_per_m)
 
+        self._go_to_tasks(self._waiting_robots())
         for robot in self.robots:
             if self.state[robot.name]["activity"] == "charging":
                 self.batt[robot.name] = min(self.cap[robot.name],
                                             self.batt[robot.name] + self.crate[robot.name] * self.control_dt)
-            if self.state[robot.name].get("awaiting_task"):
-                self._go_to_task(robot)
             self._step(robot)
 
         for robot in self.robots:
