@@ -8,11 +8,15 @@ import { CodeGenerationResult } from '../../../models/types';
 import { CloudAccount, cloudRunService } from '../../../services/cloud-run/cloud-run.service';
 import { commandNotebook } from '../../../services/cloud-run/notebook-template';
 import {
-  defaultRunValues, findRunNotebook, RunNotebook, RunSetting, RunValues, runValueProblem,
+  defaultRunValues, findRunNotebook, prepareRunNotebook, RunNotebook, RunSetting, RunValues, runValueProblem,
 } from '../../../services/cloud-run/run-notebook';
+import { downloadAllFilesAsZip, downloadFile } from '../utils/fileDownload';
 
 const KEY_PAGE = 'https://www.kaggle.com/settings';
 const EXAMPLE_COMMAND = 'python3 main.py --record "$STUDIO_RESULTS/observations.jsonl"';
+
+/** Not a name of the user, because the notebook looks for the one with that name in the ZIP file. */
+const BY_HAND_NOTEBOOK = 'studio-run-by-hand.ipynb';
 
 const words = (error: unknown, fallback: string) => error instanceof Error && error.message ? error.message : fallback;
 
@@ -204,6 +208,11 @@ export const RunDialog: React.FC<RunDialogProps> = ({ projectId, modelId, title,
     }
   };
 
+  const downloadNotebook = () => {
+    const { filename, content } = files.find(file => file.filename === notebook!.filename)!;
+    downloadFile(prepareRunNotebook(filename, content, values), BY_HAND_NOTEBOOK);
+  };
+
   return (
     <Dialog open onClose={onClose} maxWidth="sm" fullWidth aria-labelledby="run-dialog-title">
       <DialogTitle id="run-dialog-title">Run on Kaggle</DialogTitle>
@@ -234,6 +243,16 @@ export const RunDialog: React.FC<RunDialogProps> = ({ projectId, modelId, title,
                   <SettingField key={setting.name} setting={setting} value={values[setting.name]}
                     onChange={value => setChanged(previous => ({ ...previous, [setting.name]: value }))} />
                 ))}
+                <Stack spacing={1}>
+                  <Typography variant="body2" color="text.secondary">
+                    You can also run it yourself, without a key: at Kaggle, at Google Colab or on your computer. Download the notebook with
+                    your answers, and the files. The guide “Run your own code” gives the steps.
+                  </Typography>
+                  <Stack direction="row" gap={1} flexWrap="wrap">
+                    <Button size="small" disabled={Boolean(missing)} onClick={downloadNotebook}>Download the notebook</Button>
+                    <Button size="small" onClick={() => { void downloadAllFilesAsZip(files); }}>Download the files</Button>
+                  </Stack>
+                </Stack>
               </>
             )}
             {error && <Alert severity="error">{error}</Alert>}

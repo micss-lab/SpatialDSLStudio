@@ -21,6 +21,58 @@ two things:
 | Your own program, such as another robot controller | Add it in [My Files](code-generation.md#add-your-own-files), and give the command that starts it |
 | Code that runs on your own computer | Import the recording in **Simulation Results** |
 
+## Test it yourself first
+
+There are three ways to run the same files. Each one gives a recording for
+Studio, so you can start with the fastest.
+
+| Way | Use it to | You need |
+| --- | --- | --- |
+| [On your computer](#on-your-computer) | Test a change in seconds | The programming language on your computer |
+| [By hand at Kaggle](#by-hand-at-kaggle-or-google-colab) | See each cell and its errors while it runs | A Kaggle account, no key in Studio |
+| [**Run on Kaggle**](#start-a-run) | Get the report without more steps | A Kaggle key in Studio |
+
+### On your computer
+
+1. Generate the code, and click **Download All** in **Generated Files**.
+2. Unpack the ZIP file, and open a terminal in its folder.
+3. Start the code with the command of the run. For the behaviour controller:
+
+   ```bash
+   python3 main.py --simulate 600 --devices --record observations.jsonl
+   ```
+
+   If your own command uses `$STUDIO_RESULTS`, set it first:
+
+   ```bash
+   export STUDIO_RESULTS="$PWD/results" && mkdir -p "$STUDIO_RESULTS"
+   ```
+
+4. In **Simulation Results**, click **Import report or recording** and choose
+   `observations.jsonl`. Select the model, and click **Save report**.
+
+When you change a file on your computer, upload it in **My Files** too. If not,
+the next generation has the old file.
+
+### By hand at Kaggle or Google Colab
+
+1. Generate the code, and click **Run on Kaggle**. You do not need a key.
+2. Answer the questions, and click **Download the notebook** and **Download the
+   files**. Do not unpack the ZIP file.
+3. At [kaggle.com/code](https://www.kaggle.com/code), click **New Notebook**.
+   Select **File > Import Notebook** and give it `studio-run-by-hand.ipynb`.
+4. Select **File > Upload input > Upload dataset**, and give it the ZIP file.
+   Keep **Private**.
+5. Click **Run All**. The first cell finds the files.
+6. Download `observations.jsonl` from the folder `results` in **Output**, and
+   import it in **Simulation Results**.
+
+At Google Colab, upload the notebook, put the ZIP file in the **Files** panel,
+and select **Runtime > Run all**. The notebook also works in Jupyter on your
+computer: put it in a new folder with the ZIP file.
+
+After a new generation, use the new ZIP file and remove the old one.
+
 ## Connect Kaggle
 
 You do this one time.
@@ -190,6 +242,8 @@ the code.
 | `Maximum batch GPU session count of 2 reached` | Your Kaggle account runs two GPU notebooks already. Wait until one stops, or stop one at Kaggle, and start the run again |
 | `it wrote no observations.jsonl` | The code did not write the file in `$STUDIO_RESULTS`. Look at the log with **Open at Kaggle** |
 | `it belongs to a different model or generation` | Generate the code again from this model |
+| `Add the ZIP file of Studio` | The notebook did not find the files. At Kaggle, add the ZIP file as a dataset. Elsewhere, put it in the folder of the notebook |
+| `Keep only one of these` | The notebook found the files more than one time, for example an old ZIP file. Remove the others |
 | `The generated files have 2 notebooks` | Keep one notebook, in **My Files** or in the templates |
 
 ## Glossary
