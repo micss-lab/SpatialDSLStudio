@@ -104,6 +104,9 @@ export interface UploadedModel {
   filename?: string;
 }
 
+/** The names of the files in a folder of the 3D model library. */
+export type ListModelLibraryFolder = (folder: string) => Promise<string[]>;
+
 /** Reads an uploaded 3D model by its file ID. */
 export type ReadUploadedModel = (fileId: string) => Promise<UploadedModel | undefined>;
 
@@ -130,6 +133,7 @@ export interface BundleSceneAssetsOptions {
   /** The text files generated in the same run, by output filename. */
   generatedFiles: Record<string, string>;
   readModelLibraryFile: ReadModelLibraryFile;
+  listModelLibraryFolder: ListModelLibraryFolder;
   readUploadedModel?: ReadUploadedModel;
 }
 
@@ -438,10 +442,18 @@ export const readSceneUploads = async (
   return files;
 };
 
+/** The names of the modules that a Python program imports. */
+const pythonImports = (text: string): string[] => (
+  Array.from(text.matchAll(/^[ \t]*(?:from[ \t]+(\w+)|import[ \t]+([^#\n]+))/gm)).flatMap(([, from, list]) => (
+    from ? [from] : list.split(',').map(name => name.trim().split(/\W/)[0])
+  ))
+);
+
 /**
  * Collects every 3D asset file a generated scene needs, so the bundle opens
  * on its own: the files the generated USD layers refer to, the files the
- * asset manifest names, and every file those refer to in turn. Library files
+ * asset manifest names, and every file those refer to in turn. A Python
+ * program also brings the modules that it imports from its folder. Library files
  * are copied from Studio's 3D model library; uploaded models are converted to
  * USD. Files that cannot be found are reported as warnings.
  */
@@ -451,6 +463,7 @@ export const bundleSceneAssets = async (options: BundleSceneAssetsOptions): Prom
   const files = new Map<string, Uint8Array>();
   const visited = new Set<string>();
   const queue: Array<{ path: string; from: string }> = [];
+  const folders = new Map<string, string[]>();
 
   const follow = (from: string, assetPath: string): void => {
     let resolved: string;
@@ -523,6 +536,17 @@ export const bundleSceneAssets = async (options: BundleSceneAssetsOptions): Prom
       }
     }
     files.set(path, data);
+    if (libraryPath.endsWith('.py')) {
+      const folder = libraryPath.slice(0, libraryPath.lastIndexOf('/') + 1);
+      try {
+        if (!folders.has(folder)) folders.set(folder, await options.listModelLibraryFolder(folder));
+      } catch (error) {
+        folders.set(folder, []);
+        warnings.push(error instanceof Error ? error.message : String(error));
+      }
+      pythonImports(utf8Decode(data)).map(name => `${name}.py`).filter(name => folders.get(folder)!.includes(name))
+        .forEach(name => queue.push({ path: `${MODEL_LIBRARY_PREFIX}${folder}${name}`, from: path }));
+    }
     if (isTextUsdLayer(data)) {
       try {
         usdAssetPaths(utf8Decode(data), path).forEach(assetPath => follow(path, assetPath));

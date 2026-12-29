@@ -24,6 +24,8 @@ behaviour nets in behaviour.py; this module runs the nets, manages the battery
 
 Run:
   python3 warehouse_brain.py --layout warehouse_layout.json
+Your own brain can use the server of this module: write a class with `robots`
+and `update` (see serve), and start it with main(YourBrain).
 Requires: asyncua  (pip install asyncua) for the OPC UA server only. The MAS
 logic (WarehouseMAS) has no OPC UA dependency and is unit-tested standalone.
 """
@@ -37,8 +39,9 @@ import time
 
 import nav
 from behaviour import param, robot_behaviours
+from brain_link import ENDPOINT_VARIABLE, LAYOUT_VARIABLE, NAMESPACE
 from dispatch import Dispatcher
-from layout import load_layout, scene_bounds
+from layout import default_layout_path, load_layout, scene_bounds
 
 DRAIN_PER_M = 0.06          # battery percent consumed per metre travelled
 DEFAULT_RADIUS = 0.7  # m, for a robot without a modelled size
@@ -106,10 +109,38 @@ def check_reachable(grid, layout):
                          "or add a walkway." % ", ".join(blocked))
 
 
+def floor_grid(layout, *, bounds=None, cell=0.5, radius=None):
+    """Where robots can drive: on the walkways, round solid elements, and not in closed areas."""
+    if bounds is None:
+        bounds = scene_bounds(layout, include_drones=False)
+    if radius is None:
+        radius = largest_radius(layout)
+    area = lambda rec: (rec["x"], rec["y"], rec["length"] / 2.0, rec["width"] / 2.0, rec.get("yaw", 0.0))
+    walkways = [area(w) for w in layout.get("walkways", [])]
+    if walkways:
+        check_on_walkways(layout, walkways)
+    lanes = walkway_lanes(layout)
+    no_go = [area(closed) for closed in layout.get("noGoAreas", [])]
+    grid = nav.OccupancyGrid(bounds[0], bounds[1], bounds[2], bounds[3], cell, solid_areas(layout),
+                             inflate=radius, drivable=walkways, lanes=lanes, no_go=no_go)
+    if no_go or any(lane.heading for lane in lanes):
+        check_reachable(grid, layout)
+    return grid
+
+
+def opc_names(robots):
+    """Robot{n} identifiers, matching the WarehouseMAS 1-indexed scheme."""
+    return {robot.name: "Robot%d" % number for number, robot in enumerate(robots, 1)}
+
+
 def robot_radius(record):
     """The circle around the robot's modelled size, so it has room to turn at any point."""
     length, width = record.get("length"), record.get("width")
     return math.hypot(length, width) / 2.0 if length and width else DEFAULT_RADIUS
+
+
+def largest_radius(layout):
+    return max((robot_radius(robot) for robot in layout["robots"]), default=DEFAULT_RADIUS)
 
 
 class WarehouseMAS:
@@ -146,18 +177,8 @@ class WarehouseMAS:
         if bounds is None:
             bounds = scene_bounds(layout, include_drones=False)
         if radius is None:
-            radius = max(robot_radius(r) for r in layout["robots"]) if layout["robots"] else DEFAULT_RADIUS
-        walkways = [(w["x"], w["y"], w["length"] / 2.0, w["width"] / 2.0, w.get("yaw", 0.0))
-                    for w in layout.get("walkways", [])]
-        if walkways:
-            check_on_walkways(layout, walkways)
-        lanes = walkway_lanes(layout)
-        no_go = [(area["x"], area["y"], area["length"] / 2.0, area["width"] / 2.0, area.get("yaw", 0.0))
-                 for area in layout.get("noGoAreas", [])]
-        self.grid = nav.OccupancyGrid(bounds[0], bounds[1], bounds[2], bounds[3], cell, solid_areas(layout),
-                                      inflate=radius, drivable=walkways, lanes=lanes, no_go=no_go)
-        if no_go or any(lane.heading for lane in lanes):
-            check_reachable(self.grid, layout)
+            radius = largest_radius(layout)
+        self.grid = floor_grid(layout, bounds=bounds, cell=cell, radius=radius)
         self.robots = [nav.Robot(r["name"], r["x"], r["y"], radius=radius,
                                  max_speed=r.get("maxSpeedMps") or max_speed,
                                  safe_distance=r.get("safeDistanceM") or 0.0)
@@ -208,8 +229,7 @@ class WarehouseMAS:
             self._go_to_tasks(self.robots)
 
     def opc_names(self):
-        """Robot{n} identifiers, matching the WarehouseMAS 1-indexed scheme."""
-        return {r.name: "Robot%d" % (i + 1) for i, r in enumerate(self.robots)}
+        return opc_names(self.robots)
 
     def _nearest_charger(self, robot):
         return min(self.chargers, key=lambda c: math.hypot(robot.x - c[0], robot.y - c[1]))
@@ -390,22 +410,31 @@ def step_window(window, steps, size=STEP_WINDOW):
     return (window + added)[-size:]
 
 
-def serve(mas, endpoint, hz, stop=None):
-    """Host the OPC UA server and run the control loop until `stop` is set or Ctrl+C. Requires asyncua."""
+def serve(brain, endpoint, hz, stop=None):
+    """Host the OPC UA server and run the control loop until `stop` is set or Ctrl+C. Requires asyncua.
+
+    `brain` is a WarehouseMAS, or an object of your own class with:
+      robots            the robots in the order of the layout, each with name, x, y and heading
+      update(reported)  takes {name: (x, y, headingDeg)} and returns {name: {"target": (x, y, speed)}}.
+                        A robot's result can also have "state", "has_product" and "battery".
+      fired             optional: the behaviour steps, as WarehouseMAS records them
+    """
     from asyncua.sync import Server
     from asyncua import ua
 
     server = Server()
     server.set_endpoint(endpoint)
     server.set_server_name("WarehouseMAS")
-    idx = server.register_namespace("urn:warehouse:mas")
+    server.set_security_policy([ua.SecurityPolicyType.NoSecurity])
+    idx = server.register_namespace(NAMESPACE)
     objects = server.nodes.objects
     # asyncua 3 takes a node ID only in add_variable_with_id, which asyncua 1 does not have.
     add = getattr(objects, "add_variable_with_id", objects.add_variable)
 
-    opc = mas.opc_names()
+    opc = opc_names(brain.robots)
+    capacity = getattr(brain, "cap", {})
     loc, tgt, state, product, battery, steps = {}, {}, {}, {}, {}, {}
-    for robot in mas.robots:
+    for robot in brain.robots:
         def variable(name, value, kind):
             node = "%s/%s" % (opc[robot.name], name)
             return add(ua.NodeId(node, idx), ua.QualifiedName(node, 0), ua.Variant(value, kind))
@@ -416,31 +445,32 @@ def serve(mas, endpoint, hz, stop=None):
         tgt[robot.name].set_writable()
         state[robot.name] = variable("State", "idle", ua.VariantType.String)
         product[robot.name] = variable("HasProduct", False, ua.VariantType.Boolean)
-        battery[robot.name] = variable("BatteryLevel", mas.cap[robot.name], ua.VariantType.Double)
+        battery[robot.name] = variable("BatteryLevel", capacity.get(robot.name, DEFAULT_CAPACITY), ua.VariantType.Double)
         steps[robot.name] = variable("Steps", [], ua.VariantType.String)
 
     server.start()
-    print("[brain] WarehouseMAS OPC UA server on %s (ns=%d, urn:warehouse:mas)" % (endpoint, idx))
+    print("[brain] OPC UA server on %s (ns=%d, %s)" % (endpoint, idx, NAMESPACE), flush=True)
     period = 1.0 / hz
     stop = stop or threading.Event()
-    windows = {robot.name: [] for robot in mas.robots}
+    windows = {robot.name: [] for robot in brain.robots}
     written = 0
     try:
         while not stop.is_set():
             reported = {}
-            for robot in mas.robots:
+            for robot in brain.robots:
                 value = loc[robot.name].read_value()
                 if value and len(value) >= 3:
                     reported[robot.name] = (float(value[0]), float(value[1]), float(value[2]))
-            outputs = mas.update(reported)
-            fired, written = mas.fired[written:], len(mas.fired)
-            for robot in mas.robots:
+            outputs = brain.update(reported)
+            history = getattr(brain, "fired", [])
+            fired, written = history[written:], len(history)
+            for robot in brain.robots:
                 out = outputs[robot.name]
                 tx, ty, speed = out["target"]
                 tgt[robot.name].write_value([tx, ty, speed], ua.VariantType.Double)
-                state[robot.name].write_value(out["state"])
-                product[robot.name].write_value(bool(out["has_product"]))
-                battery[robot.name].write_value(float(out["battery"]), ua.VariantType.Double)
+                state[robot.name].write_value(str(out.get("state", "")))
+                product[robot.name].write_value(bool(out.get("has_product", False)))
+                battery[robot.name].write_value(float(out.get("battery", DEFAULT_CAPACITY)), ua.VariantType.Double)
                 own = [step for step in fired if step["robot"] == robot.name]
                 if own:
                     windows[robot.name] = step_window(windows[robot.name], own)
@@ -454,25 +484,23 @@ def serve(mas, endpoint, hz, stop=None):
 
 
 def parse_args():
-    here = os.path.dirname(os.path.abspath(__file__))
-    parser = argparse.ArgumentParser(description="Warehouse MAS brain (OPC UA server).")
-    parser.add_argument("--layout", default=os.path.join(here, "warehouse_layout.json"))
-    parser.add_argument("--endpoint", default="opc.tcp://0.0.0.0:4840/warehouse/mas")
+    parser = argparse.ArgumentParser(description="Robot brain (OPC UA server).")
+    parser.add_argument("--layout", default=os.environ.get(LAYOUT_VARIABLE) or default_layout_path())
+    parser.add_argument("--endpoint", default=os.environ.get(ENDPOINT_VARIABLE) or "opc.tcp://0.0.0.0:4840/warehouse/mas")
     parser.add_argument("--hz", type=float, default=10.0)
     return parser.parse_args()
 
 
-def main():
+def main(brain_class=WarehouseMAS):
     args = parse_args()
     layout = load_layout(args.layout)
     try:
-        mas = WarehouseMAS(layout)
+        brain = brain_class(layout)
     except ValueError as error:
         raise SystemExit("[brain] %s" % error)
     print("[brain] %d robots, %d obstacles, %d pickups, %d dropoffs, %d chargers, %d walkways"
-          % (len(mas.robots), len(layout["obstacles"]), len(mas.pickups), len(mas.dropoffs), len(mas.chargers),
-             len(layout["walkways"])))
-    serve(mas, args.endpoint, args.hz)
+          % tuple(len(layout[group]) for group in ("robots", "obstacles", "pickups", "dropoffs", "chargers", "walkways")))
+    serve(brain, args.endpoint, args.hz)
 
 
 if __name__ == "__main__":

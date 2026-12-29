@@ -47,6 +47,7 @@ const readLibrary = async (relativePath: string) => {
   const file = path.resolve(process.cwd(), '..', 'examples/omniverse-assets', relativePath);
   return fs.existsSync(file) ? new Uint8Array(fs.readFileSync(file)) : undefined;
 };
+const listLibrary = async (folder: string) => fs.readdirSync(path.resolve(process.cwd(), '..', 'examples/omniverse-assets', folder));
 
 beforeAll(() => codegenHandlebarsService.registerAllHelpers());
 
@@ -61,7 +62,7 @@ describe('Template previews of the Smart Warehouse Omniverse USD configuration',
       codegenModelGenerationService.previewTemplate(smartWarehouseModel.id, template, project.assets)
     ));
     const { files } = await codegenModelGenerationService.generateProjectCodeFromModel(
-      smartWarehouseModel.id, project.id, readLibrary, async () => undefined
+      smartWarehouseModel.id, project.id, readLibrary, async () => undefined, listLibrary
     );
 
     expect(previews.map(preview => preview.error)).toEqual(previews.map(() => undefined));

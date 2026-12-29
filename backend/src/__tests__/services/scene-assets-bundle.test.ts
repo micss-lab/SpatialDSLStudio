@@ -111,6 +111,14 @@ describe('Self-contained Omniverse bundles', () => {
     run.files.filter(file => file.filename.startsWith('omniverse-assets/')).forEach(file => expect(file.contentHash).toBeTruthy());
   });
 
+  it('carries the example of an own robot brain beside the generated files', async () => {
+    const { files } = await codeGenerationEngine.generateRun(warehouse, metamodel, templates, { assets, ownFiles: project.files });
+
+    expect(files.filter(file => file.own)).toEqual([expect.objectContaining({
+      filename: 'my_brain.py', content: fs.readFileSync(path.join(repoRoot, 'examples/own-brain/my_brain.py'), 'utf8'),
+    })]);
+  });
+
   it('carries the robot brain and the Isaac Sim bridge as text, unchanged', async () => {
     const run = await codeGenerationEngine.generateRun(warehouse, metamodel, templates, { assets });
     const files = new Map(run.files.map(file => [file.filename, file]));

@@ -8,12 +8,13 @@ import { codegenContextBuilderService } from './codegen-context-builder.service'
 import { codegenInheritanceUtilsService } from './codegen-inheritance-utils.service';
 import { codegenProjectCrudService } from './codegen-project-crud.service';
 import { codegenTemplateCrudService } from './codegen-template-crud.service';
-import { readModelLibraryFile, readUploadedModel } from './model-library.service';
+import { listModelLibraryFolder, readModelLibraryFile, readUploadedModel } from './model-library.service';
 import { base64Encode, utf8Decode } from './packaging/bytes';
 import { MODEL_LIBRARY_PREFIX, ReadModelLibraryFile, packScene } from './packaging/ar-package';
 import {
   ASSET_MANIFEST_PATH,
   AssetBindings,
+  ListModelLibraryFolder,
   PlanSceneAssetsOptions,
   ReadUploadedModel,
   SceneAssetChoice,
@@ -146,7 +147,8 @@ export class CodegenModelGenerationService {
     modelId: string,
     projectId: string,
     readLibraryFile: ReadModelLibraryFile = readModelLibraryFile,
-    readUploaded: ReadUploadedModel = readUploadedModel
+    readUploaded: ReadUploadedModel = readUploadedModel,
+    listLibraryFolder: ListModelLibraryFolder = listModelLibraryFolder
   ): Promise<CodeGenerationRun> {
     const project = codegenProjectCrudService.getProjectById(projectId);
     if (!project) {
@@ -184,6 +186,7 @@ export class CodegenModelGenerationService {
         plan,
         generatedFiles: textFiles,
         readModelLibraryFile: readLibraryFile,
+        listModelLibraryFolder: listLibraryFolder,
         readUploadedModel: async fileId => uploads.get(fileId),
       })
       : { files: [], warnings: [] };

@@ -14,6 +14,11 @@ simulator over OPC UA.
   (A* global paths + local reciprocal collision avoidance), runs each robot's
   behaviour (by default, ferrying between pickups and drop-offs), and writes
   `Target`.
+- **Link** (`brain_link.py`): the simulator's side of the OPC UA link. A brain in
+  another program or language can replace `warehouse_brain.py`, see
+  [Your own brain](#your-own-brain).
+- **Quick simulator** (`run_standin_sim.py`): moves the robots without Isaac Sim
+  and without physics.
 - **Planner** (`nav.py`): engine-independent A* + dynamic-window avoidance.
 - **Behaviour** (`behaviour.py`): the robot behaviour nets that the brain runs.
 - **Dispatch** (`dispatch.py`): gives each robot a task from the model.
@@ -64,6 +69,25 @@ config uses (SimulationToServer / ServerToSimulation variable groups), and the
 same `Robot{n}/Location`, `/Target`, `/State`, `/HasProduct`, and
 `/BatteryLevel` node names. `Robot{n}/Steps` is not in the Visual Components
 configuration.
+
+The simulator needs `Location` and `Target`. It uses the other nodes when the
+brain has them.
+
+### Your own brain
+
+A brain is a program in any language that hosts these nodes. The program that
+starts it gives it two environment variables:
+
+- `STUDIO_LAYOUT`: the path of `warehouse_layout.json`;
+- `STUDIO_OPCUA_ENDPOINT`: the address at which the brain hosts its server.
+
+Test it from the folder of the download with
+`python3 omniverse-assets/warehouse_sim/run_standin_sim.py --brain "python3 my_brain.py"`.
+In Python, a class with `robots` and `update` can use the server of
+`warehouse_brain.py` through `main(YourBrain)`. The Unity sample works with the
+same brain.
+
+### Behaviour steps
 
 Each entry of `Robot{n}/Steps` is a JSON object string, for example
 `{"behaviourId":"default","from":"default/to_pickup","seq":1,"to":"default/to_dropoff","transitionId":"default/picked-up"}`.

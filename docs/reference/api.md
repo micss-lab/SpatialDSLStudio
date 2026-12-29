@@ -391,6 +391,9 @@ Base: `/api/tests`
 
 - `GET /api/model-library/<kit>/<path>` (signed in)
 
+With a folder and a last `/`, for example `warehouse_sim/`, it answers
+`{ "files": ["..."] }`, the names of the files that it serves from that folder.
+
 Serves the robot and prop 3D model files that generated OpenUSD layers refer to
 under `omniverse-assets/`, and the warehouse simulation programs that
 configurations list under `programs`. `<kit>` is `warehouse-kit`,

@@ -19,6 +19,7 @@ two things:
 | Your own templates, and one command that runs the code | Type the command in **Run on Kaggle** |
 | A run with more steps, such as an installation | Give Studio your own notebook |
 | Your own program, such as another robot controller | Add it in [My Files](code-generation.md#add-your-own-files), and give the command that starts it |
+| Your own robot brain for the Smart Warehouse | See [Your Own Robot Brain](own-robot-brain.md) |
 | Code that runs on your own computer | Import the recording in **Simulation Results** |
 
 ## Test it yourself first
@@ -96,8 +97,9 @@ settings.
 4. When the notification comes, click it. Studio opens the report.
 
 **Simulation Results** shows each run and its status. A GPU run can wait for some
-minutes until Kaggle has a free machine. Click **Stop** to end a run. If a run
-fails, you see the last lines of its log.
+minutes until Kaggle has a free machine, or for hours when Kaggle is busy. Studio
+waits for one day. Click **Stop** to end a run. If a run fails, you see the last
+lines of its log.
 
 You can have two active runs. Studio sends the generated files to a private
 dataset in your Kaggle account, and removes them after the run. The private

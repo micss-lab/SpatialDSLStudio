@@ -219,8 +219,8 @@ export const RunDialog: React.FC<RunDialogProps> = ({ projectId, modelId, title,
       <DialogContent>
         {started ? (
           <Alert severity="success">
-            Kaggle has the files. A GPU run can wait for some minutes before it starts. Studio sends you a notification when the recording is
-            ready, and you can close this page.
+            Kaggle has the files. A GPU run can wait for some minutes, or for hours when Kaggle is busy. Studio sends you a notification
+            when the recording is ready, and you can close this page.
           </Alert>
         ) : (
           <Stack spacing={2.5}>
