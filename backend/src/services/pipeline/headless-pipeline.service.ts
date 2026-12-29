@@ -14,6 +14,7 @@ import {
 import { contentHash } from '../lifecycle/canonical';
 import { projectCheckpointService } from '../lifecycle/project-checkpoint.service';
 import { AssetBindings } from '../../../../shared/packaging/scene-assets';
+import { OwnFile } from '../../../../shared/own-files';
 import { codeGenerationEngine } from './code-generation.engine';
 import { modelValidationEngine } from './model-validation.engine';
 import { testExecutionEngine } from './test-execution.engine';
@@ -141,6 +142,7 @@ export class HeadlessPipelineService {
         Array.isArray(generator.templates) ? generator.templates as unknown as CodeGenerationTemplate[] : [],
         {
           assets: (generator.assets as unknown as AssetBindings | null) ?? undefined,
+          ownFiles: (generator.files as unknown as OwnFile[] | null) ?? undefined,
           readUploadedModel: async fileId => {
             const file = await prisma.storedFile.findFirst({ where: { id: fileId, projectId }, select: { data: true, filename: true } });
             return file ? { bytes: new Uint8Array(file.data), filename: file.filename } : undefined;

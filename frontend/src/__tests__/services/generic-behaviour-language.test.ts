@@ -177,6 +177,7 @@ describe('behaviours for a language that starts empty', () => {
         expect(error).toBeUndefined();
         fs.writeFileSync(path.join(folder, filename), content);
       });
+      controllerProject.files.forEach(file => fs.writeFileSync(path.join(folder, file.path), file.content));
       const lines = execFileSync('python3', ['main.py', '--simulate', '3600', '--json'], { cwd: folder, encoding: 'utf8' }).trim().split('\n');
 
       expect(lines.map(line => JSON.parse(line))).toEqual(simulateSystemNet(netOf(model, metamodel), 3600).firings);

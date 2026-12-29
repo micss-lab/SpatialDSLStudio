@@ -84,6 +84,19 @@ describe('ProjectCheckpointService', () => {
     ]);
   });
 
+  it('keeps the files of a user, and gives a configuration without files its earlier hash', async () => {
+    const row = {
+      id: 'generator-1', name: 'Code', description: null, isExample: false, targetMetamodelId: null, templates: [], assets: null, userId, projectId,
+    };
+    const manifestWith = async (columns: object) => {
+      prismaMock.codeGenerationProject.findMany.mockResolvedValue([{ ...row, ...columns }] as any);
+      return projectCheckpointService.buildManifest(projectId);
+    };
+    const files = [{ path: 'brain.py', content: 'x' }];
+    expect((await manifestWith({ files: [] })).contentHash).toBe((await manifestWith({})).contentHash);
+    expect((await manifestWith({ files })).artifacts[0].data.files).toEqual(files);
+  });
+
   it('rejects a semantic dependency outside the project graph', async () => {
     prismaMock.metamodel.findMany.mockResolvedValue([{
       id: 'metamodel-1', name: 'Broken', uri: 'urn:broken', prefix: 'broken',

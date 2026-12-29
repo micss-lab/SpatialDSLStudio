@@ -2,6 +2,7 @@ import { CodeGenerationProject, CodeGenerationTemplate } from '../../models/type
 import { v4 as uuidv4 } from 'uuid';
 import { apiClient, API_ENDPOINTS } from '../core';
 import { codegenApiSyncService } from './codegen-api-sync.service';
+import { OwnFile, ownFilesProblem } from './own-files';
 import { PACKED_FORMATS } from './packaging/ar-package';
 import { validateAssetBindings } from './packaging/scene-assets';
 
@@ -100,6 +101,19 @@ export class CodegenProjectCrudService {
     return project;
   }
 
+  /** Changes the user's own files here, so that the next generation uses them. saveProject stores them. Throws when they are not valid. */
+  setOwnFiles(projectId: string, files: OwnFile[]): void {
+    const problem = ownFilesProblem(files);
+    if (problem) throw new Error(problem);
+    this.projects = this.projects.map(project => (project.id === projectId ? { ...project, files, updatedAt: Date.now() } : project));
+  }
+
+  /** Stores the project as it is now. Rejects when the save fails. */
+  async saveProject(projectId: string): Promise<void> {
+    const project = this.getProjectById(projectId);
+    if (project) await codegenApiSyncService.saveProject(project);
+  }
+
   // Template management within projects
   
   addTemplateToProject(
@@ -195,6 +209,11 @@ export class CodegenProjectCrudService {
       if (!validation.valid) throw new Error(`Imported project has invalid 3D assets: ${validation.errors.join('; ')}`);
     }
 
+    if (project.files !== undefined) {
+      const problem = ownFilesProblem(project.files);
+      if (problem) throw new Error(`Imported project has invalid files: ${problem}`);
+    }
+
     const projectId = project.id && !this.projects.some(existing => existing.id === project.id)
       ? project.id
       : uuidv4();
@@ -262,6 +281,7 @@ export class CodegenProjectCrudService {
       targetMetamodelId: project.targetMetamodelId,
       templates,
       ...(project.assets && { assets: project.assets }),
+      ...(project.files && { files: project.files.map(({ path, content }) => ({ path, content })) }),
       createdAt: typeof project.createdAt === 'number' ? project.createdAt : Date.now(),
       updatedAt: Date.now(),
       isExample: false

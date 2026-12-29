@@ -286,6 +286,7 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
       data: {
         projectId, userId: owners[0], name: 'Generate JSON', targetMetamodelId: metamodel.id,
         templates: [{ id: 'json', targetMetamodelId: metamodel.id, templateContent: model.id }],
+        files: [{ path: 'brain.py', content: 'x' }],
       },
     });
     await prisma.testCase.create({
@@ -327,6 +328,7 @@ describeWithDatabase('Checkpoint workflows on PostgreSQL', () => {
         concreteSyntaxByMetaClassId: { rack: { three_d: { modelFileId: byType.file.id } } },
       }],
     });
+    expect(byType.generator.data.files).toEqual([{ path: 'brain.py', content: 'x' }]);
     expect(byType.model.data).toMatchObject({
       name: 'Approved floor', metamodelId: byType.metamodel.id, conformsToId: byType.metamodel.id,
       elements: [{

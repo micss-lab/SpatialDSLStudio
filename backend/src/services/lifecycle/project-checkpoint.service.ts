@@ -290,6 +290,7 @@ class ProjectCheckpointService {
       targetMetamodelId: row.targetMetamodelId,
       templates: row.templates,
       ...(row.assets != null && { assets: row.assets }),
+      ...(row.files?.length > 0 && { files: row.files }),
       userId: row.userId,
     }));
     rows.tests.forEach((row: any) => add('test', row, {
@@ -823,6 +824,7 @@ class ProjectCheckpointService {
         targetMetamodelId: data.targetMetamodelId ?? null,
         templates: data.templates as any,
         assets: data.assets === undefined ? Prisma.DbNull : data.assets as any,
+        files: (data.files ?? []) as any,
         userId: data.userId,
         projectId,
       };

@@ -74,6 +74,13 @@ describe('Run on Kaggle', () => {
     expect(onAddNotebook).toHaveBeenCalledWith('studio_run.ipynb', expect.stringContaining('cargo run'));
     expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled();
   });
+
+  it('names the files of the user that go to Kaggle', async () => {
+    const { rerender } = render(dialog());
+    expect(await screen.findByText(/There are no files of your own/)).toBeInTheDocument();
+    rerender(dialog({ files: [code, { filename: 'run.ipynb', content: notebook }, { filename: 'brain.py', content: '', own: true }] }));
+    expect(screen.getByText('Your own files: brain.py.')).toBeInTheDocument();
+  });
 });
 
 describe('the runs of a project', () => {

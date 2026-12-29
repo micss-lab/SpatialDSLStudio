@@ -1,5 +1,6 @@
 import path from 'path';
 import Handlebars from 'handlebars';
+import { OwnFile, outputClash } from '../../../../shared/own-files';
 import { compileTemplate } from '../../../../shared/raw-blocks';
 import {
   CodeGenerationResult,
@@ -47,6 +48,8 @@ export interface GenerationOptions {
   assets?: AssetBindings;
   /** Reads a 3D model uploaded to Studio by its file ID. */
   readUploadedModel?: ReadUploadedModel;
+  /** The user's own files, which come with the output as they are. */
+  ownFiles?: OwnFile[];
 }
 
 export interface GenerationRun {
@@ -355,6 +358,11 @@ export class CodeGenerationEngine {
         files.push({ filename: claim(file.path), content, ...(kind && { kind }), contentHash: contentHash({ filename: file.path, content }) });
       });
     }
+    const clash = outputClash(options.ownFiles || [], files.map(file => file.filename));
+    if (clash) throw new ApiError(409, clash);
+    (options.ownFiles || []).forEach(({ path: filename, content }) => {
+      files.push({ filename, content, own: true, contentHash: contentHash({ filename, content }) });
+    });
     return { files, warnings: [...templateWarnings, ...plan.warnings, ...bundle.warnings], assets: plan.choices };
   }
 

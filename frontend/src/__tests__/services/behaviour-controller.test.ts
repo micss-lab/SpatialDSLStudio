@@ -60,6 +60,25 @@ it('keeps no project when the save fails', async () => {
   expect(codeGenerationService.getAllProjects()).toHaveLength(before);
 });
 
+it('keeps the changed code of the user in each generation, and never replaces a generated file with it', async () => {
+  const project = await addBehaviourController(metamodel);
+  const mine = [{ path: 'my_devices.py', content: 'print("{{name}}")' }];
+  codeGenerationService.setOwnFiles(project.id, mine);
+  const { files } = await codeGenerationService.generateProjectCodeFromModel(model.id, project.id);
+  expect(files.filter(file => file.own)).toEqual([{ filename: 'my_devices.py', content: 'print("{{name}}")', own: true }]);
+
+  codeGenerationService.setOwnFiles(project.id, [...mine, { path: 'main.py', content: '' }]);
+  await expect(codeGenerationService.generateProjectCodeFromModel(model.id, project.id))
+    .rejects.toThrow('My files has "main.py", but Studio also generates "main.py". Rename one of them.');
+  expect(() => codeGenerationService.setOwnFiles(project.id, [{ path: '../x', content: '' }])).toThrow('not a possible file name');
+});
+
+it('imports the files of a configuration, and refuses files that are not valid', () => {
+  const data = { ...controllerProject, targetMetamodelId: metamodel.id };
+  expect(codeGenerationService.importProject(data).files).toEqual(controllerProject.files);
+  expect(() => codeGenerationService.importProject({ ...data, files: [{ path: '/etc/x', content: '' }] })).toThrow('invalid files');
+});
+
 // The pipeline engine has the same test, and both copies of the shared functions are identical, so both engines write the same files.
 it('gives a template the behaviour code and the system net of the shared functions', async () => {
   const project = await addBehaviourController(metamodel);
@@ -74,7 +93,8 @@ it('gives a template the behaviour code and the system net of the shared functio
 
   const { files } = await codeGenerationService.generateProjectCodeFromModel(model.id, project.id);
 
-  expect(files.map(file => file.content)).toEqual([...expected, JSON.stringify(systemNet.systemNetOf(model, metamodel))]);
+  const own = controllerProject.files.map(file => file.content);
+  expect(files.map(file => file.content)).toEqual([...expected, JSON.stringify(systemNet.systemNetOf(model, metamodel)), ...own]);
 });
 
 it('makes the system net only for a template that reads it', async () => {

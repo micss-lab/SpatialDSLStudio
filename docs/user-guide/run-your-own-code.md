@@ -18,6 +18,7 @@ two things:
 | A ready configuration of Studio | Nothing to prepare. The Smart Warehouse Omniverse configuration and the behaviour controller have a run notebook |
 | Your own templates, and one command that runs the code | Type the command in **Run on Kaggle** |
 | A run with more steps, such as an installation | Give Studio your own notebook |
+| Your own program, such as another robot controller | Add it in [My Files](code-generation.md#add-your-own-files), and give the command that starts it |
 | Code that runs on your own computer | Import the recording in **Simulation Results** |
 
 ## Connect Kaggle
@@ -77,16 +78,20 @@ python3 main.py --record "$STUDIO_RESULTS/observations.jsonl"
 javac *.java && java Main "$STUDIO_RESULTS/observations.jsonl"
 ```
 
-The command starts in the folder with the generated files. Studio makes a small
-notebook from it and adds it to the templates of the configuration. You can
-change the command at each run.
+The command starts in the folder with the generated files. Your files from
+**My Files** are in the same folder. Studio makes a small notebook from the
+command and adds it to **My Files**. You can change the command at each run.
+
+Before the start, **Run on Kaggle** names your own files that it sends. If you
+change one of them, generate the code again.
 
 ### With a notebook
 
-Click **Choose a notebook (.ipynb)**, or add a template with an output filename
-that ends in `.ipynb`. A configuration can have one run notebook. Put the text of
-the notebook in a [raw block](code-generation.md#raw-blocks), so that Studio does
-not read its braces as template code.
+Click **Choose a notebook (.ipynb)**, or upload the notebook in **My Files**. A
+configuration can have one run notebook. A notebook can also come from a template
+with an output filename that ends in `.ipynb`. Put its text in a
+[raw block](code-generation.md#raw-blocks), so that Studio does not read its
+braces as template code.
 
 Studio adds a cell at the start of the notebook. It unpacks the generated files
 and sets two environment variables:
@@ -185,7 +190,7 @@ the code.
 | `Maximum batch GPU session count of 2 reached` | Your Kaggle account runs two GPU notebooks already. Wait until one stops, or stop one at Kaggle, and start the run again |
 | `it wrote no observations.jsonl` | The code did not write the file in `$STUDIO_RESULTS`. Look at the log with **Open at Kaggle** |
 | `it belongs to a different model or generation` | Generate the code again from this model |
-| `The generated files have 2 notebooks` | Keep one template with an output filename that ends in `.ipynb` |
+| `The generated files have 2 notebooks` | Keep one notebook, in **My Files** or in the templates |
 
 ## Glossary
 

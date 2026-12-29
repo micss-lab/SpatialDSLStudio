@@ -1,8 +1,3 @@
-import { CodeGenerationTemplate } from '../../models/types';
-import { isNotebookFile, readRunNotebook } from './run-notebook';
-
-type NewTemplate = Pick<CodeGenerationTemplate, 'name' | 'language' | 'templateContent' | 'outputPattern'>;
-
 /** A run notebook for code in any language: it runs one command in the folder with the generated files. */
 export function commandNotebook(command: string, gpu: boolean): string {
   const code = (source: string, tags?: string[]) => ({
@@ -29,18 +24,4 @@ export function commandNotebook(command: string, gpu: boolean): string {
     nbformat: 4,
     nbformat_minor: 4,
   }, null, 1);
-}
-
-/** The template that puts a notebook in the generated files as it is. Throws an error when the file is not a notebook. */
-export function notebookTemplate(filename: string, content: string): NewTemplate {
-  if (!isNotebookFile(filename)) throw new Error('Choose a notebook file (.ipynb).');
-  readRunNotebook(filename, content);
-  // The end tag of a raw block can only be in a text of the notebook, where JSON lets a brace have its code.
-  const safe = content.replace(/\{\{\{\{\/raw\}\}\}\}/g, '\\u007b{{{/raw}}}}');
-  return {
-    name: 'Run notebook',
-    language: 'json',
-    templateContent: `{{{{raw}}}}\n${safe}\n{{{{/raw}}}}`,
-    outputPattern: filename.replace(/[{}/\\]/g, '_'),
-  };
 }

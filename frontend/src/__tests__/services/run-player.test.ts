@@ -1,8 +1,6 @@
-import Handlebars from 'handlebars';
 import { runTimes, sceneNodes, sceneNotation, trackPoseAt } from '../../services/cloud-run/run-player';
-import { commandNotebook, notebookTemplate } from '../../services/cloud-run/notebook-template';
+import { commandNotebook } from '../../services/cloud-run/notebook-template';
 import { readRunNotebook } from '../../services/cloud-run/run-notebook';
-import { compileTemplate } from '../../services/codegeneration/raw-blocks';
 import { parseSimulationReport, SimulationReport } from '../../services/simulation-results.service';
 import { Metamodel, Model, Viewpoint } from '../../models/types';
 
@@ -73,18 +71,5 @@ describe('a notebook of the user', () => {
     expect(readRunNotebook('run.ipynb', content)).toMatchObject({
       gpu: true, accelerator: 'nvidiaTeslaT4', settings: [{ name: 'COMMAND', default: 'java -jar "a b.jar" > {{x}}' }],
     });
-  });
-
-  it('comes out of the template as it went in', () => {
-    const content = commandNotebook('echo "{{name}} {{{{raw}}}} {{{{/raw}}}} {{/if}}"', false);
-    const template = notebookTemplate('my {{x}}/run.ipynb', content);
-
-    expect(template.outputPattern).toBe('my __x___run.ipynb');
-    expect(JSON.parse(compileTemplate(Handlebars, template.templateContent)({}))).toEqual(JSON.parse(content));
-  });
-
-  it('refuses a file that is not a notebook', () => {
-    expect(() => notebookTemplate('run.py', '{}')).toThrow('Choose a notebook');
-    expect(() => notebookTemplate('run.ipynb', '{}')).toThrow('no list of cells');
   });
 });

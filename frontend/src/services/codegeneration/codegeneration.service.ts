@@ -6,6 +6,7 @@ import {
 import { codegenApiSyncService } from './codegen-api-sync.service';
 import { codegenHandlebarsService } from './codegen-handlebars.service';
 import { codegenTemplateCrudService } from './codegen-template-crud.service';
+import { OwnFile } from './own-files';
 import { codegenProjectCrudService } from './codegen-project-crud.service';
 import { CodeGenerationRun, codegenModelGenerationService, TemplatePreview } from './codegen-model-generation.service';
 import { AssetBindings } from './packaging/scene-assets';
@@ -131,6 +132,16 @@ class CodeGenerationService {
 
   deleteProject(id: string): boolean {
     return codegenProjectCrudService.deleteProject(id);
+  }
+
+  /** Changes the user's own files of a configuration. saveProject stores them. Throws when they are not valid. */
+  setOwnFiles(projectId: string, files: OwnFile[]): void {
+    codegenProjectCrudService.setOwnFiles(projectId, files);
+  }
+
+  /** Stores a configuration as it is now. Rejects when the save fails. */
+  saveProject(projectId: string): Promise<void> {
+    return codegenProjectCrudService.saveProject(projectId);
   }
 
   importProject(projectData: unknown): CodeGenerationProject {
