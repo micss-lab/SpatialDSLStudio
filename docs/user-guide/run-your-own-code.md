@@ -97,8 +97,9 @@ settings.
 4. When the notification comes, click it. Studio opens the report.
 
 **Simulation Results** shows each run and its status. A GPU run can wait for some
-minutes until Kaggle has a free machine. Click **Stop** to end a run. If a run
-fails, you see the last lines of its log.
+minutes until Kaggle has a free machine, or for hours when Kaggle is busy. Studio
+waits for one day. Click **Stop** to end a run. If a run fails, you see the last
+lines of its log.
 
 You can have two active runs. Studio sends the generated files to a private
 dataset in your Kaggle account, and removes them after the run. The private
