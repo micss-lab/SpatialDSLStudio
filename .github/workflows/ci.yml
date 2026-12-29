@@ -56,21 +56,8 @@ jobs:
   # ── 3. Backend Tests ───────────────────────────────────────────────────────
   test-backend:
     name: Backend Tests
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:16-alpine
-        env:
-          POSTGRES_DB: spatialdsl_test
-          POSTGRES_USER: spatialdsl_user
-          POSTGRES_PASSWORD: test_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    # This image has PostgreSQL 16, as in production, so the job downloads no database.
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v5
@@ -83,6 +70,12 @@ jobs:
 
       - name: Install deps
         run: cd backend && npm ci
+
+      - name: Start PostgreSQL
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE ROLE spatialdsl_user LOGIN SUPERUSER PASSWORD 'test_password'"
+          sudo -u postgres createdb --owner=spatialdsl_user spatialdsl_test
 
       - name: Run migrations
         run: cd backend && npx prisma migrate deploy
