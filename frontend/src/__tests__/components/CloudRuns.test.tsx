@@ -7,6 +7,7 @@ import { RunPlayer } from '../../components/projects/RunPlayer';
 import { Metamodel, Model } from '../../models/types';
 import { CloudRun, cloudRunService } from '../../services/cloud-run/cloud-run.service';
 import { notificationService, UserNotification } from '../../services/notification.service';
+import * as fileDownload from '../../components/codegeneration/utils/fileDownload';
 import { SimulationReport } from '../../services/simulation-results.service';
 
 jest.mock('react-router-dom');
@@ -75,7 +76,24 @@ describe('Run on Kaggle', () => {
     expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled();
   });
 
+  it('gives the notebook with the answers to a user without a key', async () => {
+    jest.spyOn(cloudRunService, 'account').mockResolvedValue({ connected: false });
+    const download = jest.spyOn(fileDownload, 'downloadFile').mockImplementation(() => undefined);
+    render(dialog());
+
+    expect(await screen.findByRole('button', { name: 'Download the notebook' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /I accept the license/ }));
+    fireEvent.change(screen.getByLabelText('Seconds'), { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Download the notebook' }));
+
+    const [content, filename] = download.mock.calls[0];
+    expect(filename).toBe('studio-run-by-hand.ipynb');
+    expect(content).toContain('SECONDS = json.loads');
+    expect(content).toContain('/kaggle/input');
+  });
+
   it('names the files of the user that go to Kaggle', async () => {
+    jest.spyOn(cloudRunService, 'account').mockResolvedValue({ connected: false });
     const { rerender } = render(dialog());
     expect(await screen.findByText(/There are no files of your own/)).toBeInTheDocument();
     rerender(dialog({ files: [code, { filename: 'run.ipynb', content: notebook }, { filename: 'brain.py', content: '', own: true }] }));

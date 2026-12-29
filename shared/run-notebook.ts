@@ -168,9 +168,37 @@ const unpackCell = (inputFolder: string, resultsFolder: string): string => [
   `zipfile.ZipFile(glob.glob(${JSON.stringify(`${inputFolder}/**/${BUNDLE_FILENAME}`)}, recursive=True)[0]).extractall(os.environ["STUDIO_BUNDLE"])`,
 ].join('\n');
 
-/** The notebook that a service runs: the user's, with the cells that Studio adds. */
+/** Finds the ZIP file of Studio, or its unpacked folder, by the notebook in it. Kaggle unpacks an uploaded ZIP file itself. */
+const findCell = (filename: string): string => [
+  '# Added by SpatialDSL Studio: finds the generated files and makes the folder for the results.',
+  'import glob, os, shutil, tempfile, zipfile',
+  `name = ${JSON.stringify(filename)}`,
+  'found = []',
+  'for root in ("/kaggle/input", os.getcwd()):',
+  '    for path in glob.glob(glob.escape(root) + "/**/*.zip", recursive=True):',
+  '        if zipfile.is_zipfile(path) and name in zipfile.ZipFile(path).namelist():',
+  '            found.append(path)',
+  '    for path in glob.glob(glob.escape(root) + "/**/" + glob.escape(name), recursive=True):',
+  '        found.append(path[:-len(name)])',
+  'if not found:',
+  '    raise SystemExit("Add the ZIP file of Studio: at Kaggle as a dataset, elsewhere in the folder of this notebook.")',
+  'if len(found) > 1:',
+  '    raise SystemExit("Keep only one of these, and run again: " + ", ".join(found))',
+  'os.environ["STUDIO_BUNDLE"] = os.path.join(tempfile.mkdtemp(), "bundle")',
+  'os.environ["STUDIO_RESULTS"] = os.path.join(os.getcwd(), "results")',
+  'os.makedirs(os.environ["STUDIO_RESULTS"], exist_ok=True)',
+  'if os.path.isdir(found[0]):',
+  '    shutil.copytree(found[0], os.environ["STUDIO_BUNDLE"])',
+  'else:',
+  '    zipfile.ZipFile(found[0]).extractall(os.environ["STUDIO_BUNDLE"])',
+].join('\n');
+
+/**
+ * The notebook that a service runs: the user's, with the cells that Studio adds.
+ * Without folders, it is for a user who starts it by hand.
+ */
 export function prepareRunNotebook(
-  filename: string, content: string, values: RunValues, folders: { input: string; results: string }
+  filename: string, content: string, values: RunValues, folders?: { input: string; results: string }
 ): string {
   const notebook = parse(filename, content);
   const { settings } = readRunNotebook(filename, content);
@@ -188,5 +216,5 @@ export function prepareRunNotebook(
     given = true;
     return [copy, parameters];
   });
-  return JSON.stringify({ ...notebook, cells: [codeCell(unpackCell(folders.input, folders.results)), ...cells] });
+  return JSON.stringify({ ...notebook, cells: [codeCell(folders ? unpackCell(folders.input, folders.results) : findCell(filename)), ...cells] });
 }

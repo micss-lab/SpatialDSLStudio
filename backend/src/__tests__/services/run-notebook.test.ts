@@ -1,6 +1,8 @@
 import { spawnSync } from 'child_process';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+import JSZip from 'jszip';
 import {
   defaultRunValues, findRunNotebook, prepareRunNotebook, readRunNotebook, runValueProblem,
 } from '../../../../shared/run-notebook';
@@ -72,6 +74,45 @@ describe('run notebook', () => {
     const code = `${cells[2].source}\nprint(json.dumps([OK, SPEED, NAME, PLAN, MODES]))`;
     const run = spawnSync('python3', ['-c', code], { encoding: 'utf8' });
     if (!run.error) expect(JSON.parse(run.stdout)).toEqual(Object.values(values));
+  });
+
+  describe('for a run by hand', () => {
+    const name = 'my run [1].ipynb';
+    const source = notebook({ spatialdsl: { settings: [] } }, [
+      cell('open(os.environ["STUDIO_RESULTS"] + "/observations.jsonl", "w").write(open(os.environ["STUDIO_BUNDLE"] + "/lib/Code.java").read())'),
+    ]);
+    const code = JSON.parse(prepareRunNotebook(name, source, {})).cells.map((item: any) => item.source).join('\n');
+    let folder: string;
+    const run = () => spawnSync('python3', ['-c', code], { encoding: 'utf8', cwd: folder });
+    const unpacked = (parent: string) => {
+      fs.mkdirSync(path.join(folder, parent, 'lib'), { recursive: true });
+      fs.writeFileSync(path.join(folder, parent, name), source);
+      fs.writeFileSync(path.join(folder, parent, 'lib/Code.java'), 'class Code {}');
+    };
+    const zipped = async (file: string) => {
+      const zip = new JSZip().file(name, source).file('lib/Code.java', 'class Code {}');
+      fs.writeFileSync(path.join(folder, file), await zip.generateAsync({ type: 'nodebuffer' }));
+    };
+    beforeEach(() => { folder = fs.mkdtempSync(path.join(os.tmpdir(), 'run-by-hand-')); });
+    afterEach(() => fs.rmSync(folder, { recursive: true, force: true }));
+
+    it.each([['a ZIP file', () => zipped('files.zip')], ['an unpacked folder', async () => unpacked('data/set')]])('finds %s', async (_, make) => {
+      await make();
+      const result = run();
+      if (result.error) return;
+      expect(result.stderr).toBe('');
+      expect(fs.readFileSync(path.join(folder, 'results/observations.jsonl'), 'utf8')).toBe('class Code {}');
+      expect(run().status).toBe(0);
+    });
+
+    it('says what to do without files, and with two of them', async () => {
+      const none = run();
+      if (none.error) return;
+      expect(none.stderr).toContain('Add the ZIP file of Studio');
+      await zipped('files.zip');
+      await zipped('files (1).zip');
+      expect(run().stderr).toMatch(/Keep only one of these.*files/);
+    });
   });
 
   it('is the same file in the frontend', () => {
