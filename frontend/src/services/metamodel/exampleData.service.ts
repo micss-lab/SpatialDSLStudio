@@ -18,6 +18,8 @@ import smartHomeModelData from '../../examples/data/smart-home-model.json';
 import smartHomeViewsData from '../../examples/data/smart-home-views.json';
 import smartHomeViewpointsData from '../../examples/data/smart-home-viewpoints.json';
 import smartHomeProjectData from '../../examples/data/smart-home-project.json';
+import smartHomeBrainProjectData from '../../examples/data/smart-home-brain-project.json';
+import behaviourControllerProjectData from '../../examples/data/behaviour-controller-project.json';
 
 /**
  * A 3D model a starter uploads when it is imported, as a user would with
@@ -123,6 +125,10 @@ class ExampleDataService {
           smartWarehouseOmniverseProjectData,
           smartWarehouseArProjectData,
           smartHomeProjectData,
+          {
+            ...smartHomeBrainProjectData,
+            templates: behaviourControllerProjectData.templates.map(template => ({ ...template, id: uuidv4() })),
+          },
         ].map((project: any) => ({
           ...project,
           templates: project.templates.map((template: any) => ({
@@ -270,7 +276,8 @@ class ExampleDataService {
     return projectId === smartWarehouseProjectData.id
       || projectId === smartWarehouseOmniverseProjectData.id
       || projectId === smartWarehouseArProjectData.id
-      || projectId === smartHomeProjectData.id;
+      || projectId === smartHomeProjectData.id
+      || projectId === smartHomeBrainProjectData.id;
   }
 }
 
