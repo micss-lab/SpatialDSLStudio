@@ -175,6 +175,7 @@ Representation descriptions can override:
 - metaclass 2D notation: shape, fill, stroke, size, and text settings. The
   label format is a template for the node label: `{name}` is the element name
   and `{Attribute}` an attribute value, for example `{name} ({InitialTokens})`.
+  If the value is empty, the brackets around it are not shown.
 - metaclass 3D fallback notation: shape, color, default size, and vertical
   placement policy. The fallback shape `none` keeps elements without a 3D
   model out of the 3D view.
@@ -278,7 +279,7 @@ The UML Activity example includes a `UML Activity` viewpoint with an executable 
 
 The Smart Home example includes a `Home Layout` viewpoint with a `Floor Plan` diagram (rooms, devices, and dashed links to the hub; **Positions** is **Floor plan**), a `Device Placement 3D` diagram in which rooms are grounded floor slabs and devices have adjustable mounting heights, and an editable `Device Inventory` table. Its `State Machine` and `Petri Net` diagrams show the behaviours of the devices, in the views `Plug Logic` and `Heating Budget`. See [Behaviour Models](behaviour-models.md).
 
-The Smart Farm example includes a `Farm Plan` viewpoint with a `Farm Map` diagram (fields, paths, valves, and dashed links to the shared pump; **Positions** is **Floor plan**) and a `Farm 3D` diagram. Its `State Machine` and `Petri Net` diagrams show the behaviours of the valves and the robots, in the views `Garden Watering`, `Valves`, `Field Inspection` and `Shared Pump`.
+The Smart Farm example includes a `Farm Plan` viewpoint with a `Farm Map` diagram (fields, paths, valves, and dashed links to the shared pump; **Positions** is **Floor plan**), a `Farm 3D` diagram, and an editable `Valves` table. Its `State Machine` and `Petri Net` diagrams show the behaviours of the valves and the robots, in the views `Garden Watering`, `Field Inspection` and `Shared Pump`. See [Behaviour Models](behaviour-models.md).
 
 New projects can start from any of these examples: the project dialog offers "Include Smart Warehouse starter", "Include Smart Home starter", "Include Smart Farm starter", and "Include UML Activity starter".
 

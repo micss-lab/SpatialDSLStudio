@@ -367,6 +367,15 @@ describe('formatLabel', () => {
     expect(formatLabel('{name}: {weight}', 'feeds', { weight: 3 })).toBe('feeds: 3');
     expect(formatLabel('invokes', 'invokes')).toBe('invokes');
   });
+
+  it('takes away the brackets around an empty value only', () => {
+    const format = '[{Guard}] {Action}';
+    expect(formatLabel(format, 'step', { Guard: 'TooDry', Action: 'OpenValve' })).toBe('[TooDry] OpenValve');
+    expect(formatLabel(format, 'step', { Action: 'OpenValve' })).toBe('OpenValve');
+    expect(formatLabel(format, 'step', { Guard: 'TooDry' })).toBe('[TooDry]');
+    expect(formatLabel('{name} ({Tokens})', 'Wet', {})).toBe('Wet');
+    expect(formatLabel('{name} ({Tokens})', 'Wet', { Tokens: 0 })).toBe('Wet (0)');
+  });
 });
 
 describe('getPolylineMidpoint', () => {

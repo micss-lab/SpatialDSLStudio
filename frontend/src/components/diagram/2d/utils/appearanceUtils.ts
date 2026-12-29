@@ -318,8 +318,9 @@ export const getEdgeEndpointPair = (
 /**
  * Node or edge label text. A notation `labelFormat` is a template: `{name}` is
  * the element or edge name and `{key}` an attribute, such as an edge's
- * `{guard}` or a node's `{InitialTokens}`. A template whose placeholders all
- * resolve to empty values yields no label. Without a format, the name is shown.
+ * `{guard}` or a node's `{InitialTokens}`. An empty value also takes away the
+ * brackets around it. A template whose placeholders all resolve to empty values
+ * yields no label. Without a format, the name is shown.
  */
 export const formatLabel = (
   labelFormat: string | undefined,
@@ -329,12 +330,12 @@ export const formatLabel = (
   if (labelFormat === undefined) return name || undefined;
   let placeholders = 0;
   let resolved = 0;
-  const text = labelFormat.replace(/\{([^{}]+)\}/g, (_match, key: string) => {
+  const text = labelFormat.replace(/([[(]?)\{([^{}]+)\}([\])]?)/g, (_match, open: string, key: string, close: string) => {
     placeholders += 1;
     const value = key === 'name' ? name : attributes[key];
     const textValue = value === undefined || value === null ? '' : String(value);
     if (textValue) resolved += 1;
-    return textValue;
+    return textValue || !open || !close ? `${open}${textValue}${close}` : '';
   });
   if (placeholders > 0 && resolved === 0) return undefined;
   return text.trim() || undefined;
