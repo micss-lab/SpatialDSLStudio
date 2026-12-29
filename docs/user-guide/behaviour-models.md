@@ -478,6 +478,14 @@ this pretend sensor becomes warm after 100 seconds:
 The simulated clock does not run while a method works. Do not sleep or wait in a
 method, and do not use threads in a test with `--simulate`.
 
+`update()` runs before each look at the devices, ten times in a second of the
+run. Use it to move a pretend world on.
+
+The Smart Home starter has a complete example: the configuration **Smart Home
+brain (Python)**. Its `my_devices.py` is a pretend home. A person walks through
+the rooms, and the rooms get warmer and colder. See
+[the walkthrough](#walkthrough-smart-home-behaviours), steps 18 to 21.
+
 At Kaggle, **Run on Kaggle** asks for **Devices**. Select **My code in
 my_devices.py** to test your code. The report then shows the steps that your
 code caused.
@@ -633,7 +641,22 @@ net `Heating budget`, so only one thermostat can heat at a time.
     again, as in step 12. Do the check of step 15 again. Expected result: both
     checks show **Problem**. `TH-LIV` cannot put its token in `Power free`, and
     `TH-BED` waits for it. Set the weight back to 1.
-18. Open **Metamodels**, open the menu of **Smart Home**, and select **Export
+18. Open **Code Generation** and select **Smart Home brain (Python)**. Open **My
+    Files** and click `my_devices.py`. Expected result: a class `PretendHome`
+    with the walk of a person, and a class `MyDevices` with your decisions.
+19. Select the model, generate the code, and click **Download All**. Unpack the
+    file and run `python3 main.py --simulate 3600 --devices` in its folder.
+    Expected result: `TH-LIV` heats first, and `TH-BED` starts at 342.10 s, when
+    `TH-LIV` stops. The two thermostats never heat at the same time. The plugs
+    turn on at 240 s, when the person walks through the hallway, and off 120
+    seconds after the person left it.
+20. In **My Files**, set `QUIET_SECONDS` to 600. Do step 19 again. Expected
+    result: the plugs turn off for the first time at 854.90 s, and not at 375 s.
+21. Click **Run on Kaggle**. In **Devices**, select **My code in
+    my_devices.py**, set 3600 simulated seconds, and start the run. Expected
+    result: a report with the behaviour steps of each device. The run needs no
+    GPU.
+22. Open **Metamodels**, open the menu of **Smart Home**, and select **Export
     (JSON or Ecore)**, then **Ecore**. Expected result: a ZIP file with
     `Smart_Home.ecore` and `behaviour-v1.ecore`. In `Smart_Home.ecore`,
     `SmartPlug` has `eSuperTypes="#//Device behaviour-v1.ecore#//BehaviourOwner"`.

@@ -282,6 +282,28 @@ print(json.dumps([before, seen]))
     expect(seen[seen.length - 1]).toBe('stop');
   }, 30000);
 
+  withPython('heats one room at a time in the pretend home of the Smart Home starter', async () => {
+    const [model, metamodel] = starter('smart-home');
+    const folder = await generate(model, metamodel, readJson('smart-home-brain-project.json').files);
+    const run = python(folder, ['main.py', '--simulate', '3600', '--devices', '--json']);
+    const name = (id: string) => model.elements.find(element => element.id === id)!.style.name;
+    const seen: Array<[number, string, string]> = run.stdout.trim().split('\n').map(line => JSON.parse(line)).map(({ t, owner, transition }) => [t, name(owner), name(transition)]);
+
+    const heating = seen.filter(([, owner]) => owner.startsWith('TH-'));
+    expect(heating.length).toBeGreaterThan(10);
+    heating.forEach(([, owner, step], index) => {
+      expect(step).toBe(index % 2 === 0 ? 'Start heating' : 'Stop heating');
+      if (index % 2 === 1) expect(owner).toBe(heating[index - 1][1]);
+    });
+    expect(new Set(heating.map(([, owner]) => owner)).size).toBe(2);
+    // The person is in the hallway from 240 s to 255 s, and the plugs wait 120 s after that.
+    const plug = seen.filter(([, owner]) => owner === 'PLUG-KIT').slice(0, 2);
+    expect(plug.map(([, , step]) => step)).toEqual(['Motion seen', 'No motion']);
+    expect(plug[0][0]).toBeCloseTo(240, 0);
+    expect(plug[1][0]).toBeCloseTo(375, 0);
+    expect(run.stderr).toMatch(/Bedroom: 2\d\.\d degrees at the end, heated for \d+ s/);
+  });
+
   withPython('runs the devices of the user with a simulated clock, in two languages', async () => {
     const devices = (methods: string): OwnFile[] => [
       { path: 'pretend.py', content: 'def temperature(now):\n    return 15 if now < 100 else 25\n' },

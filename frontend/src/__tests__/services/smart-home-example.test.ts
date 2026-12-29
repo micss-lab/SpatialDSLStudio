@@ -5,6 +5,7 @@ import smartHomeMetamodel from '../../examples/data/smart-home-metamodel.json';
 import smartHomeModel from '../../examples/data/smart-home-model.json';
 import smartHomeViewpoints from '../../examples/data/smart-home-viewpoints.json';
 import smartHomeProject from '../../examples/data/smart-home-project.json';
+import controllerProject from '../../examples/data/behaviour-controller-project.json';
 import { Diagram, Metamodel, Model, Viewpoint } from '../../models/types';
 import { evaluateSpatialRules, validateConcreteSyntaxMapVerticalPlacements, validateSpatialRules } from '../../services/spatial';
 import { exampleDataService } from '../../services/metamodel/exampleData.service';
@@ -150,14 +151,26 @@ describe('Smart Home example language', () => {
     expect(bundle.models).toHaveLength(1);
     expect(bundle.viewpoints).toHaveLength(1);
     expect(bundle.views).toHaveLength(5);
-    expect(bundle.projects).toHaveLength(1);
+    expect(bundle.projects.map(project => project.name)).toEqual(['Smart Home Device Configuration', 'Smart Home brain (Python)']);
 
     const [remappedMetamodel] = bundle.metamodels;
     expect(remappedMetamodel.id).not.toBe(metamodel.id);
     expect(bundle.models[0].conformsTo).toBe(remappedMetamodel.id);
-    expect(bundle.projects[0].targetMetamodelId).toBe(remappedMetamodel.id);
+    expect(bundle.projects.map(project => project.targetMetamodelId)).toEqual([remappedMetamodel.id, remappedMetamodel.id]);
     expect(validateSpatialRules(remappedMetamodel.spatialRules, remappedMetamodel)).toEqual([]);
     expect(evaluateSpatialRules(remappedMetamodel, bundle.models[0])).toEqual([]);
+  });
+
+  it('brings the ready behaviour controller with a pretend home in My Files', () => {
+    const [, brain] = exampleDataService.getSmartHomeBundle().projects;
+
+    expect(brain.templates.map(template => [template.outputPattern, template.templateContent]))
+      .toEqual(controllerProject.templates.map(template => [template.outputPattern, template.templateContent]));
+    expect(new Set(brain.templates.map(template => template.id)).size).toBe(controllerProject.templates.length);
+    expect(brain.files).toEqual([{
+      path: 'my_devices.py',
+      content: fs.readFileSync(path.resolve(process.cwd(), '..', 'examples/own-brain/smart-home/my_devices.py'), 'utf8'),
+    }]);
   });
 
   it('gives each project its own starter ids, stable for retries in that project', () => {
