@@ -119,7 +119,7 @@ describe('Smart Warehouse behaviour models', () => {
   it('validates both starter behaviours with no issues, also in a remapped starter', () => {
     expect(behaviourIssues(model, metamodel)).toEqual([]);
 
-    const starter = exampleDataService.getSmartWarehouseBundle('behaviour-test');
+    const starter = exampleDataService.getStarterBundle('smart-warehouse', 'behaviour-test');
     expect(behaviourIssues(starter.models[0], starter.metamodels[0])).toEqual([]);
   });
 

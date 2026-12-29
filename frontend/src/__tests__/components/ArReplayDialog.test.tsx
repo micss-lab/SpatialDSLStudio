@@ -17,7 +17,7 @@ jest.mock('../../services/codegeneration/packaging/replay', () => ({
 }));
 
 const projectId = 'project-1';
-const starter = exampleDataService.getSmartWarehouseBundle(projectId);
+const starter = exampleDataService.getStarterBundle('smart-warehouse', projectId);
 const [model] = starter.models;
 const [metamodel] = starter.metamodels;
 const robotClassId = metamodel.classes.find(metaClass => metaClass.name === 'MobileRobot')!.id;

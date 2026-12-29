@@ -1,25 +1,11 @@
 import { v4 as uuidv4 } from 'uuid';
 import { Metamodel, Model, Diagram, CodeGenerationProject, Viewpoint } from '../../models/types';
 import { withImports, withoutImports } from '../libraries';
-import smartWarehouseMetamodelData from '../../examples/data/smart-warehouse-metamodel.json';
-import smartWarehouseModelData from '../../examples/data/smart-warehouse-model.json';
-import smartWarehouseViewsData from '../../examples/data/smart-warehouse-views.json';
-import smartWarehouseViewpointsData from '../../examples/data/smart-warehouse-viewpoints.json';
-import smartWarehouseProjectData from '../../examples/data/smart-warehouse-project.json';
-import smartWarehouseOmniverseProjectData from '../../examples/data/smart-warehouse-omniverse-project.json';
-import smartWarehouseArProjectData from '../../examples/data/smart-warehouse-ar-project.json';
-import smartWarehouseUploadsData from '../../examples/data/smart-warehouse-uploads.json';
-import activityDiagramMetamodelData from '../../examples/data/activity-diagram-metamodel.json';
-import activityDiagramModelData from '../../examples/data/activity-diagram-model.json';
-import activityDiagramViewsData from '../../examples/data/activity-diagram-views.json';
-import activityDiagramViewpointsData from '../../examples/data/activity-diagram-viewpoints.json';
-import smartHomeMetamodelData from '../../examples/data/smart-home-metamodel.json';
-import smartHomeModelData from '../../examples/data/smart-home-model.json';
-import smartHomeViewsData from '../../examples/data/smart-home-views.json';
-import smartHomeViewpointsData from '../../examples/data/smart-home-viewpoints.json';
-import smartHomeProjectData from '../../examples/data/smart-home-project.json';
-import smartHomeBrainProjectData from '../../examples/data/smart-home-brain-project.json';
 import behaviourControllerProjectData from '../../examples/data/behaviour-controller-project.json';
+import { STARTER_DATA } from '../../examples/starter-data';
+import { STARTERS, StarterKey } from '../../examples/starters';
+
+const starters = STARTERS.map(({ key }) => STARTER_DATA[key]);
 
 /**
  * A 3D model a starter uploads when it is imported, as a user would with
@@ -107,36 +93,16 @@ class ExampleDataService {
     if (!bundle) {
       // Library classes keep their IDs: they are the same in every metamodel that imports them.
       const raw = {
-        metamodels: [smartWarehouseMetamodelData, activityDiagramMetamodelData, smartHomeMetamodelData]
-          .map(metamodel => withoutImports(metamodel as unknown as Metamodel)),
-        models: [smartWarehouseModelData, activityDiagramModelData, smartHomeModelData],
-        views: [
-          ...(smartWarehouseViewsData as unknown[]),
-          ...(activityDiagramViewsData as unknown[]),
-          ...(smartHomeViewsData as unknown[]),
-        ],
-        viewpoints: [
-          ...(smartWarehouseViewpointsData as unknown[]),
-          ...(activityDiagramViewpointsData as unknown[]),
-          ...(smartHomeViewpointsData as unknown[]),
-        ],
-        projects: [
-          smartWarehouseProjectData,
-          smartWarehouseOmniverseProjectData,
-          smartWarehouseArProjectData,
-          smartHomeProjectData,
-          {
-            ...smartHomeBrainProjectData,
-            templates: behaviourControllerProjectData.templates.map(template => ({ ...template, id: uuidv4() })),
-          },
-        ].map((project: any) => ({
+        metamodels: starters.map(starter => withoutImports(starter.metamodel as unknown as Metamodel)),
+        models: starters.map(starter => starter.model),
+        views: starters.flatMap(starter => starter.views),
+        viewpoints: starters.flatMap(starter => starter.viewpoints),
+        projects: starters.flatMap(starter => starter.projects).map(project => ({
           ...project,
-          templates: project.templates.map((template: any) => ({
-            ...template,
-            targetMetamodelId: project.targetMetamodelId,
-          })),
+          templates: (project.templates || behaviourControllerProjectData.templates.map(template => ({ ...template, id: uuidv4() })))
+            .map((template: any) => ({ ...template, targetMetamodelId: project.targetMetamodelId })),
         })),
-        uploads: smartWarehouseUploadsData,
+        uploads: starters.flatMap(starter => starter.uploads || []),
       };
 
       const ids = new Set<string>();
@@ -178,11 +144,7 @@ class ExampleDataService {
    * against them.
    */
   getLegacyExampleViewpoints(): Viewpoint[] {
-    return [
-      ...(smartWarehouseViewpointsData as unknown as Viewpoint[]),
-      ...(activityDiagramViewpointsData as unknown as Viewpoint[]),
-      ...(smartHomeViewpointsData as unknown as Viewpoint[]),
-    ];
+    return starters.flatMap(starter => starter.viewpoints as unknown as Viewpoint[]);
   }
 
   /** @deprecated Use getExampleViews(); kept for transitional callers. */
@@ -195,31 +157,15 @@ class ExampleDataService {
   }
 
   /**
-   * Return the connected Smart Warehouse artifact graph for project-scoped
-   * starter import. Every artifact comes from the same remapped bundle, so all
+   * Return the connected artifact graph of one starter for project-scoped
+   * import. Every artifact comes from the same remapped bundle, so all
    * metamodel, semantic element, viewpoint, representation, and view IDs agree.
    * With a project ID, the IDs are fresh for that project and stable across
    * calls for it, so a retried import reuses them.
    */
-  getSmartWarehouseBundle(projectId?: string): ExampleBundle {
-    return this.getBundleForMetamodel('Smart Warehouse', projectId);
-  }
-
-  /** The connected Smart Home device-placement graph, for project starter import. */
-  getSmartHomeBundle(projectId?: string): ExampleBundle {
-    return this.getBundleForMetamodel('Smart Home', projectId);
-  }
-
-  /** The UML activity-diagram language with its model and saved views, for project starter import. */
-  getActivityBundle(projectId?: string): ExampleBundle {
-    return this.getBundleForMetamodel(activityDiagramMetamodelData.name, projectId);
-  }
-
-  private getBundleForMetamodel(metamodelName: string, projectId?: string): ExampleBundle {
+  getStarterBundle(key: StarterKey, projectId?: string): ExampleBundle {
     const bundle = this.getBundle(projectId ? `project:${projectId}` : '');
-    const metamodel = bundle.metamodels.find(candidate => candidate.name === metamodelName);
-    if (!metamodel) throw new Error(`The ${metamodelName} metamodel fixture is unavailable`);
-
+    const metamodel = bundle.metamodels[STARTERS.findIndex(starter => starter.key === key)];
     const models = bundle.models.filter(model => (
       (model.conformsTo || model.metamodelId) === metamodel.id
     ));
@@ -244,27 +190,15 @@ class ExampleDataService {
    * copies seeded before ids were remapped per account.
    */
   isExampleMetamodel(metamodelId: string): boolean {
-    return (
-      metamodelId === smartWarehouseMetamodelData.id ||
-      metamodelId === activityDiagramMetamodelData.id ||
-      metamodelId === smartHomeMetamodelData.id
-    );
+    return starters.some(starter => starter.metamodel.id === metamodelId);
   }
 
   isExampleModel(modelId: string): boolean {
-    return (
-      modelId === smartWarehouseModelData.id ||
-      modelId === activityDiagramModelData.id ||
-      modelId === smartHomeModelData.id
-    );
+    return starters.some(starter => starter.model.id === modelId);
   }
 
   isExampleView(viewId: string): boolean {
-    return (
-      (smartWarehouseViewsData as Array<{ id: string }>).some(v => v.id === viewId) ||
-      (activityDiagramViewsData as Array<{ id: string }>).some(v => v.id === viewId) ||
-      (smartHomeViewsData as Array<{ id: string }>).some(v => v.id === viewId)
-    );
+    return starters.some(starter => starter.views.some(view => view.id === viewId));
   }
 
   /** @deprecated Use isExampleView; kept for transitional callers. */
@@ -273,11 +207,7 @@ class ExampleDataService {
   }
 
   isExampleProject(projectId: string): boolean {
-    return projectId === smartWarehouseProjectData.id
-      || projectId === smartWarehouseOmniverseProjectData.id
-      || projectId === smartWarehouseArProjectData.id
-      || projectId === smartHomeProjectData.id
-      || projectId === smartHomeBrainProjectData.id;
+    return starters.some(starter => starter.projects.some(project => project.id === projectId));
   }
 }
 

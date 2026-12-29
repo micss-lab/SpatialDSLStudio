@@ -169,7 +169,7 @@ describe('example bundle id remapping', () => {
   });
 
   it('returns one connected Smart Warehouse starter bundle', () => {
-    const starter = exampleDataService.getSmartWarehouseBundle();
+    const starter = exampleDataService.getStarterBundle('smart-warehouse');
     const metamodelId = starter.metamodels[0].id;
     const modelIds = new Set(starter.models.map(model => model.id));
 

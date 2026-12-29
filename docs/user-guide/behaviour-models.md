@@ -247,6 +247,9 @@ vehicles on paths. The classes of the space need a 2D or 3D placement.
 - **Changes in a move** says what a move changes, for example
   `max(0, battery - metres * 0.06)`.
 
+Only owners whose behaviour moves them are in the space and get jobs. An owner
+that stands still, such as a pump next to a path, takes no room.
+
 An owner starts in the area that holds its position. If you select **Elements
 start outside the space, and can enter each site from there**, it starts outside.
 
@@ -361,7 +364,11 @@ Studio does the check two times:
 | --- | --- |
 | **OK** | Studio looked at every situation. No owner can get stuck. |
 | **Problem** | An owner can get stuck. Studio shows who is stuck, what it waits for, and the shortest list of steps that leads there. |
-| **Incomplete** | The check stopped at 100,000 situations. No owner is stuck in them, but Studio did not look at the others. This is not an OK. |
+| **Incomplete** | The check stopped at 100,000 situations in one part of the net. No owner is stuck in them, but Studio did not look at the others. This is not an OK. |
+
+Owners that share nothing cannot stop each other. Studio checks such parts of the
+net one by one, and then multiplies their numbers of situations. So a check of
+two separate groups can be complete with more than 100,000 situations.
 
 Both checks expect that a variable which a sensor measures, or which a rule
 estimates, can have any value. So an OK is true only if these variables can get
@@ -429,6 +436,7 @@ tool. It also says which model elements each part comes from.
 | `my_devices.py` | Your code for the devices |
 | `device_hooks.py` | One method, called a hook, for each event, variable and action that your code can replace |
 | `behaviour_model.py` | The behaviours, the rules and the owners |
+| `model_elements.py` | The elements of the model for your code: attributes, links, position and size |
 | `behaviour_runtime.py` | The program part that takes the steps |
 | `main.py` | The start of the program |
 | `README.md` | How to use the program, with the methods of this model |
@@ -481,10 +489,37 @@ method, and do not use threads in a test with `--simulate`.
 `update()` runs before each look at the devices, ten times in a second of the
 run. Use it to move a pretend world on.
 
-The Smart Home starter has a complete example: the configuration **Smart Home
-brain (Python)**. Its `my_devices.py` is a pretend home. A person walks through
-the rooms, and the rooms get warmer and colder. See
-[the walkthrough](#walkthrough-smart-home-behaviours), steps 18 to 21.
+`model_elements.py` has the elements of your model, so that your code does not
+repeat them. `ELEMENTS` has each element by its ID, and `of_class("Field")` gives
+all elements of a class and of the classes that extend it:
+
+```python
+from model_elements import ELEMENTS, of_class
+
+for field in of_class("Field"):
+    print(field["name"], field["attributes"]["Crop"], field["position"], field["size"])
+```
+
+Positions and sizes are in metres. `links` has the ID of the other element, or a
+list of IDs.
+
+If your code moves elements, tell the recording where they are. Then Studio plays
+the run in 3D. Call `record_positions` in `update()` with all elements that can
+move, for example one time in each second:
+
+```python
+        self.record_positions({"id of the robot": (x, y, z, yaw)})
+```
+
+`x`, `y` and `z` are in metres, and `yaw` is in degrees. The method does nothing
+in a run without `--record`.
+
+Two starters have a complete example in **My Files**:
+
+| Starter | Configuration | What `my_devices.py` does |
+| --- | --- | --- |
+| Smart Home | **Smart Home brain (Python)** | A person walks through the rooms, and the rooms get warmer and colder. See [the walkthrough](#walkthrough-smart-home-behaviours), steps 18 to 21. |
+| Smart Farm | **Smart Farm brain (Python)** | The soil dries, it rains, and a brain gives two robots their jobs and their way. See [the walkthrough](#walkthrough-smart-farm-behaviours). |
 
 At Kaggle, **Run on Kaggle** asks for **Devices**. Select **My code in
 my_devices.py** to test your code. The report then shows the steps that your
@@ -507,7 +542,8 @@ In real time:
 - `send_event` accepts the ID of an owner, or a name that only one owner has.
 
 If a language has movement rules, you write how an owner moves and when it
-arrives, because the program has no map.
+arrives, because the program has no map. The Smart Farm brain shows one way: it
+reads the paths from `model_elements.py` and finds the route itself.
 
 ### Write your own templates
 
@@ -660,6 +696,55 @@ net `Heating budget`, so only one thermostat can heat at a time.
     (JSON or Ecore)**, then **Ecore**. Expected result: a ZIP file with
     `Smart_Home.ecore` and `behaviour-v1.ecore`. In `Smart_Home.ecore`,
     `SmartPlug` has `eSuperTypes="#//Device behaviour-v1.ecore#//BehaviourOwner"`.
+
+## Walkthrough: Smart Farm behaviours
+
+Use these steps to test the behaviours in the Smart Farm starter. The farm has
+four fields. Three valves share one pump in the Petri net `Shared pump`, so only
+one of them can water at a time. The valve of the vegetable garden has its own
+connection to the tank and follows the state machine `Garden watering`. Two robots
+drive over the paths and inspect the fields. They follow the state machine `Field
+inspection`.
+
+1. On the **Projects** page, click **New project**. Type a name, select
+   **Include Smart Farm starter**, and click **Create and open**.
+2. Open **Views** and click **Edit** on **Farm Map**. Expected result: four
+   fields, five paths, a tank, a pump, four valves, two robots and two stations,
+   and no validation issues.
+3. Open the view **Shared Pump** and click **Run behaviour**. Click **Soil is
+   dry** two times, and then **Start watering**. Expected result: `Pump free` is
+   0, and **Start watering** cannot fire for the second valve.
+4. Open **Behaviours** and select the **Behaviours** tab. Expected result: 3
+   elements follow `Shared pump`, 1 follows `Garden watering`, and 2 follow
+   `Field inspection`.
+5. Select the **Check and run** tab and click **Check all behaviours together**.
+   Expected result: both checks say "No owner can get stuck. Studio looked at all
+   497,000 situations." At most 1 of 3 owners is in `Watering` of `Shared pump`.
+6. Click **Run** with 3600 seconds. Expected result: the timeline shows that a
+   valve is blocked while another valve uses the pump. `At the field` fires 74
+   times.
+7. Open **Code Generation** and select **Smart Farm brain (Python)**. Select the
+   model, generate the code, and click **Download All**. Unpack the file and run
+   `python3 main.py --simulate 3600 --devices --record observations.jsonl` in its
+   folder. Expected result: the soil of the three fields is dry at 333.40 s. Then
+   the three valves water one after the other. At the end, the log shows 14024
+   litres left in the tank.
+8. Open **Simulation Results**, click **Import report or recording**, and select
+   `observations.jsonl`. Select the model and click **Save report**. Expected
+   result: the robots drive over the paths in the 3D recording, and one robot
+   waits when the other one is in a crossing.
+9. Click **Compare with the estimate**. Expected result: the times of the robots
+   are almost equal. The times of `Soil is dry` are different, because the estimate
+   does not know how fast the soil dries.
+10. In **My Files**, open `my_devices.py` and set `RAIN` to `[]`. Generate the code
+    and run it again. Expected result: the valves water more often, and 11402
+    litres are left.
+11. Click **Run on Kaggle**. In **Devices**, select **My code in
+    my_devices.py**, set 3600 simulated seconds, and start the run. Expected
+    result: a report with a 3D recording of the robots. The run needs no GPU.
+
+To change how the robots choose their jobs, change the method `give_job`. To
+change who waits at a crossing, change the method `drive`.
 
 ## Glossary
 

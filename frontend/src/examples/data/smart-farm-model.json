@@ -1,0 +1,1203 @@
+{
+  "id": "fa200000-0000-4000-8000-000000000001",
+  "name": "Example Farm",
+  "metamodelId": "fa100000-0000-4000-8000-000000000100",
+  "conformsTo": "fa100000-0000-4000-8000-000000000100",
+  "description": "Four fields, two field robots, and four valves. Three valves share one pump in the Shared pump Petri net, and the valve of the garden follows the Garden watering state machine. The robots follow the Field inspection state machine and choose their jobs.",
+  "connections": [],
+  "elements": [
+    {
+      "id": "fa200000-0000-4000-8000-000000000101",
+      "modelElementId": "fa100000-0000-4000-8000-000000000102",
+      "style": {
+        "name": "North-west field",
+        "Crop": "Potatoes"
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": -12000,
+          "y": 9000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 16000,
+          "extentYMm": 12000,
+          "extentZMm": 10
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000102",
+      "modelElementId": "fa100000-0000-4000-8000-000000000102",
+      "style": {
+        "name": "North-east field",
+        "Crop": "Wheat"
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": 12000,
+          "y": 9000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 16000,
+          "extentYMm": 12000,
+          "extentZMm": 10
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000103",
+      "modelElementId": "fa100000-0000-4000-8000-000000000102",
+      "style": {
+        "name": "South-west field",
+        "Crop": "Maize"
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": -12000,
+          "y": -9000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 16000,
+          "extentYMm": 12000,
+          "extentZMm": 10
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000104",
+      "modelElementId": "fa100000-0000-4000-8000-000000000102",
+      "style": {
+        "name": "Vegetable garden",
+        "Crop": "Tomatoes"
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": 12000,
+          "y": -9000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 16000,
+          "extentYMm": 12000,
+          "extentZMm": 10
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000105",
+      "modelElementId": "fa100000-0000-4000-8000-000000000108",
+      "style": {
+        "name": "Main path"
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 27000,
+          "extentYMm": 3000,
+          "extentZMm": 20
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000106",
+      "modelElementId": "fa100000-0000-4000-8000-000000000108",
+      "style": {
+        "name": "West lane"
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": -12000,
+          "y": 0,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 3000,
+          "extentYMm": 32000,
+          "extentZMm": 20
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000107",
+      "modelElementId": "fa100000-0000-4000-8000-000000000108",
+      "style": {
+        "name": "East lane"
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": 12000,
+          "y": 0,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 3000,
+          "extentYMm": 32000,
+          "extentZMm": 20
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000108",
+      "modelElementId": "fa100000-0000-4000-8000-000000000108",
+      "style": {
+        "name": "Station path 1"
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": -2000,
+          "y": -3500,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 3000,
+          "extentYMm": 10000,
+          "extentZMm": 20
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000109",
+      "modelElementId": "fa100000-0000-4000-8000-000000000108",
+      "style": {
+        "name": "Station path 2"
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": 2000,
+          "y": -3500,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 3000,
+          "extentYMm": 10000,
+          "extentZMm": 20
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000010a",
+      "modelElementId": "fa100000-0000-4000-8000-000000000103",
+      "style": {
+        "name": "Soil NW"
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000101"
+      },
+      "placement": {
+        "position": {
+          "x": -16000,
+          "y": 9000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 200,
+          "extentYMm": 200,
+          "extentZMm": 500
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000010b",
+      "modelElementId": "fa100000-0000-4000-8000-000000000103",
+      "style": {
+        "name": "Soil NE"
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000102"
+      },
+      "placement": {
+        "position": {
+          "x": 16000,
+          "y": 9000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 200,
+          "extentYMm": 200,
+          "extentZMm": 500
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000010c",
+      "modelElementId": "fa100000-0000-4000-8000-000000000103",
+      "style": {
+        "name": "Soil SW"
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000103"
+      },
+      "placement": {
+        "position": {
+          "x": -16000,
+          "y": -9000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 200,
+          "extentYMm": 200,
+          "extentZMm": 500
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000010d",
+      "modelElementId": "fa100000-0000-4000-8000-000000000103",
+      "style": {
+        "name": "Soil garden"
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000104"
+      },
+      "placement": {
+        "position": {
+          "x": 16000,
+          "y": -9000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 200,
+          "extentYMm": 200,
+          "extentZMm": 500
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000010e",
+      "modelElementId": "fa100000-0000-4000-8000-000000000106",
+      "style": {
+        "name": "Rain tank",
+        "CapacityLitres": 20000
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": 0,
+          "y": 10000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 5000,
+          "extentYMm": 5000,
+          "extentZMm": 4000
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000010f",
+      "modelElementId": "fa100000-0000-4000-8000-000000000105",
+      "style": {
+        "name": "Main pump",
+        "LitresPerSecond": 4
+      },
+      "references": {
+        "tank": "fa200000-0000-4000-8000-00000000010e"
+      },
+      "placement": {
+        "position": {
+          "x": 0,
+          "y": 4500,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 1200,
+          "extentYMm": 800,
+          "extentZMm": 1000
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000110",
+      "modelElementId": "fa100000-0000-4000-8000-000000000109",
+      "style": {
+        "name": "Station 1"
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": -2000,
+          "y": -7500,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 1400,
+          "extentYMm": 1400,
+          "extentZMm": 120
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000111",
+      "modelElementId": "fa100000-0000-4000-8000-000000000109",
+      "style": {
+        "name": "Station 2"
+      },
+      "references": {},
+      "placement": {
+        "position": {
+          "x": 2000,
+          "y": -7500,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 1400,
+          "extentYMm": 1400,
+          "extentZMm": 120
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000112",
+      "modelElementId": "b0000000-0000-4000-8000-000000000004",
+      "style": {
+        "name": "Wet",
+        "Initial": true
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 100,
+          "y": 175
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000113",
+      "modelElementId": "b0000000-0000-4000-8000-000000000004",
+      "style": {
+        "name": "Watering",
+        "Initial": false
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 500,
+          "y": 175
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000114",
+      "modelElementId": "b0000000-0000-4000-8000-000000000005",
+      "style": {
+        "name": "Soil is dry",
+        "Guard": "TooDry",
+        "Action": "OpenValve"
+      },
+      "references": {
+        "source": "fa200000-0000-4000-8000-000000000112",
+        "target": "fa200000-0000-4000-8000-000000000113"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 360,
+          "y": 60
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000115",
+      "modelElementId": "b0000000-0000-4000-8000-000000000005",
+      "style": {
+        "name": "Soil is wet",
+        "Guard": "WetEnough",
+        "Action": "CloseValve"
+      },
+      "references": {
+        "source": "fa200000-0000-4000-8000-000000000113",
+        "target": "fa200000-0000-4000-8000-000000000112"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 360,
+          "y": 300
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000116",
+      "modelElementId": "b0000000-0000-4000-8000-000000000003",
+      "style": {
+        "name": "Garden watering",
+        "Default": false
+      },
+      "references": {
+        "states": [
+          "fa200000-0000-4000-8000-000000000112",
+          "fa200000-0000-4000-8000-000000000113"
+        ],
+        "transitions": [
+          "fa200000-0000-4000-8000-000000000114",
+          "fa200000-0000-4000-8000-000000000115"
+        ]
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000117",
+      "modelElementId": "b0000000-0000-4000-8000-000000000007",
+      "style": {
+        "name": "Wet",
+        "Initial": true,
+        "InitialTokens": 0
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 80,
+          "y": 170
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000118",
+      "modelElementId": "b0000000-0000-4000-8000-000000000007",
+      "style": {
+        "name": "Dry",
+        "Initial": false,
+        "InitialTokens": 0
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 360,
+          "y": 170
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000119",
+      "modelElementId": "b0000000-0000-4000-8000-000000000007",
+      "style": {
+        "name": "Watering",
+        "Initial": false,
+        "InitialTokens": 0
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 640,
+          "y": 170
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000011a",
+      "modelElementId": "fa100000-0000-4000-8000-00000000010b",
+      "style": {
+        "name": "Pump free",
+        "Initial": false,
+        "InitialTokens": 1,
+        "Capacity": 1
+      },
+      "references": {
+        "pump": "fa200000-0000-4000-8000-00000000010f"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 500,
+          "y": 40
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000011b",
+      "modelElementId": "b0000000-0000-4000-8000-000000000008",
+      "style": {
+        "name": "Soil is dry",
+        "Guard": "TooDry",
+        "Action": ""
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 244,
+          "y": 175
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000011c",
+      "modelElementId": "b0000000-0000-4000-8000-000000000008",
+      "style": {
+        "name": "Start watering",
+        "Guard": "",
+        "Action": "OpenValve"
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 524,
+          "y": 175
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000011d",
+      "modelElementId": "b0000000-0000-4000-8000-000000000008",
+      "style": {
+        "name": "Stop watering",
+        "Guard": "WetEnough",
+        "Action": "CloseValve"
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 384,
+          "y": 330
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000011e",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 1",
+        "Weight": 1
+      },
+      "references": {
+        "fromPlace": "fa200000-0000-4000-8000-000000000117",
+        "toTransition": "fa200000-0000-4000-8000-00000000011b"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 175,
+          "y": 195
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000011f",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 2",
+        "Weight": 1
+      },
+      "references": {
+        "fromTransition": "fa200000-0000-4000-8000-00000000011b",
+        "toPlace": "fa200000-0000-4000-8000-000000000118"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 315,
+          "y": 195
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000120",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 3",
+        "Weight": 1
+      },
+      "references": {
+        "fromPlace": "fa200000-0000-4000-8000-000000000118",
+        "toTransition": "fa200000-0000-4000-8000-00000000011c"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 455,
+          "y": 195
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000121",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 4",
+        "Weight": 1
+      },
+      "references": {
+        "fromPlace": "fa200000-0000-4000-8000-00000000011a",
+        "toTransition": "fa200000-0000-4000-8000-00000000011c"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 525,
+          "y": 130
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000122",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 5",
+        "Weight": 1
+      },
+      "references": {
+        "fromTransition": "fa200000-0000-4000-8000-00000000011c",
+        "toPlace": "fa200000-0000-4000-8000-000000000119"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 595,
+          "y": 195
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000123",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 6",
+        "Weight": 1
+      },
+      "references": {
+        "fromPlace": "fa200000-0000-4000-8000-000000000119",
+        "toTransition": "fa200000-0000-4000-8000-00000000011d"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 525,
+          "y": 273
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000124",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 7",
+        "Weight": 1
+      },
+      "references": {
+        "fromTransition": "fa200000-0000-4000-8000-00000000011d",
+        "toPlace": "fa200000-0000-4000-8000-000000000117"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 245,
+          "y": 273
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000125",
+      "modelElementId": "b0000000-0000-4000-8000-000000000009",
+      "style": {
+        "name": "Arc 8",
+        "Weight": 1
+      },
+      "references": {
+        "fromTransition": "fa200000-0000-4000-8000-00000000011d",
+        "toPlace": "fa200000-0000-4000-8000-00000000011a"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 455,
+          "y": 207
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000126",
+      "modelElementId": "b0000000-0000-4000-8000-000000000006",
+      "style": {
+        "name": "Shared pump",
+        "Default": false
+      },
+      "references": {
+        "places": [
+          "fa200000-0000-4000-8000-000000000117",
+          "fa200000-0000-4000-8000-000000000118",
+          "fa200000-0000-4000-8000-000000000119",
+          "fa200000-0000-4000-8000-00000000011a"
+        ],
+        "transitions": [
+          "fa200000-0000-4000-8000-00000000011b",
+          "fa200000-0000-4000-8000-00000000011c",
+          "fa200000-0000-4000-8000-00000000011d"
+        ],
+        "arcs": [
+          "fa200000-0000-4000-8000-00000000011e",
+          "fa200000-0000-4000-8000-00000000011f",
+          "fa200000-0000-4000-8000-000000000120",
+          "fa200000-0000-4000-8000-000000000121",
+          "fa200000-0000-4000-8000-000000000122",
+          "fa200000-0000-4000-8000-000000000123",
+          "fa200000-0000-4000-8000-000000000124",
+          "fa200000-0000-4000-8000-000000000125"
+        ]
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000127",
+      "modelElementId": "b0000000-0000-4000-8000-000000000004",
+      "style": {
+        "name": "To field",
+        "Initial": true
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 60,
+          "y": 190
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000128",
+      "modelElementId": "b0000000-0000-4000-8000-000000000004",
+      "style": {
+        "name": "Inspecting",
+        "Initial": false
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 560,
+          "y": 190
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000129",
+      "modelElementId": "b0000000-0000-4000-8000-000000000004",
+      "style": {
+        "name": "To station",
+        "Initial": false
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 560,
+          "y": 470
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000012a",
+      "modelElementId": "b0000000-0000-4000-8000-000000000004",
+      "style": {
+        "name": "Charging",
+        "Initial": false
+      },
+      "references": {},
+      "presentation": {
+        "position2D": {
+          "x": 60,
+          "y": 470
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000012b",
+      "modelElementId": "b0000000-0000-4000-8000-000000000005",
+      "style": {
+        "name": "At the field",
+        "Guard": "Arrived",
+        "Action": "Inspect"
+      },
+      "references": {
+        "source": "fa200000-0000-4000-8000-000000000127",
+        "target": "fa200000-0000-4000-8000-000000000128"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 370,
+          "y": 130
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000012c",
+      "modelElementId": "b0000000-0000-4000-8000-000000000005",
+      "style": {
+        "name": "Low battery",
+        "Guard": "BatteryLow",
+        "Action": "GoToStation"
+      },
+      "references": {
+        "source": "fa200000-0000-4000-8000-000000000128",
+        "target": "fa200000-0000-4000-8000-000000000129"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 620,
+          "y": 335
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000012d",
+      "modelElementId": "b0000000-0000-4000-8000-000000000005",
+      "style": {
+        "name": "Next field",
+        "Guard": "",
+        "Action": "GoToField"
+      },
+      "references": {
+        "source": "fa200000-0000-4000-8000-000000000128",
+        "target": "fa200000-0000-4000-8000-000000000127"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 370,
+          "y": 260
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000012e",
+      "modelElementId": "b0000000-0000-4000-8000-000000000005",
+      "style": {
+        "name": "At the station",
+        "Guard": "Arrived",
+        "Action": "Charge"
+      },
+      "references": {
+        "source": "fa200000-0000-4000-8000-000000000129",
+        "target": "fa200000-0000-4000-8000-00000000012a"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 370,
+          "y": 475
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000012f",
+      "modelElementId": "b0000000-0000-4000-8000-000000000005",
+      "style": {
+        "name": "Charged",
+        "Guard": "BatteryFull",
+        "Action": "GoToField"
+      },
+      "references": {
+        "source": "fa200000-0000-4000-8000-00000000012a",
+        "target": "fa200000-0000-4000-8000-000000000127"
+      },
+      "presentation": {
+        "position2D": {
+          "x": 120,
+          "y": 335
+        }
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000130",
+      "modelElementId": "b0000000-0000-4000-8000-000000000003",
+      "style": {
+        "name": "Field inspection",
+        "Default": false
+      },
+      "references": {
+        "states": [
+          "fa200000-0000-4000-8000-000000000127",
+          "fa200000-0000-4000-8000-000000000128",
+          "fa200000-0000-4000-8000-000000000129",
+          "fa200000-0000-4000-8000-00000000012a"
+        ],
+        "transitions": [
+          "fa200000-0000-4000-8000-00000000012b",
+          "fa200000-0000-4000-8000-00000000012c",
+          "fa200000-0000-4000-8000-00000000012d",
+          "fa200000-0000-4000-8000-00000000012e",
+          "fa200000-0000-4000-8000-00000000012f"
+        ]
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000131",
+      "modelElementId": "fa100000-0000-4000-8000-000000000104",
+      "style": {
+        "name": "Valve NW",
+        "DryBelow": 25,
+        "WetFrom": 40
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000101",
+        "sensor": "fa200000-0000-4000-8000-00000000010a",
+        "pump": "fa200000-0000-4000-8000-00000000010f",
+        "behaviour": "fa200000-0000-4000-8000-000000000126"
+      },
+      "placement": {
+        "position": {
+          "x": -3500,
+          "y": 6000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 400,
+          "extentYMm": 400,
+          "extentZMm": 600
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000132",
+      "modelElementId": "fa100000-0000-4000-8000-000000000104",
+      "style": {
+        "name": "Valve NE",
+        "DryBelow": 25,
+        "WetFrom": 40
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000102",
+        "sensor": "fa200000-0000-4000-8000-00000000010b",
+        "pump": "fa200000-0000-4000-8000-00000000010f",
+        "behaviour": "fa200000-0000-4000-8000-000000000126"
+      },
+      "placement": {
+        "position": {
+          "x": 3500,
+          "y": 6000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 400,
+          "extentYMm": 400,
+          "extentZMm": 600
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000133",
+      "modelElementId": "fa100000-0000-4000-8000-000000000104",
+      "style": {
+        "name": "Valve SW",
+        "DryBelow": 25,
+        "WetFrom": 40
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000103",
+        "sensor": "fa200000-0000-4000-8000-00000000010c",
+        "pump": "fa200000-0000-4000-8000-00000000010f",
+        "behaviour": "fa200000-0000-4000-8000-000000000126"
+      },
+      "placement": {
+        "position": {
+          "x": -3500,
+          "y": -10000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 400,
+          "extentYMm": 400,
+          "extentZMm": 600
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000134",
+      "modelElementId": "fa100000-0000-4000-8000-000000000104",
+      "style": {
+        "name": "Valve garden",
+        "DryBelow": 25,
+        "WetFrom": 40
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000104",
+        "sensor": "fa200000-0000-4000-8000-00000000010d",
+        "behaviour": "fa200000-0000-4000-8000-000000000116"
+      },
+      "placement": {
+        "position": {
+          "x": 3500,
+          "y": -10000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 400,
+          "extentYMm": 400,
+          "extentZMm": 600
+        },
+        "rotationZ": 0
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000135",
+      "modelElementId": "fa100000-0000-4000-8000-000000000107",
+      "style": {
+        "name": "Robot 1",
+        "BatteryLevel": 100,
+        "LowBattery": 30,
+        "MaxSpeed": 1000
+      },
+      "references": {
+        "station": "fa200000-0000-4000-8000-000000000110",
+        "behaviour": "fa200000-0000-4000-8000-000000000130"
+      },
+      "placement": {
+        "position": {
+          "x": -2000,
+          "y": -5000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 1200,
+          "extentYMm": 800,
+          "extentZMm": 900
+        },
+        "rotationZ": 90
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000136",
+      "modelElementId": "fa100000-0000-4000-8000-000000000107",
+      "style": {
+        "name": "Robot 2",
+        "BatteryLevel": 100,
+        "LowBattery": 30,
+        "MaxSpeed": 1000
+      },
+      "references": {
+        "station": "fa200000-0000-4000-8000-000000000111",
+        "behaviour": "fa200000-0000-4000-8000-000000000130"
+      },
+      "placement": {
+        "position": {
+          "x": 2000,
+          "y": -5000,
+          "z": 0
+        },
+        "size": {
+          "extentXMm": 1200,
+          "extentYMm": 800,
+          "extentZMm": 900
+        },
+        "rotationZ": 90
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000137",
+      "modelElementId": "fa100000-0000-4000-8000-00000000010a",
+      "style": {
+        "name": "Inspect the north-west field"
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000101"
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000138",
+      "modelElementId": "fa100000-0000-4000-8000-00000000010a",
+      "style": {
+        "name": "Inspect the north-east field"
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000102"
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-000000000139",
+      "modelElementId": "fa100000-0000-4000-8000-00000000010a",
+      "style": {
+        "name": "Inspect the south-west field"
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000103"
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000013a",
+      "modelElementId": "fa100000-0000-4000-8000-00000000010a",
+      "style": {
+        "name": "Inspect the vegetable garden"
+      },
+      "references": {
+        "field": "fa200000-0000-4000-8000-000000000104"
+      }
+    },
+    {
+      "id": "fa200000-0000-4000-8000-00000000013b",
+      "modelElementId": "fa100000-0000-4000-8000-000000000101",
+      "style": {
+        "name": "Example Farm"
+      },
+      "references": {
+        "fields": [
+          "fa200000-0000-4000-8000-000000000101",
+          "fa200000-0000-4000-8000-000000000102",
+          "fa200000-0000-4000-8000-000000000103",
+          "fa200000-0000-4000-8000-000000000104"
+        ],
+        "sensors": [
+          "fa200000-0000-4000-8000-00000000010a",
+          "fa200000-0000-4000-8000-00000000010b",
+          "fa200000-0000-4000-8000-00000000010c",
+          "fa200000-0000-4000-8000-00000000010d"
+        ],
+        "valves": [
+          "fa200000-0000-4000-8000-000000000131",
+          "fa200000-0000-4000-8000-000000000132",
+          "fa200000-0000-4000-8000-000000000133",
+          "fa200000-0000-4000-8000-000000000134"
+        ],
+        "pumps": [
+          "fa200000-0000-4000-8000-00000000010f"
+        ],
+        "tanks": [
+          "fa200000-0000-4000-8000-00000000010e"
+        ],
+        "robots": [
+          "fa200000-0000-4000-8000-000000000135",
+          "fa200000-0000-4000-8000-000000000136"
+        ],
+        "paths": [
+          "fa200000-0000-4000-8000-000000000105",
+          "fa200000-0000-4000-8000-000000000106",
+          "fa200000-0000-4000-8000-000000000107",
+          "fa200000-0000-4000-8000-000000000108",
+          "fa200000-0000-4000-8000-000000000109"
+        ],
+        "stations": [
+          "fa200000-0000-4000-8000-000000000110",
+          "fa200000-0000-4000-8000-000000000111"
+        ],
+        "jobs": [
+          "fa200000-0000-4000-8000-000000000137",
+          "fa200000-0000-4000-8000-000000000138",
+          "fa200000-0000-4000-8000-000000000139",
+          "fa200000-0000-4000-8000-00000000013a"
+        ],
+        "stateMachines": [
+          "fa200000-0000-4000-8000-000000000116",
+          "fa200000-0000-4000-8000-000000000130"
+        ],
+        "petriNets": [
+          "fa200000-0000-4000-8000-000000000126"
+        ]
+      }
+    }
+  ]
+}

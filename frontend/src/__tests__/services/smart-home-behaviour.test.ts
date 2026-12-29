@@ -73,7 +73,7 @@ describe('Smart Home behaviours', () => {
   it('validates with no issues, spatial rules and behaviour checks included, also in a remapped starter', () => {
     expect(validate(model, metamodel)).toEqual([]);
 
-    const starter = exampleDataService.getSmartHomeBundle('home-behaviour-test');
+    const starter = exampleDataService.getStarterBundle('smart-home', 'home-behaviour-test');
     expect(starter.metamodels[0].classes.filter(metaClass => metaClass.importedFrom)).toHaveLength(library.classes.length);
     expect(validate(starter.models[0], starter.metamodels[0])).toEqual([]);
     const { language, elements } = behavioursOf(starter.models[0], starter.metamodels[0]);

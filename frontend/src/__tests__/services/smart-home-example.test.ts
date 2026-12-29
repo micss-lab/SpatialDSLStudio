@@ -146,7 +146,7 @@ describe('Smart Home example language', () => {
   });
 
   it('is bundled as a project starter with consistently remapped ids', () => {
-    const bundle = exampleDataService.getSmartHomeBundle();
+    const bundle = exampleDataService.getStarterBundle('smart-home');
     expect(bundle.metamodels).toHaveLength(1);
     expect(bundle.models).toHaveLength(1);
     expect(bundle.viewpoints).toHaveLength(1);
@@ -162,7 +162,7 @@ describe('Smart Home example language', () => {
   });
 
   it('brings the ready behaviour controller with a pretend home in My Files', () => {
-    const [, brain] = exampleDataService.getSmartHomeBundle().projects;
+    const [, brain] = exampleDataService.getStarterBundle('smart-home').projects;
 
     expect(brain.templates.map(template => [template.outputPattern, template.templateContent]))
       .toEqual(controllerProject.templates.map(template => [template.outputPattern, template.templateContent]));
@@ -174,20 +174,20 @@ describe('Smart Home example language', () => {
   });
 
   it('gives each project its own starter ids, stable for retries in that project', () => {
-    const first = exampleDataService.getSmartHomeBundle('project-a');
-    const retry = exampleDataService.getSmartHomeBundle('project-a');
-    const second = exampleDataService.getSmartHomeBundle('project-b');
+    const first = exampleDataService.getStarterBundle('smart-home', 'project-a');
+    const retry = exampleDataService.getStarterBundle('smart-home', 'project-a');
+    const second = exampleDataService.getStarterBundle('smart-home', 'project-b');
 
     expect(retry).toEqual(first);
     expect(second.metamodels[0].id).not.toBe(first.metamodels[0].id);
     expect(second.models[0].elements.map(element => element.id))
       .not.toEqual(expect.arrayContaining([first.models[0].elements[0].id]));
-    expect(exampleDataService.getSmartHomeBundle().metamodels[0].id).not.toBe(first.metamodels[0].id);
+    expect(exampleDataService.getStarterBundle('smart-home').metamodels[0].id).not.toBe(first.metamodels[0].id);
     expect(evaluateSpatialRules(second.metamodels[0], second.models[0])).toEqual([]);
   });
 
   it('bundles the UML Activity example as a starter as well', () => {
-    const bundle = exampleDataService.getActivityBundle();
+    const bundle = exampleDataService.getStarterBundle('uml-activity');
     expect(bundle.metamodels.map(item => item.name)).toEqual(['UMLActivityDiagramMM']);
     expect(bundle.models).toHaveLength(1);
     expect(bundle.viewpoints).toHaveLength(1);

@@ -7,12 +7,13 @@ import {
   ModelElement,
   Viewpoint,
 } from '../models/types';
+import { StarterKey } from '../examples/starters';
 import { apiClient, API_ENDPOINTS, fileStorageService } from './core';
 import { base64Encode } from './codegeneration/packaging/bytes';
-import { ExampleBundle, StarterUpload, exampleDataService } from './metamodel/exampleData.service';
+import { StarterUpload, exampleDataService } from './metamodel/exampleData.service';
 import { withoutImports } from './libraries';
 
-export interface SmartWarehouseImportSummary {
+export interface StarterImportSummary {
   metamodels: number;
   models: number;
   viewpoints: number;
@@ -53,25 +54,13 @@ const withElementModel = (element: ModelElement, fileIds: Map<StarterUpload, str
 };
 
 /**
- * Installs a connected example starter graph (Smart Warehouse by default, Smart
- * Home, or UML Activity) into one newly created Studio Project. The operation is
- * idempotent by stable remapped artifact ID, which also makes retrying a
- * partially interrupted import safe.
+ * Installs the connected graph of one starter into one newly created Studio
+ * Project. The operation is idempotent by stable remapped artifact ID, which
+ * also makes retrying a partially interrupted import safe.
  */
-class SmartWarehouseProjectImportService {
-  async importInto(projectId: string): Promise<SmartWarehouseImportSummary> {
-    return this.importBundleInto(projectId, exampleDataService.getSmartWarehouseBundle(projectId));
-  }
-
-  async importSmartHomeInto(projectId: string): Promise<SmartWarehouseImportSummary> {
-    return this.importBundleInto(projectId, exampleDataService.getSmartHomeBundle(projectId));
-  }
-
-  async importActivityInto(projectId: string): Promise<SmartWarehouseImportSummary> {
-    return this.importBundleInto(projectId, exampleDataService.getActivityBundle(projectId));
-  }
-
-  private async importBundleInto(projectId: string, bundle: ExampleBundle): Promise<SmartWarehouseImportSummary> {
+class StarterImportService {
+  async importInto(projectId: string, starter: StarterKey): Promise<StarterImportSummary> {
+    const bundle = exampleDataService.getStarterBundle(starter, projectId);
     const previousProjectId = apiClient.getProjectId();
     apiClient.setProjectId(projectId);
 
@@ -157,4 +146,4 @@ class SmartWarehouseProjectImportService {
   }
 }
 
-export const smartWarehouseProjectImportService = new SmartWarehouseProjectImportService();
+export const starterImportService = new StarterImportService();
