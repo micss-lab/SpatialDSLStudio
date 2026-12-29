@@ -1,4 +1,5 @@
 import type { AssetBindings } from '../services/codegeneration/packaging/scene-assets';
+import type { OwnFile } from '../services/codegeneration/own-files';
 
 // Types for Meta-metamodel (similar to Ecore/MOF)
 
@@ -755,6 +756,8 @@ export interface CodeGenerationProject {
   templates: CodeGenerationTemplate[];
   /** 3D assets bound to classes and elements; generation bundles the files they refer to. */
   assets?: AssetBindings;
+  /** Files of the user, copied as they are into each generation. */
+  files?: OwnFile[];
   createdAt: number;
   updatedAt: number;
   isExample?: boolean; // Flag to identify example projects
@@ -769,6 +772,8 @@ export interface CodeGenerationResult {
   kind?: 'text' | 'packed';
   /** For a packed file, the files it was built from, root layer first. */
   entries?: string[];
+  /** A file of the user, not a generated one. */
+  own?: true;
 }
 
 // Types for Validation Results

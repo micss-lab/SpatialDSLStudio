@@ -364,6 +364,11 @@ A project's optional `assets` field holds its 3D asset bindings
 `examples/omniverse-assets/asset-manifest.schema.json`). `POST` and `PUT`
 reject invalid bindings with `400`; `PUT` with `"assets": null` removes them.
 
+Its `files` field holds the user's own files, a list of `{ path, content }`.
+Generation copies them as they are and marks them with `own: true`. `POST` and
+`PUT` reject an unsafe path, a file that is not text, or too much text with `400`.
+A generation stops with `409` when a file has the name of a generated one.
+
 ## Testing endpoints
 
 Base: `/api/tests`

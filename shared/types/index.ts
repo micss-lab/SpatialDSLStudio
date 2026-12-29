@@ -1,4 +1,5 @@
 import type { AssetBindings } from '../packaging/scene-assets';
+import type { OwnFile } from '../own-files';
 
 // ===========================================
 // Shared Types between Frontend and Backend
@@ -1024,6 +1025,8 @@ export interface CodeGenerationProject {
   templates: CodeGenerationTemplate[];
   /** 3D assets bound to classes and elements; generation bundles the files they refer to. */
   assets?: AssetBindings;
+  /** Files of the user, copied as they are into each generation. */
+  files?: OwnFile[];
   createdAt: number;
   updatedAt: number;
   isExample?: boolean;
@@ -1036,6 +1039,8 @@ export interface CodeGenerationResult {
   kind?: 'text' | 'packed';
   /** For a packed file, the files it was built from, root layer first. */
   entries?: string[];
+  /** A file of the user, not a generated one. */
+  own?: true;
 }
 
 // ============ Test Types ============
@@ -1457,6 +1462,7 @@ export interface CreateProjectRequest {
   targetMetamodelId: string;
   templates?: CodeGenerationTemplate[];
   assets?: AssetBindings;
+  files?: OwnFile[];
   isExample?: boolean;
 }
 
@@ -1466,6 +1472,7 @@ export interface UpdateProjectRequest {
   templates?: CodeGenerationTemplate[];
   /** null removes the configuration's 3D assets. */
   assets?: AssetBindings | null;
+  files?: OwnFile[];
 }
 
 export interface FileUploadResponse {

@@ -421,7 +421,8 @@ tool. It also says which model elements each part comes from.
 3. Click **Download All** in **Generated Files**, and unzip the file.
 4. Run `python3 main.py --simulate 600`. The program shows the steps of 600
    seconds at once. It uses no devices.
-5. Run `python3 main.py` to run in real time with your code.
+5. Run `python3 main.py --simulate 600 --devices` to do the same with your code.
+6. Run `python3 main.py` to run in real time with your code.
 
 | File | Contents |
 | --- | --- |
@@ -436,12 +437,19 @@ The program needs Python 3.9 or later and no other packages. For a language
 without movement rules, the simulation takes the same steps as the run in
 Studio, if each event has an expected time in its rule.
 
-### Write your code in the template
+### Write your code
 
 `device_hooks.py` has one hook for each outside event, each sensor or
-estimated variable, and each action. Write your methods in the class
-`MyDevices`, in the **template** `My devices (your code)` in Studio, not in the
-generated file. Studio then keeps your code when you generate again.
+estimated variable, and each action.
+
+1. On the **Code Generation** page, select the configuration and open **My Files**.
+2. Open `my_devices.py` and write your methods in the class `MyDevices`. You can
+   also upload the file, and other files that it imports.
+3. Generate the code. Studio does not change your files.
+
+A configuration from before 29 December 2026 has a template `My devices (your
+code)` instead. It still works: write your code there, between its first line
+and its last line. For a run with `--devices`, add the controller again.
 
 ```python
 class MyDevices(DeviceHooks):
@@ -458,9 +466,21 @@ class MyDevices(DeviceHooks):
   value.
 - `do_...` belongs to an action. Start what the device must do.
 
-Keep the first line `{{{{raw}}}}` and the last line `{{{{/raw}}}}` of the
-template. Studio copies all text between them as you wrote it. See
-[Raw blocks](code-generation.md#raw-blocks).
+`self.now` is the time in seconds since the start. With `--simulate` it is the
+time of the simulated clock, so use it and not the `time` module. For example,
+this pretend sensor becomes warm after 100 seconds:
+
+```python
+    def read_temperature(self, owner):
+        return 15 if self.now < 100 else 25
+```
+
+The simulated clock does not run while a method works. Do not sleep or wait in a
+method, and do not use threads in a test with `--simulate`.
+
+At Kaggle, **Run on Kaggle** asks for **Devices**. Select **My code in
+my_devices.py** to test your code. The report then shows the steps that your
+code caused.
 
 A hook has the name of its word, in the alphabet of the word. If a word has no
 letters, or if two words give the same name, the name ends with a short code.

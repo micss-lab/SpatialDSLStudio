@@ -36,7 +36,7 @@ export class CodegenApiSyncService {
   saveProject(project: CodeGenerationProject): Promise<void> {
     return queueSave(this.pendingSaves, project.id, async () => {
       if (this.syncedToDb.has(project.id)) {
-        await apiClient.put(`${API_ENDPOINTS.CODEGEN_PROJECTS}/${project.id}`, { ...project, assets: project.assets ?? null });
+        await apiClient.put(`${API_ENDPOINTS.CODEGEN_PROJECTS}/${project.id}`, { ...project, assets: project.assets ?? null, files: project.files ?? [] });
         return;
       }
       await apiClient.post(API_ENDPOINTS.CODEGEN_PROJECTS, {
@@ -46,6 +46,7 @@ export class CodegenApiSyncService {
         targetMetamodelId: project.targetMetamodelId,
         templates: project.templates,
         ...(project.assets && { assets: project.assets }),
+        ...(project.files && { files: project.files }),
         isExample: project.isExample
       });
       this.syncedToDb.add(project.id);

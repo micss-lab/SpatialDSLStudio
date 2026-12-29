@@ -1,5 +1,6 @@
 import { Diagram, CodeGenerationResult, CodeGenerationTemplate, Model } from '../../models/types';
 import Handlebars from 'handlebars';
+import { outputClash } from './own-files';
 import { compileTemplate } from './raw-blocks';
 import { metamodelService } from '../metamodel';
 import { modelService } from '../model';
@@ -31,6 +32,9 @@ export class TemplateGenerationError extends Error {
     super(`Template ${templateName}: ${cause instanceof Error ? cause.message : String(cause)}`);
   }
 }
+
+/** Its message is for the user. */
+export class OwnFileClashError extends Error {}
 
 export interface CodeGenerationRun {
   files: CodeGenerationResult[];
@@ -217,6 +221,10 @@ export class CodegenModelGenerationService {
         ? { filename: file.path, content: utf8Decode(file.bytes) }
         : { filename: file.path, content: base64Encode(file.bytes), kind: 'packed' }));
     }
+    const ownFiles = project.files || [];
+    const clash = outputClash(ownFiles, results.map(file => file.filename));
+    if (clash) throw new OwnFileClashError(clash);
+    ownFiles.forEach(({ path, content }) => results.push({ filename: path, content, own: true }));
     return {
       files: results,
       warnings: [...templateWarnings, ...(plan?.warnings || []), ...bundle.warnings],

@@ -6,6 +6,7 @@ import Handlebars from 'handlebars';
 import { behaviourCode } from '../../../../shared/behaviour/behaviour-code';
 import { BEHAVIOUR_LIBRARY, behaviourElements, behaviourLanguage, ownerBehaviours } from '../../../../shared/behaviour/behaviour-net';
 import { BehaviourRules, rulesText } from '../../../../shared/behaviour/rules';
+import { OwnFile } from '../../../../shared/own-files';
 import { compileTemplate } from '../../../../shared/raw-blocks';
 import { getLibrary, withImports } from '../../../../shared/libraries';
 import { systemNetOf } from '../../../../shared/system-net/system-net';
@@ -25,11 +26,11 @@ const withPython = hasPython ? it : it.skip;
 const folders: string[] = [];
 afterAll(() => folders.forEach(folder => fs.rmSync(folder, { recursive: true, force: true })));
 
-/** The generated files in a new folder. */
-const generate = async (model: Model, metamodel: Metamodel): Promise<string> => {
+/** The generated files in a new folder, with the user's own files beside them. */
+const generate = async (model: Model, metamodel: Metamodel, ownFiles: OwnFile[] = project.files): Promise<string> => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'behaviour-controller-'));
   folders.push(folder);
-  (await codeGenerationEngine.generate(model, metamodel, templates)).forEach(file => fs.writeFileSync(path.join(folder, file.filename), file.content));
+  (await codeGenerationEngine.generate(model, metamodel, templates, { ownFiles })).forEach(file => fs.writeFileSync(path.join(folder, file.filename), file.content));
   return folder;
 };
 const python = (folder: string, args: string[]) => {
@@ -281,16 +282,25 @@ print(json.dumps([before, seen]))
     expect(seen[seen.length - 1]).toBe('stop');
   }, 30000);
 
-  it('copies the code of the user byte for byte', async () => {
-    const code = `class MyDevices(DeviceHooks):\n    def do_def(self, owner, links):\n        print(f'{{"id": "{owner.id}"}}', f"{{{owner.id}}}", "{{{{")\n`;
-    const [mine, ...others] = templates;
-    const edited = { ...mine, templateContent: mine.templateContent.replace(/class MyDevices[^]*?(?=\{\{\{\{\/raw)/, () => code) };
+  withPython('runs the devices of the user with a simulated clock, in two languages', async () => {
+    const devices = (methods: string): OwnFile[] => [
+      { path: 'pretend.py', content: 'def temperature(now):\n    return 15 if now < 100 else 25\n' },
+      { path: 'my_devices.py', content: `import pretend\nfrom device_hooks import DeviceHooks\n\n\nclass MyDevices(DeviceHooks):\n${methods}` },
+    ];
+    const run = (folder: string, seconds: number) => python(folder, ['main.py', '--simulate', String(seconds), '--devices', '--json'])
+      .stdout.trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
 
-    const files = await codeGenerationEngine.generate(oddModel(), oddLanguage(), [edited, ...others]);
+    const odd = await generate(oddModel(), oddLanguage(), devices('    def check_class(self, owner):\n        return self.now >= 42\n'));
+    const first = run(odd, 60)[0];
+    expect([first.owner, first.t]).toEqual(['maker', 42]);
+    expect(steps(odd, 60)[0].t).toBe(7);
 
-    expect(files[0].filename).toBe('my_devices.py');
-    expect(files[0].content.endsWith(code)).toBe(true);
-  });
+    const [model, metamodel] = starter('smart-home');
+    const home = await generate(model, metamodel, devices('    def read_temperature(self, owner):\n        return pretend.temperature(self.now)\n'));
+    const thermostat = run(home, 300).filter(step => step.t > 0);
+    expect(thermostat.length).toBeGreaterThan(0);
+    expect(Math.min(...thermostat.map(step => step.t))).toBe(100);
+  }, 30000);
 
   describe('in real time', () => {
     const rules: BehaviourRules = {

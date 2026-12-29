@@ -28,6 +28,7 @@ const mockProjectRow = {
   targetMetamodelId: 'mm-uuid-1',
   templates: [],
   assets: null,
+  files: [],
   userId: 'user-uuid-1',
   projectId: null,
   createdAt: new Date(),
@@ -182,6 +183,18 @@ describe('CodeGenerationService', () => {
   });
 
   describe('updateProject', () => {
+    it('stores the files of a user, and refuses an unsafe one', async () => {
+      sharingServiceMock.checkAccess.mockResolvedValue({ hasAccess: true, isOwner: true });
+      prismaMock.codeGenerationProject.update.mockImplementation((({ data }: any) => Promise.resolve({ ...mockProjectRow, ...data })) as any);
+      const files = [{ path: 'lib/brain.py', content: 'x' }];
+
+      const updated = await codeGenerationService.updateProject('proj-uuid-1', { files }, 'user-uuid-1', 'DSL_DESIGNER');
+      expect(updated.files).toEqual(files);
+      await expect(codeGenerationService.updateProject('proj-uuid-1', { files: [{ path: '../x', content: '' }] }, 'user-uuid-1', 'DSL_DESIGNER'))
+        .rejects.toMatchObject({ statusCode: 400 });
+      expect(prismaMock.codeGenerationProject.update).toHaveBeenCalledTimes(1);
+    });
+
     it('updates project for owner with edit permission', async () => {
       sharingServiceMock.checkAccess.mockResolvedValue({ hasAccess: true, isOwner: true });
       prismaMock.codeGenerationProject.update.mockResolvedValue({ ...mockProjectRow, name: 'Updated Project' });

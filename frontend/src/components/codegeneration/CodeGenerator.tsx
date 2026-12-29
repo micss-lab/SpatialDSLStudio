@@ -2,11 +2,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Box, Paper, Typography, TextField, Select, MenuItem, FormControl, InputLabel, Button, Dialog, DialogTitle, DialogContent, DialogActions, Divider, IconButton, Tabs, Tab, CircularProgress } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
-import { showError } from '../../services/common/error-notification.service';
+import { reportSaveError, showError } from '../../services/common/error-notification.service';
 import { CodeGenerationTemplate, CodeGenerationResult, Metamodel, CodeGenerationProject, Model } from '../../models/types';
-import { TemplateGenerationError } from '../../services/codegeneration/codegen-model-generation.service';
+import { OwnFileClashError, TemplateGenerationError } from '../../services/codegeneration/codegen-model-generation.service';
 import { codeGenerationService } from '../../services/codegeneration';
-import { notebookTemplate } from '../../services/cloud-run/notebook-template';
+import { OwnFile } from '../../services/codegeneration/own-files';
+import { isNotebookFile, readRunNotebook } from '../../services/cloud-run/run-notebook';
 import { SceneAssetChoice } from '../../services/codegeneration/packaging/scene-assets';
 import { metamodelService } from '../../services/metamodel';
 import { modelService } from '../../services/model';
@@ -25,11 +26,12 @@ import { TemplateOutputOptions } from './components/TemplateOutputOptions';
 import { ViewOnPhoneDialog } from './components/ViewOnPhoneDialog';
 import { RunDialog } from './components/RunDialog';
 import { ConfigurationTemplatesTab } from './components/ConfigurationTemplatesTab';
+import { OwnFilesTab } from './components/OwnFilesTab';
 import { pickInputModel } from './utils/inputModel';
 import { parseProjectAssets, useProjectManagement } from './hooks/useProjectManagement';
 import { useTemplateManagement } from './hooks/useTemplateManagement';
 
-const TABS = { configurations: 0, templates: 1, examples: 2, generated: 3 };
+const TABS = { configurations: 0, templates: 1, files: 2, examples: 3, generated: 4 };
 
 const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
   const { can, project: studioProject } = useProject();
@@ -197,7 +199,8 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
       setActiveTab(TABS.generated);
     } catch (error) {
       console.error('Error generating code:', error);
-      showError(error instanceof TemplateGenerationError
+      if (error instanceof OwnFileClashError) showError(error.message);
+      else showError(error instanceof TemplateGenerationError
         ? `Studio could not generate code. Check the template "${error.templateName}".`
         : 'Studio could not generate code. Check the input model and the generator configuration.');
     } finally {
@@ -205,16 +208,31 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
     }
   };
 
-  const handleAddNotebook = (filename: string, content: string) => {
-    const template = notebookTemplate(filename, content);
-    const { configurationId } = generatedFrom;
-    if (!codeGenerationService.addTemplateToProject(
-      configurationId, template.name, template.language, template.templateContent, template.outputPattern
-    )) throw new Error('The configuration of these files is not in this project any more.');
+  const setOwnFiles = (configurationId: string, files: OwnFile[]) => {
+    codeGenerationService.setOwnFiles(configurationId, files);
     const updated = codeGenerationService.getAllProjects();
     projectManagement.setExampleProjects(updated.filter(project => project.isExample));
     projectManagement.setProjects(updated.filter(project => !project.isExample));
-    setGeneratedCode(files => [...files, { filename: template.outputPattern, content }]);
+  };
+
+  const handleOwnFilesChange = (configurationId: string, files: OwnFile[]) => {
+    setOwnFiles(configurationId, files);
+    // A run of the earlier output would use the old files.
+    if (generatedFrom.configurationId === configurationId) {
+      setGeneratedCode([]);
+      setSelectedFileIndex(null);
+    }
+  };
+
+  const handleAddNotebook = (filename: string, content: string) => {
+    if (!isNotebookFile(filename)) throw new Error('Choose a notebook file (.ipynb).');
+    readRunNotebook(filename, content);
+    const { configurationId } = generatedFrom;
+    const configuration = codeGenerationService.getProjectById(configurationId);
+    if (!configuration) throw new Error('The configuration of these files is not in this project any more.');
+    setOwnFiles(configurationId, [...(configuration.files || []), { path: filename, content }]);
+    codeGenerationService.saveProject(configurationId).catch(error => reportSaveError('the generator configuration', error));
+    setGeneratedCode(files => [...files, { filename, content, own: true }]);
   };
 
   const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
@@ -289,6 +307,7 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
           <Tabs value={activeTab} onChange={handleTabChange}>
             <Tab label="Configurations" />
             <Tab label="Templates" />
+            <Tab label="My Files" />
             <Tab label="Example Templates" />
             <Tab label="Generated Files" />
           </Tabs>
@@ -330,6 +349,23 @@ const CodeGenerator: React.FC<CodeGeneratorProps> = ({ modelId }) => {
             inputModel={input.model}
             inputModelProblem={input.problem}
           />
+        </TabPanel>
+
+        <TabPanel value={activeTab} index={TABS.files}>
+          {selectedConfiguration ? (
+            <OwnFilesTab
+              key={selectedConfiguration.id}
+              configurationName={selectedConfiguration.name}
+              files={selectedConfiguration.files || []}
+              canEdit={canCreate}
+              onChange={files => handleOwnFilesChange(selectedConfiguration.id, files)}
+              onSave={() => codeGenerationService.saveProject(selectedConfiguration.id)}
+            />
+          ) : (
+            <Typography variant="body2" color="textSecondary" align="center">
+              Select a generator configuration to add your files to it.
+            </Typography>
+          )}
         </TabPanel>
 
         <TabPanel value={activeTab} index={TABS.examples}>

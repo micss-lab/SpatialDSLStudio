@@ -126,7 +126,7 @@ const NotebookPart: React.FC<{ canAdd: boolean; onAdd: (filename: string, conten
     <Stack spacing={1.5}>
       <Typography variant="body2">
         This configuration does not say how to run its files. You can run code in any language, with a command or with your own notebook.
-        Studio adds it to the templates of the configuration, where you can change it later.
+        Studio adds it to <strong>My Files</strong> of the configuration, where you can change it later.
       </Typography>
       <Typography variant="body2">
         To see the run in Studio, the code writes the file <code>observations.jsonl</code> in the folder <code>$STUDIO_RESULTS</code>.
@@ -157,7 +157,7 @@ interface RunDialogProps {
   modelId: string;
   title: string;
   files: CodeGenerationResult[];
-  /** The user can change the templates of the configuration. */
+  /** The user can change the files of the configuration. */
   canAddNotebook: boolean;
   onAddNotebook: (filename: string, content: string) => void;
   onClose: () => void;
@@ -177,6 +177,7 @@ export const RunDialog: React.FC<RunDialogProps> = ({ projectId, modelId, title,
       return { problem: words(reason, 'Studio cannot read the run notebook.') };
     }
   }, [files]);
+  const ownFiles = files.filter(file => file.own);
   const values = useMemo<RunValues>(() => ({ ...defaultRunValues(notebook?.settings ?? []), ...changed }), [notebook, changed]);
   const missing = notebook?.settings.map(setting => runValueProblem(setting, values[setting.name])).find(Boolean);
 
@@ -221,8 +222,13 @@ export const RunDialog: React.FC<RunDialogProps> = ({ projectId, modelId, title,
               <>
                 <Typography variant="body2" color="text.secondary">
                   Kaggle runs {notebook.filename} on a {notebook.gpu ? 'GPU' : 'CPU'}, for {notebook.timeoutMinutes} minutes at most.
-                  Studio sends the {files.length} generated files to a private dataset in your account, and removes them after the run.
+                  Studio sends the {files.length} files to a private dataset in your account, and removes them after the run.
                   The notebook with its log stays there.
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {ownFiles.length > 0
+                    ? `Your own files: ${ownFiles.map(file => file.filename).join(', ')}.`
+                    : 'There are no files of your own. To run your own code, add it in My Files and generate again.'}
                 </Typography>
                 {notebook.settings.map(setting => (
                   <SettingField key={setting.name} setting={setting} value={values[setting.name]}

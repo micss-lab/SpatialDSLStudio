@@ -79,6 +79,28 @@ the page. Studio adds the configuration **Behaviour controller (Python)**, which
 runs the state machines and Petri nets of a model. See
 [Behaviours in generated code](behaviour-models.md#behaviours-in-generated-code).
 
+## Add your own files
+
+Each configuration has the tab **My Files** for code that you write yourself, in
+any language. Studio copies these files, as they are, to each generation, each
+download and each [run on Kaggle](run-your-own-code.md). A new generation does
+not change them.
+
+- **Upload files or a ZIP** adds files from your computer. A ZIP file keeps its
+  folders. Studio asks before it replaces a file.
+- **New file**, **Rename** and **Delete** change the list. A name can have
+  folders, such as `lib/brain.py`.
+- Studio saves a change a moment after you make it.
+
+The files must be text. One file can have 1 MB, and all files together 5 MB and
+200 files. If a file has the same name as a generated file, the generation stops
+and tells you which one to rename.
+
+Each member of the project can read the files. Do not put a password or a key in
+them.
+
+Use a template and not a file if the text must have values of the model.
+
 ## Manage templates in a project
 
 Projects support multiple templates (tabbed editor inside project dialog).
