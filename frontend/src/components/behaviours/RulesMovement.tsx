@@ -4,7 +4,7 @@ import {
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { ActionRule, JobRules, MovementRules, SpaceRule } from '../../services/behaviour/rules';
+import { ActionRule, JOB_POLICIES, JobPolicy, JobRules, MovementRules, SpaceRule } from '../../services/behaviour/rules';
 import { AddButton, NeedsFix, PartFindings, RuleChanges, RuleChoice, RuleNumber, RulesPartProps, messageAt, ruleChoices, tidy, touches } from './RulesFields';
 
 interface SpacesProps extends RulesPartProps {
@@ -66,10 +66,14 @@ const Spaces: React.FC<SpacesProps> = ({ kind, title, help, one, metamodel, rule
   );
 };
 
+const POLICY_NAMES: Record<JobPolicy, string> = {
+  'nearest-first': 'The job with the shortest way', 'priority-first': 'The job with the lowest priority number', fifo: 'The job that waits for the longest time',
+};
+
 /** The optional rules for elements that move through a space, and for jobs. */
 export const RulesMovement: React.FC<RulesPartProps> = props => {
   const { metamodel, rules, findings, readOnly, onChange } = props;
-  const { classes, numberVariables, actionWords, ownerReferencesOf } = ruleChoices(metamodel, rules);
+  const { classes, attributesOf, numberVariables, actionWords, ownerReferencesOf } = ruleChoices(metamodel, rules);
   const { movement, jobs } = rules;
   const changeMovement = (changes: Partial<MovementRules>) => {
     const next = tidy({ ...movement!, ...changes });
@@ -90,7 +94,10 @@ export const RulesMovement: React.FC<RulesPartProps> = props => {
     });
     onChange({ ...rest, actions });
   };
-  const changeJobs = (changes: Partial<JobRules>) => onChange({ ...rules, jobs: { ...jobs!, ...changes } });
+  const changeJobs = (changes: Partial<JobRules>) => {
+    const { class: name, owner, done, ...rest } = { ...jobs!, ...changes };
+    onChange({ ...rules, jobs: { class: name, owner, done, ...tidy(rest) } });
+  };
   const switchJobs = (on: boolean) => {
     const { jobs: _jobs, ...rest } = rules;
     onChange(on ? { ...rest, jobs: { class: '', owner: '', done: '' } } : rest);
@@ -149,12 +156,29 @@ export const RulesMovement: React.FC<RulesPartProps> = props => {
             {jobs && (
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                 <RuleChoice fullWidth label="Class of the jobs" value={jobs.class} options={classes} disabled={readOnly}
-                  message={messageAt(findings, 'jobs.class')} onChange={name => changeJobs({ class: name, owner: '' })} />
+                  message={messageAt(findings, 'jobs.class')} onChange={name => changeJobs({ class: name, owner: '', priority: undefined })} />
                 <RuleChoice fullWidth label="Reference to who does the job" value={jobs.owner} options={ownerReferencesOf(jobs.class)} disabled={readOnly}
-                  message={messageAt(findings, 'jobs.owner')} help="A reference from the job to an element with a behaviour."
+                  message={messageAt(findings, 'jobs.owner')} help="Leave it empty in a job that any free element can do."
                   onChange={owner => changeJobs({ owner })} />
                 <RuleChoice fullWidth label="Action that ends a job" value={jobs.done} options={actionWords} disabled={readOnly}
                   message={messageAt(findings, 'jobs.done')} onChange={done => changeJobs({ done })} />
+              </Stack>
+            )}
+            {jobs && (
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                <RuleChoice fullWidth label="A free element takes" value={jobs.policy} disabled={readOnly} none="The job with the shortest way"
+                  options={JOB_POLICIES.filter((policy, index) => index > 0 || jobs.policy === policy).map(value => ({ value, label: POLICY_NAMES[value] }))}
+                  onChange={policy => changeJobs({ policy: (policy || undefined) as JobPolicy | undefined })} />
+                <RuleChoice fullWidth label="Priority attribute of a job" value={jobs.priority} options={attributesOf(jobs.class, 'number')} none="No priority"
+                  disabled={readOnly} message={messageAt(findings, 'jobs.priority')} onChange={priority => changeJobs({ priority })} />
+                <RuleChoice fullWidth label="Class with the choice" value={jobs.policyClass} options={classes} none="The choice is here" disabled={readOnly}
+                  message={messageAt(findings, 'jobs.policyClass')} help="Select it when an element of the model says how jobs are given."
+                  onChange={policyClass => changeJobs({ policyClass, policyAttribute: undefined })} />
+                {jobs.policyClass && (
+                  <RuleChoice fullWidth label="Attribute with the choice" value={jobs.policyAttribute} options={attributesOf(jobs.policyClass)} disabled={readOnly}
+                    message={messageAt(findings, 'jobs.policyAttribute')} help={`Its value is ${JOB_POLICIES.join(', ')}.`}
+                    onChange={policyAttribute => changeJobs({ policyAttribute })} />
+                )}
               </Stack>
             )}
           </Stack>

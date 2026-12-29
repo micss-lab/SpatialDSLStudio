@@ -108,7 +108,7 @@ async function main() {
   }
 
   const net = roomyNetOf(warehouse);
-  const work = new Set(net.transitions.filter(t => !t.id.endsWith('/advance')).map(t => t.id));
+  const work = new Set(net.transitions.filter(t => !t.move).map(t => t.id));
   const predicted = simulateSystemNet(net, SECONDS).firings.filter(firing => work.has(firing.transition));
   const brain = await brainSteps(warehouse);
   const name = namesOf(warehouse.model);

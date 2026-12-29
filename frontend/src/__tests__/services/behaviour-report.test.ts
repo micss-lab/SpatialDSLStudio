@@ -9,7 +9,7 @@ import {
 } from '../../services/behaviour-report';
 import { runJob } from '../../services/behaviour-report/analysis-jobs';
 import { intervalAt, marksOf, segmentsOf, ticksOf, timeText } from '../../services/behaviour-report/timeline';
-import { heldInStates } from '../../services/behaviour-report/waits';
+import { describeWait, heldInStates } from '../../services/behaviour-report/waits';
 import { sharedResourcePool } from '../../services/system-net/patterns';
 import { SystemModel } from '../../services/system-net/generate';
 import { systemNetOf } from '../../services/system-net/system-net';
@@ -56,7 +56,7 @@ describe('check report', () => {
     report.waits.forEach(({ kind, sentences }, index) => {
       expect(kind).toBe('blocked');
       const other = names.owner(report.waits[1 - index].owner).name;
-      expect(textOf(sentences[0])).toContain(' waits in state to_pickup at ');
+      expect(textOf(sentences[0])).toMatch(/ waits in state to_\w+ at /);
       expect(textOf(sentences[1])).toContain(`${other} is there.`);
     });
     expect(report.steps).toHaveLength(check.firstStuck!.path.length);
@@ -141,7 +141,22 @@ describe('run report', () => {
     const { net, names } = starter(warehouseMetamodel, wideRobots);
     const report = runReport(net, names, simulateSystemNet(net, 3600));
     expect(report.stopped!.map(({ kind }) => kind)).toEqual(['blocked', 'blocked']);
-    expect(report.use.every(({ space }) => space)).toBe(true);
+    expect(report.use.filter(({ space }) => !space).map(({ unit }) => unit.name).sort()).toEqual(['Task 1', 'Task 2']);
+  });
+
+  it('says that an owner waits for a job, and who has it', () => {
+    const { net, names } = starter(warehouseMetamodel, {
+      ...warehouseModel, elements: warehouseModel.elements.filter(element => element.style.name !== 'Task 1'),
+    });
+    const positions = net.places.flatMap(place => place.tokens.map(token => ({ owner: String(token.owner), place: place.id, token })));
+    const [busy, idle] = [...positions].sort(({ token }) => (token.job === '' ? 1 : -1));
+    const take = net.transitions.find(transition => transition.choose && transition.from === idle.place)!;
+    const needs = [{ transition: take.id, place: take.choose!.place, token: { unit: String(busy.token.job) } }];
+
+    const text = describeWait(net, names, { ...idle, needs }, positions).sentences.map(textOf);
+
+    expect(text[1]).toBe(`It has no job, and Task 2 is not free. ${names.owner(busy.owner).name} has it.`);
+    expect(names.transition(take.id).name).toBe('Take a job, in to_pickup');
   });
 
   it('tells an end from a blockage when a run stops', () => {

@@ -109,8 +109,9 @@ const withValuesMissing = (): Model => {
   const task = element(model, 'Task 1');
   delete task.style.Status;
   delete task.style.Priority;
-  delete task.references!.assignedTo;
-  element(model, 'Task 2').style.Priority = 0;
+  const assigned = element(model, 'Task 2');
+  assigned.style.Priority = 0;
+  assigned.references!.assignedTo = element(model, 'Mobile Robot Resource #2').id;
   const product = element(model, 'Pallet 1');
   delete product.style.WeightKg;
   delete product.references!.locatedAt;

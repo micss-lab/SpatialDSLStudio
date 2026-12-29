@@ -1,7 +1,7 @@
 import { BehaviourNet, behaviourElements, behaviourLanguage, isSharedPlace, ownerBehaviours, resourceOf } from '../behaviour/behaviour-net';
 import { Expr, Value, fieldsOf, replaceFields } from '../behaviour/expression';
-import { RulesMetamodel, attributeValue } from '../behaviour/rules';
-import { NO_ZONE, ResourceUnit, sharedResourcePool, Zone, zoneWithCapacity, ZoneTables } from './patterns';
+import { JOB_POLICIES, JobPolicy, JobRules, RulesMetamodel, attributeValue } from '../behaviour/rules';
+import { CHOSEN_JOB, JOB_WORD, NO_JOB, NO_ZONE, ResourceUnit, sharedJobs, sharedResourcePool, Zone, zoneWithCapacity, ZoneTables } from './patterns';
 import { dependentFields, evaluate, OWNER, SystemNet, SystemTransition, tableKey, Token } from './timed-net';
 import { contains, hopsOf, metresBetween, RouteArea, routesTo } from './zone-routes';
 
@@ -75,8 +75,8 @@ export interface SystemNetBinding {
   startOutside?: boolean;
   /** The action that gives an owner its first goal. */
   start?: string;
-  /** Elements that give an owner its goals in turn. The action `done` goes on to the next one. */
-  jobs?: { class: string; owner: string; done: string };
+  /** Elements that give an owner its goals in turn. */
+  jobs?: JobRules;
   /** The owner field with the speed in mm/s, and what a move changes. `metres` is the distance. */
   move?: { speed: string; set: Record<string, Expr> };
 }
@@ -84,6 +84,9 @@ export interface SystemNetBinding {
 const OUTSIDE = 'outside';
 const POOL = 'system/resources';
 const SPACE = 'system/space';
+const JOBS = 'system/jobs';
+/** Metres to a goal that has no route. */
+const FAR = 1e9;
 const AT: Expr = { field: 'at' };
 
 /** Puts the values in `values` in the place of the fields they name. */
@@ -179,17 +182,20 @@ export function generateSystemNet(
     });
   }));
 
-  // The jobs of each owner, in model order.
   const jobs = binding.jobs;
+  /** The jobs of each owner, in model order. A job without an owner is for all of them. */
   const jobsOf: Record<string, SystemModelElement[]> = Object.fromEntries(owners.map(owner => [owner.id, []]));
   const jobElements = jobs ? model.elements.filter(element => isA(element, jobs.class)) : [];
-  jobElements.forEach(job => {
-    const owner = linkOf(job.references, jobs!.owner);
-    if (!owner || !jobsOf[owner]) throw new Error(`${jobs!.class} "${nameOf(job)}" needs an owner in ${jobs!.owner}.`);
+  const freeJobs = jobElements.filter(job => !linkOf(job.references, jobs!.owner));
+  jobElements.filter(job => !freeJobs.includes(job)).forEach(job => {
+    const owner = linkOf(job.references, jobs!.owner)!;
+    if (!jobsOf[owner]) throw new Error(`${jobs!.class} "${nameOf(job)}" names an element without a behaviour in ${jobs!.owner}.`);
     jobsOf[owner].push(job);
   });
   const usesJobs = jobElements.length > 0;
-  if (usesJobs) {
+  // Owners that have one job each have no choice, so the net needs no waiting jobs.
+  const choosesJobs = hasSpace && (freeJobs.length > 0 || (jobs?.policy !== undefined && owners.some(owner => jobsOf[owner.id].length > 1)));
+  if (usesJobs && !choosesJobs && freeJobs.length === 0) {
     net.tables.nextJob = {};
     owners.forEach(owner => {
       const own = jobsOf[owner.id];
@@ -197,6 +203,17 @@ export function generateSystemNet(
       own.forEach((job, i) => { net.tables.nextJob[job.id] = own[(i + 1) % own.length].id; });
     });
   }
+
+  /** The action words that go to a part of a job. */
+  const jobWords = !choosesJobs ? [] : Object.keys(binding.actions)
+    .filter(word => { const goTo = binding.actions[word].goTo; return goTo && jobElements.some(job => linkOf(job.references, goTo.link)); });
+  const jobSite = (word: string, job: SystemModelElement): string => {
+    const { link } = binding.actions[word].goTo!;
+    const target = linkOf(job.references, link);
+    if (!target) throw new Error(`${jobs!.class} "${nameOf(job)}" needs an element in ${link}, because owners choose their jobs.`);
+    if (!routes[target]) throw new Error(`"${nameOf(job)}" goes to ${nameOf(elements.get(target) || { id: target } as SystemModelElement)}, which is not a site of the space.`);
+    return target;
+  };
 
   /** Where an action sends the owners, as an expression. It fills the tables that the expression reads. */
   const goalOf = (word: string, params: Record<string, string>, users: SystemModelElement[]): Expr => {
@@ -206,12 +223,14 @@ export function generateSystemNet(
       return id;
     };
     if (params[link]) return known(params[link], `Action ${word}`);
+    if (jobWords.includes(word)) return waitingJobs!.goalOf(word);
     // One row for each job, or for each owner of a language without jobs.
-    const field = usesJobs ? 'job' : OWNER;
+    const ownJobs = usesJobs && !choosesJobs;
+    const field = ownJobs ? 'job' : OWNER;
     const linked = users.flatMap(user => {
       const own = linkOf(user.references, link);
       const ofOwner = own && known(own, `"${nameOf(user)}"`);
-      if (!usesJobs) return [{ row: user.id, target: ofOwner }];
+      if (!ownJobs) return [{ row: user.id, target: ofOwner }];
       return jobsOf[user.id].map(job => {
         const target = linkOf(job.references, link);
         return { row: job.id, target: target ? known(target, `"${nameOf(job)}"`) : ofOwner };
@@ -263,7 +282,8 @@ export function generateSystemNet(
   const zoneById = new Map(zones.map(zone => [zone.id, zone]));
   const startToken = (owner: SystemModelElement): Token => {
     const token: Token = { [OWNER]: owner.id };
-    if (usesJobs) token.job = jobsOf[owner.id][0].id;
+    if (choosesJobs) Object.assign(token, { job: NO_JOB, [JOB_WORD]: '' });
+    else if (usesJobs && hasSpace) token.job = jobsOf[owner.id][0].id;
     Object.entries(binding.fields).forEach(([field, source]) => { token[field] = valueOf(owner, source); });
     if (!hasSpace) return token;
     const position = owner.placement?.position;
@@ -278,6 +298,7 @@ export function generateSystemNet(
   };
   const starts = new Map(owners.map(owner => [owner.id, startToken(owner)]));
 
+  const waitingJobs = choosesJobs ? waitingJobsOf() : undefined;
   const pool = units.size > 0 ? sharedResourcePool(net, POOL, 'Free shared resources', Array.from(units.values())) : undefined;
   if (speeds.length > 0) {
     const fastest = Math.max(...speeds);
@@ -290,6 +311,83 @@ export function generateSystemNet(
     set: distance => Object.fromEntries(Object.entries(binding.move?.set || {})
       .map(([field, expr]) => [field, substitute(expr, { metres: distance })])),
   });
+
+  /** The policy: from the model if the rules name an attribute for it, else from the rules. */
+  function policyOf(rules: JobRules): JobPolicy {
+    const source = rules.policyClass && rules.policyAttribute ? model.elements.find(element => isA(element, rules.policyClass!)) : undefined;
+    const text = source && attributeValue(metamodel, source.modelElementId, rules.policyAttribute!, source.style?.[rules.policyAttribute!]);
+    const policy = String(text ?? '').trim().toLowerCase() || rules.policy || JOB_POLICIES[0];
+    if (!JOB_POLICIES.includes(policy as JobPolicy)) {
+      throw new Error(`"${nameOf(source!)}" has the ${rules.policyAttribute} "${text}". Use ${JOB_POLICIES.join(', ')}.`);
+    }
+    return policy as JobPolicy;
+  }
+
+  /** Metres from the position of an owner at the start. Two owners in one area can be at a different distance. */
+  function metresFromStart(owner: SystemModelElement, at: string, goal: string): number {
+    const position = owner.placement?.position;
+    if (!position || at === OUTSIDE) return routes[goal][at]?.metres ?? FAR;
+    const area = areas.find(({ id }) => id === at)!;
+    return Math.min(FAR, ...hops[at].filter(hop => hop.to === goal || !areas.find(({ id }) => id === hop.to)!.site).map(hop => (
+      metresBetween(position, hop.border) + hop.metres - metresBetween(area, hop.border) + (routes[goal][hop.to]?.metres ?? FAR)
+    )));
+  }
+
+  /** The place with the jobs that wait. Gives the owners their first job if the rules have a start action. */
+  function waitingJobsOf() {
+    const policy = policyOf(jobs!);
+    const priorityOf = (job: SystemModelElement): number => {
+      if (!jobs!.priority) return 0;
+      const priority = Number(attributeValue(metamodel, job.modelElementId, jobs!.priority, job.style?.[jobs!.priority]) ?? 1);
+      if (!Number.isFinite(priority)) throw new Error(`${jobs!.priority} of "${nameOf(job)}" is not a number.`);
+      return priority;
+    };
+    const mayDo = (owner: SystemModelElement, job: SystemModelElement) => freeJobs.includes(job) || jobsOf[owner.id].includes(job);
+    const idle = owners.find(owner => !jobElements.some(job => mayDo(owner, job)));
+    if (idle) throw new Error(`"${nameOf(idle)}" has no ${jobs!.class}. Give each owner one, or remove them all.`);
+
+    const goal: Record<string, Value> = {};
+    const metres: Record<string, Value> = {};
+    jobWords.forEach(word => {
+      goal[tableKey(word, NO_JOB)] = NO_ZONE;
+      jobElements.forEach(job => {
+        const site = jobSite(word, job);
+        goal[tableKey(word, job.id)] = site;
+        areas.forEach(area => { metres[tableKey(word, job.id, area.id)] = routes[site][area.id]?.metres ?? FAR; });
+      });
+    });
+    const allowed = Object.fromEntries(owners.flatMap(owner => jobElements.map(job => [tableKey(owner.id, job.id), mayDo(owner, job)])));
+
+    const taken = new Set<string>();
+    if (binding.start && jobWords.includes(binding.start)) {
+      const start = binding.start;
+      const pairs = owners.flatMap((owner, turn) => {
+        const token = starts.get(owner.id)!;
+        token[JOB_WORD] = start;
+        return jobElements.flatMap((job, queue) => {
+          if (!mayDo(owner, job)) return [];
+          const distance = metresFromStart(owner, String(token.at), jobSite(start, job));
+          const order = { 'nearest-first': [distance, queue], 'priority-first': [priorityOf(job), queue, distance], fifo: [queue, distance] }[policy];
+          return [{ token, job, order: [...order, turn] }];
+        });
+      }).sort((a, b) => a.order[a.order.findIndex((value, i) => value !== b.order[i])] - b.order[a.order.findIndex((value, i) => value !== b.order[i])]);
+      pairs.forEach(({ token, job }) => {
+        if (token.job !== NO_JOB || taken.has(job.id)) return;
+        token.job = job.id;
+        taken.add(job.id);
+      });
+    }
+
+    const chosen: Expr = { field: CHOSEN_JOB };
+    const distance: Expr = { table: `${JOBS}/metres`, key: [{ field: JOB_WORD }, chosen, AT] };
+    net.tables[`${JOBS}/metres`] = metres;
+    if (policy === 'priority-first') net.tables[`${JOBS}/priority`] = Object.fromEntries(jobElements.map(job => [job.id, priorityOf(job)]));
+    const rank: Expr[] = { 'nearest-first': [distance], 'priority-first': [{ table: `${JOBS}/priority`, key: [chosen] }], fifo: [] }[policy];
+    return sharedJobs(
+      net, JOBS, 'Waiting jobs', jobElements.map(job => ({ id: job.id, waits: !taken.has(job.id) })), { goal, allowed }, rank,
+      policy === 'nearest-first' ? [] : [distance]
+    );
+  }
 
   /** The value of `attribute` of the element that a link names. */
   const linkedValue = (link: string, attribute: string, targetId: string | undefined, from: string): Value => {
@@ -332,6 +430,7 @@ export function generateSystemNet(
       const tokens = place.robotStart ? users.map(user => {
         const token = starts.get(user.id)!;
         if (!hasSpace || !binding.start) return token;
+        if (token[JOB_WORD] === binding.start && token.job === NO_JOB) return { ...token, goal: NO_ZONE };
         const goal = String(evaluate(goalOf(binding.start, {}, users), token, net));
         if (goal === NO_ZONE || !routes[goal][String(token.at)]) {
           const target = goal === NO_ZONE ? `a ${binding.actions[binding.start].goTo!.classes.join(' or ')}` : `"${nameOf(elements.get(goal)!)}"`;
@@ -344,6 +443,10 @@ export function generateSystemNet(
         tokenType: Object.keys(starts.get(users[0].id)!),
       });
       net.trace.push({ target: place.id, sources: [behaviour.id, place.id], rule: 'behaviourPlace' });
+      if (!waitingJobs) return;
+      const id = `${place.id}/take`;
+      net.transitions.push(waitingJobs.take(id, `Take a job, in ${place.name}`, place.id));
+      net.trace.push({ target: id, sources: [behaviour.id, place.id], rule: 'sharedJobs' });
     });
 
     behaviour.transitions.forEach(transition => {
@@ -364,7 +467,10 @@ export function generateSystemNet(
         Object.keys(action?.set || {}).forEach(field => { changes[field] = linked(action!.set![field]); });
         if (hasSpace && action?.goTo) changes.goal = goalOf(word, transition.params || {}, users);
         if (hasSpace && action?.leave) changes.goal = OUTSIDE;
-        if (usesJobs && word === jobs!.done) changes.job = { table: 'nextJob', key: [{ field: 'job' }] };
+        if (waitingJobs && changes.goal !== undefined) {
+          changes[JOB_WORD] = jobWords.includes(word) && !(transition.params || {})[action!.goTo!.link] ? word : '';
+        }
+        if (usesJobs && hasSpace && word === jobs!.done) changes.job = waitingJobs ? NO_JOB : { table: 'nextJob', key: [{ field: 'job' }] };
         const values = Object.entries(changes).map(([field, expr]) => [field, substitute(expr, set)] as const);
         values.forEach(([field, expr]) => { set[field] = expr; });
       });
@@ -380,7 +486,10 @@ export function generateSystemNet(
         ...(expected !== 0 && { expected }),
         takes: arcs('from', true).map(arc => pool!.arc(unitOf.get(arc.from)!, arc.weight)),
         // The owner holds what it took until the action ends.
-        gives: arcs('to', true).map(arc => ({ ...pool!.arc(unitOf.get(arc.to)!, arc.weight), delay })),
+        gives: [
+          ...arcs('to', true).map(arc => ({ ...pool!.arc(unitOf.get(arc.to)!, arc.weight), delay })),
+          ...(waitingJobs && transition.actions.includes(jobs!.done) ? [{ ...waitingJobs.done, delay }] : []),
+        ],
         set, delay,
       };
       net.transitions.push(system);
@@ -390,7 +499,9 @@ export function generateSystemNet(
     });
     if (space) ownerPlaces.forEach(place => {
       const id = `${place.id}/advance`;
-      net.transitions.push(space.advance(id, `Go on, in ${place.name}`, place.id));
+      const advance = space.advance(id, `Go on, in ${place.name}`, place.id);
+      if (waitingJobs) advance.guard.push(waitingJobs.isSet);
+      net.transitions.push(advance);
       net.trace.push({ target: id, sources: [behaviour.id, place.id], rule: 'zoneWithCapacity' });
     });
   });

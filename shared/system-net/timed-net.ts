@@ -33,8 +33,23 @@ export interface ResourceArc {
   place: string;
   token: Record<string, Expr>;
   count: number;
+  /** There is no token when the owner has an empty text for it. */
+  optional?: boolean;
   /** Seconds after the firing before a given token can be used. */
   delay?: Expr;
+}
+
+/**
+ * The owner takes one free unit of a resource place, and all parts of the
+ * transition can read which one. A check follows each choice. A run takes the
+ * least `rank`, then the unit that is free for the longest time, then the least `tie`.
+ */
+export interface Choice {
+  /** The name under which the parts of the transition read the unit. */
+  as: string;
+  place: string;
+  rank: Expr[];
+  tie: Expr[];
 }
 
 export interface SystemTransition {
@@ -52,6 +67,7 @@ export interface SystemTransition {
   expected?: Expr;
   /** The owner only moves on in the space. It stays in the same state of its behaviour. */
   move?: boolean;
+  choose?: Choice;
   takes: ResourceArc[];
   gives: ResourceArc[];
   /** The new values of owner fields. All of them read the token before the firing. */
@@ -179,6 +195,8 @@ interface Need {
 /** A transition whose guard an owner meets. */
 interface Option {
   transition: SystemTransition;
+  /** The owner token, with the chosen unit if the transition has a choice. */
+  token: Token;
   /** It needs an outside event, or a value that the net does not know. */
   outside: boolean;
   takes: Need[];
@@ -216,24 +234,33 @@ class Stepper {
   }
 
   private needs(arcs: ResourceArc[], owner: Token): Need[] {
-    return arcs.map(arc => {
+    return arcs.flatMap(arc => {
       const by = this.places.get(arc.place)?.capacityBy;
       if (!by) throw new Error(`Place "${arc.place}" holds no resources.`);
       const token = Object.fromEntries(Object.entries(arc.token).map(([field, expr]) => [field, evaluate(expr, owner, this.net)]));
+      if (arc.optional && token[by.field] === '') return [];
       const slot = this.slotIndex.get(tableKey(arc.place, token[by.field])) ?? -1;
-      return { slot, place: arc.place, token, count: arc.count, delay: arc.delay };
+      return [{ slot, place: arc.place, token, count: arc.count, delay: arc.delay }];
     });
   }
 
   /** The transitions whose guard the owner can meet, in net order. */
   options(owner: OwnerMarking): Option[] {
-    const holds = (parts: Expr[]): boolean => parts.every(part => evaluate(part, owner.token, this.net) === true);
-    return (this.from.get(owner.place) || []).filter(({ possible }) => holds(possible)).map(({ transition, certain }) => ({
-      transition,
-      outside: transition.outside === true || !holds(certain),
-      takes: this.needs(transition.takes, owner.token),
-      gives: this.needs(transition.gives, owner.token),
-    }));
+    const holds = (parts: Expr[], token: Token): boolean => parts.every(part => evaluate(part, token, this.net) === true);
+    return (this.from.get(owner.place) || []).flatMap(({ transition, possible, certain }) => (
+      this.choices(owner.token, transition.choose).filter(token => holds(possible, token)).map(token => ({
+        transition,
+        token,
+        outside: transition.outside === true || !holds(certain, token),
+        takes: this.needs(transition.takes, token),
+        gives: this.needs(transition.gives, token),
+      }))
+    ));
+  }
+
+  private choices(token: Token, choose: Choice | undefined): Token[] {
+    if (!choose) return [token];
+    return Object.keys(this.places.get(choose.place)?.units || {}).map(unit => ({ ...token, [choose.as]: unit }));
   }
 
   /** True when the owner has nothing left to do: its behaviour has no transition here, and it does not want to move on. */
@@ -242,10 +269,10 @@ class Stepper {
   }
 
   /** The owner token after the transition. */
-  after(owner: OwnerMarking, transition: SystemTransition): OwnerMarking {
+  after(owner: OwnerMarking, { transition, token: chosen }: Option): OwnerMarking {
     const token: Token = { ...owner.token };
     Object.keys(transition.set).forEach(field => {
-      if (field in token) token[field] = evaluate(transition.set[field], owner.token, this.net);
+      if (field in token) token[field] = evaluate(transition.set[field], chosen, this.net);
     });
     return { place: transition.to, token };
   }
@@ -281,11 +308,18 @@ export interface Wait {
   needs: Array<{ transition: string; place: string; token: Token }>;
 }
 
+/** One firing. `chosen` is the unit that the owner took, if the transition has a choice. */
+export interface Step {
+  owner: string;
+  transition: string;
+  chosen?: string;
+}
+
 export interface StuckSituation {
   /** The owners that can never move again, and what they wait for. */
   waits: Wait[];
   /** The firings from the start to this situation. */
-  path: Array<{ owner: string; transition: string }>;
+  path: Step[];
 }
 
 export interface SystemCheck {
@@ -359,8 +393,8 @@ export function checkSystemNet(net: SystemNet, options: CheckOptions = {}): Syst
     if (owner.options) return owner.options;
     const found = stepper.options(owner);
     /** A step that changes nothing, such as a timer that only asks again, does not get the owner out of its state. */
-    const changesNothing = ({ transition, takes, gives }: Option): boolean => (
-      takes.length + gives.length === 0 && stateOf(stepper.after(owner, transition)) === state
+    const changesNothing = (option: Option): boolean => (
+      option.takes.length + option.gives.length === 0 && stateOf(stepper.after(owner, option)) === state
     );
     const canCountOnItself = !trustOutside && found.some(option => !option.outside && !changesNothing(option));
     owner.options = found.map(option => ({ ...option, counted: !(option.outside && canCountOnItself) }));
@@ -374,7 +408,7 @@ export function checkSystemNet(net: SystemNet, options: CheckOptions = {}): Syst
   /** A situation: the state of each owner, then the free tokens of each slot. */
   const markings: number[][] = [[...start, ...stepper.free]];
   const index = new Map([[markings[0].join(), 0]]);
-  const parents: Array<{ from: number; owner: number; transition: string } | undefined> = [undefined];
+  const parents: Array<{ from: number; owner: number; option: Option } | undefined> = [undefined];
   /** The firings that owners count on: situation before, situation after, owner. */
   const edges: { from: number[]; to: number[]; owner: number[] } = { from: [], to: [], owner: [] };
   /** Situations with a firing to a situation past the limit. Any owner may still move after it. */
@@ -402,7 +436,7 @@ export function checkSystemNet(net: SystemNet, options: CheckOptions = {}): Syst
       const from = marking[owner];
       for (const option of optionsOf(from)) {
         if (stepper.lacks(option, free, free, othersIn(marking, owner, option.transition.to)).length > 0) continue;
-        if (option.target === undefined) option.target = stateOf(stepper.after(states[from], option.transition));
+        if (option.target === undefined) option.target = stateOf(stepper.after(states[from], option));
         if (option.counted) moves += 1;
         fired.add(option.transition.id);
         const next = marking.slice();
@@ -420,7 +454,7 @@ export function checkSystemNet(net: SystemNet, options: CheckOptions = {}): Syst
           target = markings.length;
           markings.push(next);
           index.set(key, target);
-          parents.push({ from: current, owner, transition: option.transition.id });
+          parents.push({ from: current, owner, option });
         }
         if (option.counted) {
           edges.from.push(current);
@@ -478,7 +512,10 @@ export function checkSystemNet(net: SystemNet, options: CheckOptions = {}): Syst
 
   const path: StuckSituation['path'] = [];
   for (let at = parents[nearest], situation = nearest; at; situation = at.from, at = parents[situation]) {
-    path.unshift({ owner: String(states[start[at.owner]].token[OWNER]), transition: at.transition });
+    const { transition, token } = at.option;
+    path.unshift({
+      owner: String(token[OWNER]), transition: transition.id, ...(transition.choose && { chosen: String(token[transition.choose.as]) }),
+    });
   }
   const marking = markings[nearest];
   const free = marking.slice(owners);
@@ -561,22 +598,32 @@ export function simulateSystemNet(net: SystemNet, seconds: number): SystemRun {
     taken[place.id] = Object.fromEntries(Object.keys(place.units!).map(unit => [unit, 0]));
   });
 
+  /** For each slot, its turn: the slot that is free for the longest time has the lowest number. */
+  const turn = stepper.slots.map((_, slot) => slot);
+  let turns = turn.length;
+  const giveBack = (slot: number, count: number) => {
+    free[slot] += count;
+    turn[slot] = turns;
+    turns += 1;
+  };
+
   const lacksOf = (index: number) => (option: Option): Missing[] => (
     stepper.lacks(option, free, held, owners.filter((other, i) => i !== index && other.place === option.transition.to).length)
   );
   let now = 0;
   let firedNow = 0;
-  const fire = (index: number, { transition, takes, gives }: Option) => {
+  const fire = (index: number, option: Option) => {
+    const { transition, takes, gives, token } = option;
     const owner = owners[index];
     takes.forEach(({ slot, count }) => { free[slot] -= count; held[slot] -= count; });
     gives.forEach(({ slot, count, delay }) => {
-      const readyAt = now + secondsOf(delay, owner.token, net);
+      const readyAt = now + secondsOf(delay, token, net);
       held[slot] += count;
-      if (readyAt <= now) free[slot] += count;
+      if (readyAt <= now) giveBack(slot, count);
       else returning.push({ slot, count, readyAt });
     });
-    const readyAt = now + secondsOf(transition.delay, owner.token, net);
-    owners[index] = runOwner(stepper.after(owner, transition), readyAt, transition.move ? owner.since : readyAt);
+    const readyAt = now + secondsOf(transition.delay, token, net);
+    owners[index] = runOwner(stepper.after(owner, option), readyAt, transition.move ? owner.since : readyAt);
   };
   const pass = (until: number, waiting: string[]) => {
     waiting.forEach(owner => {
@@ -592,8 +639,26 @@ export function simulateSystemNet(net: SystemNet, seconds: number): SystemRun {
     now = until;
     returning = returning.filter(({ slot, count, readyAt }) => {
       if (readyAt > now) return true;
-      free[slot] += count;
+      giveBack(slot, count);
       return false;
+    });
+  };
+  const numbersOf = ({ transition, token, takes }: Option): number[] => {
+    const { rank, tie } = transition.choose!;
+    const numbers = (parts: Expr[]) => parts.map(part => Number(evaluate(part, token, net)));
+    return [...numbers(rank), ...takes.map(({ slot }) => turn[slot]), ...numbers(tie)];
+  };
+  /** The best choice of all owners that can choose now. Owners that waited choose before owners that are ready only now. */
+  const bestChoice = (ready: Array<{ index: number; options: RunOwner['options']; from: number }>, first: Option, from: number) => {
+    const { place } = first.transition.choose!;
+    return ready.filter(owner => (owner.from < now) === (from < now)).flatMap(({ index, options }) => {
+      const lacks = lacksOf(index);
+      const possible = options.map(({ option }) => option).filter(option => lacks(option).length === 0);
+      if (possible.length === 0 || possible[0].transition.choose?.place !== place) return [];
+      return possible.filter(option => option.transition === possible[0].transition).map(option => ({ index, option, numbers: numbersOf(option) }));
+    }).reduce((best, other) => {
+      const differs = best.numbers.findIndex((number, i) => number !== other.numbers[i]);
+      return differs >= 0 && other.numbers[differs] < best.numbers[differs] ? other : best;
     });
   };
   for (;;) {
@@ -603,11 +668,11 @@ export function simulateSystemNet(net: SystemNet, seconds: number): SystemRun {
       return { index, options: open, from: Math.min(...open.map(({ from }) => from)) };
     }).filter(({ options }) => options.length > 0).sort((a, b) => a.from - b.from || a.index - b.index);
     let next: { index: number; option: Option } | undefined;
-    for (const { index, options } of ready) {
+    for (const { index, options, from } of ready) {
       const lacks = lacksOf(index);
       const possible = options.find(({ option }) => lacks(option).length === 0);
       if (possible) {
-        next = { index, option: possible.option };
+        next = possible.option.transition.choose ? bestChoice(ready, possible.option, from) : { index, option: possible.option };
         break;
       }
       waiting.push(String(owners[index].token[OWNER]));

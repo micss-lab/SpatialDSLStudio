@@ -232,6 +232,19 @@ def _nearest_free(grid, cell, accept=None):
     return best
 
 
+def _moves(grid, cell):
+    """The free cells next to a cell that a robot may drive to, each with the length of the step in cells."""
+    ci, cj = cell
+    for di, dj in NEIGHBORS:
+        ni, nj = ci + di, cj + dj
+        if not grid.is_free(ni, nj):
+            continue
+        if di != 0 and dj != 0 and not (grid.is_free(ci + di, cj) and grid.is_free(ci, cj + dj)):
+            continue  # do not cut through a blocked diagonal corner
+        if grid.move_allowed(ci, cj, di, dj) and grid.move_allowed(ni, nj, di, dj):
+            yield (ni, nj), math.hypot(di, dj)
+
+
 def astar(grid, start_xy, goal_xy):
     """8-connected A*. Returns a simplified list of (x, y) waypoints, or None."""
     start_cell = grid.world_to_cell(*start_xy)
@@ -250,23 +263,32 @@ def astar(grid, start_xy, goal_xy):
         _, cur = heapq.heappop(open_heap)
         if cur == goal:
             return _reconstruct(grid, came, cur, goal_xy)
-        ci, cj = cur
-        for di, dj in NEIGHBORS:
-            ni, nj = ci + di, cj + dj
-            if not grid.is_free(ni, nj):
-                continue
-            if di != 0 and dj != 0 and not (grid.is_free(ci + di, cj) and grid.is_free(ci, cj + dj)):
-                continue  # do not cut through a blocked diagonal corner
-            if not (grid.move_allowed(ci, cj, di, dj) and grid.move_allowed(ni, nj, di, dj)):
-                continue
-            ng = g[cur] + math.hypot(di, dj)
-            nxt = (ni, nj)
+        for nxt, step in _moves(grid, cur):
+            ng = g[cur] + step
             if ng < g.get(nxt, float("inf")):
                 g[nxt] = ng
                 came[nxt] = cur
-                h = math.hypot(ni - goal[0], nj - goal[1])
+                h = math.hypot(nxt[0] - goal[0], nxt[1] - goal[1])
                 heapq.heappush(open_heap, (ng + h, nxt))
     return None
+
+
+def way_lengths(grid, start_xy):
+    """The length in metres of the shortest way from a point to each cell that it can reach, by the rules of astar()."""
+    start = _nearest_free(grid, grid.world_to_cell(*start_xy))
+    if start is None:
+        return {}
+    length = {start: 0.0}
+    open_heap = [(0.0, start)]
+    while open_heap:
+        so_far, cur = heapq.heappop(open_heap)
+        if so_far > length[cur]:
+            continue
+        for nxt, step in _moves(grid, cur):
+            if so_far + step < length.get(nxt, float("inf")):
+                length[nxt] = so_far + step
+                heapq.heappush(open_heap, (length[nxt], nxt))
+    return {cell: cells * grid.cell for cell, cells in length.items()}
 
 
 def _reconstruct(grid, came, cur, goal_xy):

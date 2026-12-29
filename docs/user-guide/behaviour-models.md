@@ -250,10 +250,32 @@ vehicles on paths. The classes of the space need a 2D or 3D placement.
 An owner starts in the area that holds its position. If you select **Elements
 start outside the space, and can enter each site from there**, it starts outside.
 
-Jobs are optional too. A job is an element that names its owner. The owner does
-its jobs in the order of the model, and then starts again with the first one.
-Set **Class of the jobs**, **Reference to who does the job**, and **Action that
-ends a job**. If the model has jobs, each owner needs at least one.
+Jobs are optional too. A job is an element that gives work to an owner. Set
+**Class of the jobs**, **Reference to who does the job**, and **Action that ends
+a job**. A job that is done waits to be done again.
+
+- Leave the reference empty in a job that any owner can do. An owner that is free
+  then takes one of the waiting jobs.
+- Set the reference in a job that only one owner can do.
+
+**A free element takes** says which job it is:
+
+| Choice | Word in the model | The owner takes |
+| --- | --- | --- |
+| The job with the shortest way | `nearest-first` | The job whose first goal is nearest by route. If more than one owner is free, the nearest pair goes first. |
+| The job with the lowest priority number | `priority-first` | The lowest number in the **Priority attribute of a job** |
+| The job that waits for the longest time | `fifo` | The job that waits for the longest time |
+
+The model can make this choice too. Set **Class with the choice** and **Attribute
+with the choice**, for example a controller and its policy. The attribute has one
+of the words of the table. Studio reads the first element of that class.
+
+With the first two choices, a job can wait forever: an owner can take the same
+near or urgent job again and again. If all jobs must be done in turn, use `fifo`.
+
+If two jobs are equal, the one that waits longer goes first. An owner without a
+job waits. If the model has jobs, each owner needs at least one that it can do.
+If owners choose their jobs, each job names its own goals, such as a pickup.
 
 ### Expressions
 

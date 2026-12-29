@@ -44,15 +44,17 @@ function replay(net: SystemNet, names: NetNames, { path, waits }: StuckSituation
   const positions: Position[] = initialOwners(net)
     .map(owner => ({ owner: String(owner.token[OWNER]), place: owner.place, token: known(owner.token) }));
   const space = net.places.find(place => names.isSpace(place.id));
-  const steps = path.map(({ owner, transition: id }): Sentence => {
+  const steps = path.map(({ owner, transition: id, chosen }): Sentence => {
     const position = positions.find(candidate => candidate.owner === owner)!;
     const transition = net.transitions.find(candidate => candidate.id === id)!;
     const before = position.token;
+    const read = transition.choose ? { ...before, [transition.choose.as]: chosen! } : before;
     const from = position.place;
     position.token = { ...before };
     Object.keys(transition.set).filter(field => field in before)
-      .forEach(field => { position.token[field] = evaluate(transition.set[field], before, net); });
+      .forEach(field => { position.token[field] = evaluate(transition.set[field], read, net); });
     position.place = transition.to;
+    if (chosen !== undefined) return [names.owner(owner), ' takes ', names.element(chosen), '.'];
     if (space && names.isMove(id) && before.at !== undefined) {
       const place = (area: Token[string]) => names.unit(space.id, String(area));
       const next = place(position.token.at);

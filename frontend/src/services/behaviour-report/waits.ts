@@ -100,6 +100,14 @@ export function describeWait(net: SystemNet, names: NetNames, wait: Wait, positi
     if (seen[key]) return;
     seen[key] = true;
     const transition = net.transitions.find(candidate => candidate.id === need.transition)!;
+    if (transition.choose) {
+      const unit = String(need.token[net.places.find(candidate => candidate.id === need.place)!.capacityBy!.field]);
+      sentences.push([
+        'It has no job, and ', names.unit(need.place, unit), ' is not free.',
+        ...others.filter(other => other.token.job === unit).flatMap((other): Sentence => [' ', names.owner(other.owner), ' has it.']),
+      ]);
+      return;
+    }
     const purpose: Sentence = names.isMove(transition.id) ? ['To move on, '] : ['For ', names.transition(transition.id), ', '];
     const inOrNothing = (holders: Position[], end: string): Sentence => (
       holders.length > 0 ? [' ', ...listOf(holders.map(holder => names.owner(holder.owner))), holders.length > 1 ? ' are ' : ' is ', end] : []
