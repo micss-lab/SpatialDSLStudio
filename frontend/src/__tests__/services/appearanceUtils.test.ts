@@ -7,6 +7,7 @@ import {
   getStrokeWidth,
   getEdgeEndpointPair,
   formatLabel,
+  getArrowhead,
   getPolylineMidpoint,
   getShapeBoundaryPoint,
   getShapeGeometry,
@@ -372,5 +373,22 @@ describe('getPolylineMidpoint', () => {
   it('returns the point halfway along the path length', () => {
     expect(getPolylineMidpoint([{ x: 0, y: 0 }, { x: 100, y: 0 }])).toEqual({ x: 50, y: 0 });
     expect(getPolylineMidpoint([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 300, y: 100 }])).toEqual({ x: 100, y: 100 });
+  });
+});
+
+describe('getArrowhead', () => {
+  const [from, tip] = [{ x: 0, y: 50 }, { x: 100, y: 50 }];
+
+  it('ends each kind of arrowhead at the tip, and fills only the closed ones', () => {
+    const triangle = [{ x: 90, y: 55 }, tip, { x: 90, y: 45 }];
+    expect(getArrowhead(from, tip)).toEqual({ points: triangle, closed: true });
+    expect(getArrowhead(from, tip, 'filled')).toEqual({ points: triangle, closed: true });
+    expect(getArrowhead(from, tip, 'open')).toEqual({ points: triangle, closed: false });
+    expect(getArrowhead(from, tip, 'diamond')).toEqual({ points: [tip, { x: 92, y: 55 }, { x: 84, y: 50 }, { x: 92, y: 45 }], closed: true });
+  });
+
+  it('draws none when the notation says so, or when the line has no length', () => {
+    expect(getArrowhead(from, tip, 'none')).toBeUndefined();
+    expect(getArrowhead(tip, tip)).toBeUndefined();
   });
 });
