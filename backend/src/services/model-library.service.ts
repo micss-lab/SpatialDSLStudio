@@ -37,6 +37,13 @@ export class ModelLibraryService {
     return path.join(this.root, ...segments);
   }
 
+  /** The names of the readable files in a folder. */
+  async list(folder: string): Promise<string[]> {
+    const root = this.locate(`${folder.replace(/\/$/, '')}/any.py`);
+    const names = root ? await fs.readdir(path.dirname(root)).catch(() => []) : [];
+    return names.filter(name => path.extname(name).toLowerCase() in MEDIA_TYPES).sort();
+  }
+
   async read(relativePath: string): Promise<ModelLibraryFile | undefined> {
     const file = this.locate(relativePath);
     if (!file) return undefined;

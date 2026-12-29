@@ -74,6 +74,7 @@ nothing runs.
 | --- | --- |
 | `SIMULATED_SECONDS` | The length of each recorded run |
 | `MODES` | How the robots move. `kinematic`: the simulator puts each robot at its position. `dynamic`: physics moves the body of the robot. `articulation`: physics turns the wheels, and the wheels move the robot |
+| `ROBOT_BRAIN` | The command that starts [your own robot brain](own-robot-brain.md). Empty: the brain that Studio generated |
 
 Measured with a T4 GPU in December 2026:
 
@@ -110,6 +111,7 @@ shows the rules that the run broke, the behaviour steps, and
 | `Setup of graphics failed` | The service has a new graphics driver, and NVIDIA does not have its files at the usual address. Start again on another day, or use the other service |
 | `nvidia-smi` is not found | The notebook has no GPU. Select one in the settings |
 | The first start does not show progress for some minutes | This is normal. Isaac Sim prepares its graphics programs only one time in each session |
+| `Your robot brain failed in the quick simulator` | Read the lines above it, and test the brain [on your computer](own-robot-brain.md#test-it-in-the-quick-simulator) |
 | `wrote no recording` | Read the last lines of `sim.log` in the output of the cell |
 
 ## Glossary

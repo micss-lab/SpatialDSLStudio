@@ -38,6 +38,10 @@ again for the next one, and once more to see the whole warehouse.
 3. In Unity, select the **Warehouse** object and set **Layout Path** to the
    same file, then press **Play**.
 
+To use [your own robot brain](own-robot-brain.md), start it in step 2 with the
+environment variables `STUDIO_LAYOUT` (the path of the layout) and
+`STUDIO_OPCUA_ENDPOINT` (`opc.tcp://127.0.0.1:4840/warehouse/mas`).
+
 ## Robot physics
 
 The **Control Mode** setting on the **Warehouse** object chooses how robots

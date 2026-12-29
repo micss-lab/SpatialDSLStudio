@@ -313,6 +313,7 @@ export class CodeGenerationEngine {
       plan,
       generatedFiles: textFiles,
       readModelLibraryFile: this.readModelLibraryFile,
+      listModelLibraryFolder: folder => modelLibraryService.list(folder),
       readUploadedModel: async fileId => uploads.get(fileId),
     });
     const bundled = new Map(bundle.files.map(file => [file.path, file.bytes]));

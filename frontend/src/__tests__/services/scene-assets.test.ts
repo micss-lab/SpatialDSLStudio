@@ -21,6 +21,8 @@ const readLibrary = async (relativePath: string) => {
   return fs.existsSync(file) ? new Uint8Array(fs.readFileSync(file)) : undefined;
 };
 
+const listLibrary = async (folder: string) => fs.readdirSync(path.join(libraryRoot, folder));
+
 const PNG_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0];
 const WEBP_BYTES = [0x52, 0x49, 0x46, 0x46, 4, 0, 0, 0, 0x57, 0x45, 0x42, 0x50];
 
@@ -279,6 +281,7 @@ describe('bundleSceneAssets', () => {
         'scene.usda': '#usda 1.0\ndef Xform "Rack" (\n    prepend references = @omniverse-assets/warehouse-kit/storage_rack.usda@\n)\n{\n}\n',
       },
       readModelLibraryFile: readLibrary,
+      listModelLibraryFolder: listLibrary,
     });
 
     expect(warnings).toEqual([]);
@@ -293,6 +296,7 @@ describe('bundleSceneAssets', () => {
       'omniverse-assets/warehouse-kit/storage_rack.usda',
       'omniverse-assets/warehouse_sim/README.md',
       'omniverse-assets/warehouse_sim/behaviour.py',
+      'omniverse-assets/warehouse_sim/brain_link.py',
       'omniverse-assets/warehouse_sim/dispatch.py',
       'omniverse-assets/warehouse_sim/layout.py',
       'omniverse-assets/warehouse_sim/nav.py',
@@ -301,6 +305,25 @@ describe('bundleSceneAssets', () => {
       'omniverse-assets/warehouse_sim/run_warehouse_sim.py',
       'omniverse-assets/warehouse_sim/warehouse_brain.py',
     ]);
+  });
+
+  it('brings the modules that a program imports, also when the configuration does not list them', async () => {
+    const read = async (file: string) => ({
+      'kit/run.py': utf8Encode('import os, link as l\nimport json  # helper\nfrom plan import route\n\ndef run():\n    import late\n'),
+      'kit/link.py': utf8Encode('from kit_missing import x\n'),
+      'kit/plan.py': utf8Encode('import link\n'),
+      'kit/late.py': utf8Encode(''),
+      'kit/helper.py': utf8Encode(''),
+    } as Record<string, Uint8Array>)[file];
+    const { files, warnings } = await bundleSceneAssets({
+      plan: planSceneAssets({ version: 3, defaults: {}, programs: ['kit/run.py'] }, []),
+      generatedFiles: {},
+      readModelLibraryFile: read,
+      listModelLibraryFolder: async folder => (folder === 'kit/' ? ['helper.py', 'late.py', 'link.py', 'plan.py', 'run.py'] : []),
+    });
+
+    expect(warnings).toEqual([]);
+    expect(files.map(file => file.path)).toEqual(['late', 'link', 'plan', 'run'].map(name => `omniverse-assets/kit/${name}.py`));
   });
 
   it('converts uploaded models and reports files it cannot find', async () => {
@@ -312,6 +335,7 @@ describe('bundleSceneAssets', () => {
       plan,
       generatedFiles: {},
       readModelLibraryFile: readLibrary,
+      listModelLibraryFolder: listLibrary,
       readUploadedModel: async fileId => (fileId === 'cart' ? { bytes: triangleGlb(), filename: 'cart.glb' } : undefined),
     });
 
@@ -326,6 +350,7 @@ describe('bundleSceneAssets', () => {
       plan,
       generatedFiles: {},
       readModelLibraryFile: readLibrary,
+      listModelLibraryFolder: listLibrary,
       readUploadedModel: async () => ({ bytes: triangleGlb('png'), filename: 'cart.glb' }),
     });
 
@@ -345,6 +370,7 @@ describe('bundleSceneAssets', () => {
       plan,
       generatedFiles: {},
       readModelLibraryFile: readLibrary,
+      listModelLibraryFolder: listLibrary,
       readUploadedModel: async fileId => (fileId === '5f0c9a'
         ? { bytes: triangleGlb('webp'), filename: 'cart.glb' }
         : { bytes: new Uint8Array(24), filename: 'broken.glb' }),

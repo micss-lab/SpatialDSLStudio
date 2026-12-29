@@ -19,6 +19,7 @@ two things:
 | Your own templates, and one command that runs the code | Type the command in **Run on Kaggle** |
 | A run with more steps, such as an installation | Give Studio your own notebook |
 | Your own program, such as another robot controller | Add it in [My Files](code-generation.md#add-your-own-files), and give the command that starts it |
+| Your own robot brain for the Smart Warehouse | See [Your Own Robot Brain](own-robot-brain.md) |
 | Code that runs on your own computer | Import the recording in **Simulation Results** |
 
 ## Test it yourself first

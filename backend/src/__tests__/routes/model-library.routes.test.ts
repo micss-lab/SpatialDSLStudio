@@ -28,6 +28,19 @@ describe('model library routes', () => {
     expect(response.text).toContain('class WarehouseMAS');
   });
 
+  it('lists the readable files of a folder', async () => {
+    const response = await request(buildApp()).get('/api/model-library/warehouse_sim/');
+
+    expect(response.status).toBe(200);
+    expect(response.body.files).toEqual(expect.arrayContaining(['README.md', 'brain_link.py', 'warehouse_brain.py']));
+    expect(response.body.files).not.toContain('warehouse_layout.json');
+  });
+
+  it.each(['prisma/', 'warehouse-kit/%2e%2e/%2e%2e/backend/', 'warehouse_sim/missing/'])('lists nothing for %s', async folder => {
+    const response = await request(buildApp()).get(`/api/model-library/${folder}`);
+    expect(response.body.files).toEqual([]);
+  });
+
   it.each([
     '/api/model-library/warehouse_sim/warehouse_layout.json',
     '/api/model-library/warehouse-kit/%2e%2e/%2e%2e/backend/package.json',

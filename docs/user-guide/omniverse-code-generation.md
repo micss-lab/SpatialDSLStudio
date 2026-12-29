@@ -159,7 +159,8 @@ Studio's 3D model library:
   are not the robot's values: those come from the model (see below).
 - `programs` lists files that the download carries unchanged, by their path in
   the model library. The Smart Warehouse configuration lists the robot brain,
-  its route planner, and the simulator bridge in `warehouse_sim/`.
+  its route planner, and the simulator bridge in `warehouse_sim/`. Studio also
+  adds each Python module that a listed program imports from its own folder.
 - `examples/omniverse-assets/asset-manifest.schema.json` is the JSON Schema of
   this field.
 

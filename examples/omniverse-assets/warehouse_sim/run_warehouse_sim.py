@@ -24,7 +24,8 @@ import os
 import time
 
 import observe
-from layout import load_layout, scene_bounds
+from brain_link import BrainError, BrainLink, Deliveries
+from layout import default_layout_path, load_layout, scene_bounds
 
 ROBOT_ASSET = "nvidia-f1tenth-amr/f1tenth_amr_collision.usda"
 ROBOT_ARTICULATION_ASSET = "nvidia-f1tenth-amr/f1tenth_amr_articulation.usda"
@@ -39,13 +40,11 @@ WHEEL_RADIUS_M = 0.057
 WHEEL_SEPARATION_M = 0.324
 SIM_HZ = 30.0
 SIZE_TOLERANCE = 0.2
-NAMESPACE = "urn:warehouse:mas"
 
 
 def parse_args():
-    here = os.path.dirname(os.path.abspath(__file__))
     parser = argparse.ArgumentParser(description="Isaac Sim warehouse bridge (OPC UA client).")
-    parser.add_argument("--layout", default=os.path.join(here, "warehouse_layout.json"))
+    parser.add_argument("--layout", default=default_layout_path())
     parser.add_argument(
         "--asset-root",
         help="folder of the 3D assets and asset-manifest.json (default: omniverse-assets beside --layout, "
@@ -238,8 +237,6 @@ def main():
 
     import omni.usd
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics
-    from asyncua.sync import Client
-    from asyncua import ua
 
     context = omni.usd.get_context()
     if args.scene:
@@ -432,23 +429,22 @@ def main():
             )
         )
         robots.append({
-            "name": record["name"], "id": record.get("id"), "opc": "Robot%d" % (index + 1),
+            "name": record["name"], "id": record.get("id"), "number": index + 1,
             "x": record["x"], "y": record["y"], "heading": 0.0,
             "prim": prim, "body": body, "t_attr": t_attr, "rz_attr": rz_attr,
             "left_joint": left_joint, "right_joint": right_joint, "physics": physics,
         })
 
-    client = Client(args.endpoint)
-    client.connect()
+    try:
+        link = BrainLink(args.endpoint, len(robots))
+    except BrainError as error:
+        print("[sim] stopped: %s" % error, flush=True)
+        simulation_app.close()
+        raise SystemExit(1)
     mode_label = "articulation" if args.articulation else args.control_mode
     print("[sim] connected to brain at %s (control=%s)" % (args.endpoint, mode_label))
-    idx = client.get_namespace_index(NAMESPACE)
-    loc_nodes, tgt_nodes, step_nodes = {}, {}, {}
     for r in robots:
-        loc_nodes[r["name"]] = client.get_node(ua.NodeId(r["opc"] + "/Location", idx))
-        tgt_nodes[r["name"]] = client.get_node(ua.NodeId(r["opc"] + "/Target", idx))
-        step_nodes[r["name"]] = client.get_node(ua.NodeId(r["opc"] + "/Steps", idx))
-        loc_nodes[r["name"]].write_value([r["x"], r["y"], r["heading"]], ua.VariantType.Double)
+        link.report(r["number"], r["x"], r["y"], r["heading"])
 
     dt = 1.0 / SIM_HZ
     sim_time = 0.0
@@ -475,6 +471,7 @@ def main():
         )
         recorder.sample(sim_time, observe.sample_stage(traced))
         next_observation = 1.0 / args.observe_hz
+    deliveries = Deliveries("sim")
     wall_start = time.monotonic()
     try:
         while simulation_app.is_running():
@@ -486,10 +483,7 @@ def main():
                     position = world_matrix.ExtractTranslation()
                     r["x"], r["y"] = float(position[0]), float(position[1])
                     r["heading"] = heading_of(world_matrix)
-                try:
-                    tx, ty, speed = tgt_nodes[r["name"]].read_value()
-                except Exception:
-                    tx, ty, speed = r["x"], r["y"], 0.0
+                tx, ty, speed = link.target(r["number"]) or (r["x"], r["y"], 0.0)
                 dx, dy = tx - r["x"], ty - r["y"]
                 dist = math.hypot(dx, dy)
                 commanded_speed = min(max(float(speed), 0.0), ROBOT_MAX_SPEED)
@@ -533,10 +527,9 @@ def main():
                         r["heading"] = target_heading
                     r["t_attr"].Set(Gf.Vec3d(r["x"], r["y"], 0.0))
                     r["rz_attr"].Set(float(r["heading"]))
-                loc_nodes[r["name"]].write_value(
-                    [r["x"], r["y"], r["heading"]], ua.VariantType.Double)
+                link.report(r["number"], r["x"], r["y"], r["heading"])
                 if recorder:
-                    recorder.brain_steps(sim_time, r["id"], step_nodes[r["name"]].read_value())
+                    recorder.brain_steps(sim_time, r["id"], link.steps(r["number"]))
             simulation_app.update()
             sim_time = timeline.get_current_time() if timeline else sim_time + dt
             if args.realtime:
@@ -544,8 +537,12 @@ def main():
             if recorder and sim_time >= next_observation:
                 recorder.sample(sim_time, observe.sample_stage(traced))
                 next_observation += 1.0 / args.observe_hz
+                for r in robots:
+                    deliveries.note(sim_time, r["name"], link.has_product(r["number"]))
             if args.max_seconds > 0.0 and sim_time >= args.max_seconds:
                 break
+    except BrainError as error:
+        print("[sim] stopped: %s" % error, flush=True)
     finally:
         if recorder:
             recorder.close()
@@ -555,7 +552,7 @@ def main():
             runtime_path = os.path.abspath(os.path.expanduser(args.save_runtime_layer))
             stage.GetSessionLayer().Export(runtime_path)
             print("[sim] exported runtime override layer: " + runtime_path)
-        client.disconnect()
+        link.close()
         simulation_app.close()
 
 

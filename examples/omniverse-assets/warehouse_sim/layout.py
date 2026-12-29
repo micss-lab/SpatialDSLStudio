@@ -7,6 +7,14 @@ bridge read the same file so they share one source of truth.
 
 import json
 import math
+import os
+
+
+def default_layout_path():
+    """The layout of the download that holds this folder, or else the sample beside this file."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    generated = os.path.join(os.path.dirname(os.path.dirname(here)), "warehouse_layout.json")
+    return generated if os.path.exists(generated) else os.path.join(here, "warehouse_layout.json")
 
 
 def load_layout(path):

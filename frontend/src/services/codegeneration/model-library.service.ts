@@ -1,7 +1,7 @@
 import { apiClient, fileStorageService } from '../core';
 import { MODEL_LIBRARY_PREFIX, ReadModelLibraryFile } from './packaging/ar-package';
 import { base64Decode } from './packaging/bytes';
-import { ReadUploadedModel } from './packaging/scene-assets';
+import { ListModelLibraryFolder, ReadUploadedModel } from './packaging/scene-assets';
 
 /** Reads a file of Studio's 3D model library through the signed-in API. */
 export const readModelLibraryFile: ReadModelLibraryFile = async path => {
@@ -11,6 +11,15 @@ export const readModelLibraryFile: ReadModelLibraryFile = async path => {
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`Could not load ${MODEL_LIBRARY_PREFIX}${path} from Studio's 3D model library: ${reason}`);
+  }
+};
+
+export const listModelLibraryFolder: ListModelLibraryFolder = async folder => {
+  try {
+    return (await apiClient.get<{ files: string[] }>(`/model-library/${folder}`)).files;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Could not list ${MODEL_LIBRARY_PREFIX}${folder} in Studio's 3D model library: ${reason}`);
   }
 };
 
