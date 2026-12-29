@@ -9,6 +9,7 @@ import { behaviourElements, behaviourLanguage, ownerBehaviours } from '../../ser
 import { codeGenerationService } from '../../services/codegeneration';
 import { addBehaviourController, hasBehaviours } from '../../services/codegeneration/behaviour-controller.service';
 import { codegenApiSyncService } from '../../services/codegeneration/codegen-api-sync.service';
+import { modelData } from '../../services/codegeneration/model-data';
 import { compileTemplate } from '../../services/codegeneration/raw-blocks';
 import { apiClient } from '../../services/core';
 import { withImports } from '../../services/libraries';
@@ -88,7 +89,9 @@ it('gives a template the behaviour code and the system net of the shared functio
   const handlebars = Handlebars.create();
   handlebars.registerHelper('json', value => JSON.stringify(value === undefined ? null : value));
   handlebars.registerHelper('eq', (a, b) => a === b);
-  const context = { model, behaviourCode: behaviourCode(ownerBehaviours(elements).nets, elements, language, metamodel) };
+  const context = {
+    model, modelElements: modelData(model.elements, metamodel), behaviourCode: behaviourCode(ownerBehaviours(elements).nets, elements, language, metamodel),
+  };
   const expected = controllerProject.templates.map(template => compileTemplate(handlebars, template.templateContent)(context));
 
   const { files } = await codeGenerationService.generateProjectCodeFromModel(model.id, project.id);

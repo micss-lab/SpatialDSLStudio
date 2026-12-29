@@ -32,7 +32,7 @@ jest.mock('../../services/viewpoint.service', () => ({
 
 it('imports a warehouse report, displays its sampled poses, and links to the remapped rack', async () => {
   const projectId = 'project-1';
-  const starter = exampleDataService.getSmartWarehouseBundle(projectId);
+  const starter = exampleDataService.getStarterBundle('smart-warehouse', projectId);
   const [model] = starter.models;
   const [metamodel] = starter.metamodels;
   const rack = model.elements.find(element => element.style.name === 'Storage Rack #2')!;
@@ -87,7 +87,7 @@ it('imports a warehouse report, displays its sampled poses, and links to the rem
 
 it('makes a report from a recording file of the model', async () => {
   const projectId = 'project-1';
-  const [model] = exampleDataService.getSmartWarehouseBundle(projectId).models;
+  const [model] = exampleDataService.getStarterBundle('smart-warehouse', projectId).models;
   jest.mocked(useProject).mockReturnValue({
     project: { id: projectId } as ReturnType<typeof useProject>['project'], can: () => true, refreshProject: jest.fn(), openProject: jest.fn(),
   });
@@ -113,7 +113,7 @@ it('makes a report from a recording file of the model', async () => {
 
 it('shows the behaviour steps of each robot on a timeline and opens each transition in its view', async () => {
   const projectId = 'project-1';
-  const starter = exampleDataService.getSmartWarehouseBundle(projectId);
+  const starter = exampleDataService.getStarterBundle('smart-warehouse', projectId);
   const [model] = starter.models;
   const [metamodel] = starter.metamodels;
   const source = (name: string) => warehouse.elements.find(element => element.style.name === name)!;

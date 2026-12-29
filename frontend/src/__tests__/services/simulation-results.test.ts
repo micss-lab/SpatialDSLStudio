@@ -44,7 +44,7 @@ it('reads the behaviour steps of a report, and none from a report without them',
 
 it('locates the reported rack in a remapped Smart Warehouse starter', () => {
   const report = parseSimulationReport(JSON.stringify(sample));
-  const starter = exampleDataService.getSmartWarehouseBundle('test-project');
+  const starter = exampleDataService.getStarterBundle('smart-warehouse', 'test-project');
   const [model] = starter.models;
   const [metamodel] = starter.metamodels;
   const remappedRack = model.elements.find(element => element.style.name === trace.elementName)!;

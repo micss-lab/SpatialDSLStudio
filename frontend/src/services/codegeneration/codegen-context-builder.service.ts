@@ -11,6 +11,7 @@ import { codegenInheritanceUtilsService } from './codegen-inheritance-utils.serv
 import { elementPlacement, isPlaced, placementLookup, resolvePlacement } from '../spatial';
 import { behaviourElements, behaviourLanguage, ownerBehaviours } from '../behaviour/behaviour-net';
 import { behaviourCode } from '../behaviour/behaviour-code';
+import { modelData } from './model-data';
 import { PlacementReadTracker } from './packaging/placement-reads';
 import {
   AssetBindings,
@@ -391,6 +392,7 @@ export class CodegenContextBuilderService {
     context.elementsByClassName = elementsByClassName;
     context.placedElementsByClassName = placedElementsByClassName;
     context.assetManifest = plan.manifest;
+    context.modelElements = modelData(elements as ModelElement[], metamodel);
     context.behaviourNets = behaviours.nets;
     context.behaviourCode = behaviourCode(behaviours.nets, behaviourInputs, language, metamodel);
     
