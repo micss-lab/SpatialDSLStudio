@@ -30,11 +30,13 @@ from asyncua.sync import Server
 server = Server()
 server.set_endpoint(os.environ["STUDIO_OPCUA_ENDPOINT"])
 space = server.register_namespace(sys.argv[2])
+# asyncua 3 takes a node ID only in add_variable_with_id, which asyncua 1 does not have.
+add = getattr(server.nodes.objects, "add_variable_with_id", server.nodes.objects.add_variable)
 for name in sys.argv[1].split(","):
     for robot in (1, 2):
         node = "Robot%d/%s" % (robot, name)
         value = ua.Variant([9.0, 0.0, 1.0], ua.VariantType.Double)
-        server.nodes.objects.add_variable_with_id(ua.NodeId(node, space), ua.QualifiedName(node, space), value).set_writable()
+        add(ua.NodeId(node, space), ua.QualifiedName(node, space), value).set_writable()
 server.start()
 time.sleep(60)
 """
