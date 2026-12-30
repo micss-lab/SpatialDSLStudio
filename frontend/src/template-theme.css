@@ -125,7 +125,6 @@ body {
 
 .MuiListItemButton-root:not(canvas *) {
   border-radius: 8px !important;
-  margin: 4px 0 !important;
 }
 
 .MuiListItemButton-root:hover:not(canvas *) {
