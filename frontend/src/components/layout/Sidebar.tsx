@@ -141,7 +141,9 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isAdmin, onLogout, onRoleReques
         to={item.path}
         onClick={item.onClick}
         sx={{
-          minHeight: 44,
+          minHeight: 36,
+          my: 0.25,
+          py: 0.5,
           justifyContent: collapsed ? 'center' : 'flex-start',
           px: collapsed ? 1.25 : 1.5,
         }}
@@ -155,7 +157,7 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isAdmin, onLogout, onRoleReques
         >
           {item.icon}
         </ListItemIcon>
-        {!collapsed && <ListItemText primary={item.label} />}
+        {!collapsed && <ListItemText primary={item.label} sx={{ my: 0 }} />}
       </ListItemButton>
     );
 
@@ -169,6 +171,20 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isAdmin, onLogout, onRoleReques
       </ListItem>
     );
   };
+
+  const renderUtility = (item: NavItem) => (
+    <Tooltip key={item.label} title={item.label} placement={collapsed ? 'right' : 'top'}>
+      <IconButton
+        size="small"
+        aria-label={item.label}
+        onClick={item.onClick}
+        color={item.path && location.pathname === item.path ? 'primary' : 'default'}
+        {...(item.path ? { component: Link, to: item.path } : {})}
+      >
+        {item.icon}
+      </IconButton>
+    </Tooltip>
+  );
 
   return (
     <Box
@@ -232,15 +248,17 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isAdmin, onLogout, onRoleReques
 
       <Divider />
 
-      <List sx={{ py: 1, flex: 1, overflowY: 'auto' }}>
-        {visibleNavItems.map(renderItem)}
-      </List>
+      <Box component="nav" aria-label="Project pages" sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <List sx={{ py: 1 }}>
+          {visibleNavItems.map(renderItem)}
+        </List>
+      </Box>
 
       <Divider />
 
-      <Box sx={{ px: collapsed ? 1 : 2, py: 1.5, display: 'flex', flexDirection: collapsed ? 'column' : 'row', alignItems: 'center' }}>
+      <Box sx={{ px: collapsed ? 0 : 1.5, py: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: collapsed ? 'center' : 'space-between' }}>
         <Tooltip title={user?.email || 'User'} placement="right" disableHoverListener={!collapsed}>
-          <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0, flex: collapsed ? undefined : 1, minHeight: 40, justifyContent: collapsed ? 'center' : 'flex-start' }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', width: collapsed ? 34 : 'calc(100% - 34px)', minHeight: 34, justifyContent: collapsed ? 'center' : 'flex-start' }}>
             <PersonIcon sx={{ color: 'text.secondary', mr: collapsed ? 0 : 1 }} />
             {!collapsed && (
               <Box sx={{ minWidth: 0 }}>
@@ -259,11 +277,8 @@ const Sidebar: React.FC<SidebarProps> = ({ user, isAdmin, onLogout, onRoleReques
           </Box>
         </Tooltip>
         <NotificationBell />
+        {visibleUtilityItems.map(renderUtility)}
       </Box>
-
-      <List sx={{ py: 1 }}>
-        {visibleUtilityItems.map(renderItem)}
-      </List>
     </Box>
   );
 };
